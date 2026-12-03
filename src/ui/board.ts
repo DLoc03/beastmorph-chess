@@ -23,6 +23,7 @@ import {
   type RowOwner,
   type Side,
 } from './rules';
+import { createPieceDrawer, type PieceDrawer } from './drawer';
 
 const CH = {
   song: charOfTerrain('song'),
@@ -190,6 +191,8 @@ export function buildPiece(slug: string, side: Side): HTMLDivElement {
 export interface BoardView {
   element: HTMLElement;
   cells: HTMLDivElement[][];
+  /** Drawer thông tin quân ở cạnh phải (mở khi chọn một quân). */
+  drawer: PieceDrawer;
   /** Đổi texture một nhánh sông giữa nước (song_*) và băng (song-bang_*), vẽ lại ngay. */
   setRiverFrozen: (branch: RiverBranch, frozen: boolean) => void;
   isRiverFrozen: (branch: RiverBranch) => boolean;
@@ -254,6 +257,10 @@ export function buildBoard(board: HTMLElement): BoardView {
   mid.style.top = '50%';
   board.appendChild(mid);
 
+  // Drawer thông tin quân: gắn vào body, trượt mở từ cạnh phải khi chọn quân.
+  const drawer = createPieceDrawer();
+  document.body.appendChild(drawer.element);
+
   // Chọn quân: sáng các ô kề có thể đi (bỏ qua núi và ô có quân cùng phe), chỉ để xem hiệu ứng
   let sel: HTMLElement | null = null;
   function clearSel(): void {
@@ -268,9 +275,15 @@ export function buildBoard(board: HTMLElement): BoardView {
     const side = tok.dataset.side;
     const same = sel === tok;
     clearSel();
-    if (same) return;
+    if (same) {
+      drawer.close();
+      return;
+    }
     sel = tok;
     tok.classList.add('sel');
+    if (tok.dataset.piece && (side === 'm' || side === 'o')) {
+      drawer.open(tok.dataset.piece, side);
+    }
     for (const [dr, dc] of [
       [1, 0],
       [-1, 0],
@@ -288,7 +301,14 @@ export function buildBoard(board: HTMLElement): BoardView {
   board.addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest('.tok') as HTMLElement | null;
     if (t) pick(t);
-    else clearSel();
+    else {
+      clearSel();
+      drawer.close();
+    }
+  });
+  // Bấm nút × trong drawer: đóng drawer và bỏ chọn quân cho nhất quán
+  drawer.element.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('.drawer-close')) clearSel();
   });
   board.addEventListener('keydown', (e) => {
     const target = e.target as HTMLElement;
@@ -317,6 +337,7 @@ export function buildBoard(board: HTMLElement): BoardView {
   const view: BoardView = {
     element: board,
     cells,
+    drawer,
     setRiverFrozen(branch, frozen) {
       if (riverFrozen[branch] === frozen) return;
       riverFrozen[branch] = frozen;

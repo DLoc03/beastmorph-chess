@@ -119,3 +119,36 @@ button:hover{background:rgba(var(--h),.18)}button:focus-visible{outline:2px soli
 @keyframes rise{from{transform:translateZ(0) scale(.9);opacity:.9}to{transform:translateZ(calc(var(--cell)*1.1)) scale(.25);opacity:0}}
 .peak{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--hot);box-shadow:0 0 8px rgba(var(--h),1);transform:translateZ(calc(var(--cell)*var(--z)))}
 @media(prefers-reduced-motion:reduce){.wave,.pulse,.spin,.beam,.scan,.fig img,.rise,.water,.wl,.ice .wl{animation:none}}
+
+/* ===== Drawer thông tin quân (HUD mới theo UI_SPEC §5 — bổ sung sau khi duyệt GĐ0) =====
+   Panel fixed trượt từ cạnh phải, KHÔNG nằm trong khối port nguyên văn ở trên.
+   --dc = màu viền/nhấn theo phe của quân đang xem: cyan (Xanh) / đỏ (Đỏ). */
+.drawer{--dc:var(--me);position:fixed;top:0;right:0;height:100%;width:min(340px,92vw);z-index:8;
+  transform:translateX(105%);transition:transform .3s ease;display:flex;flex-direction:column;
+  background:rgba(4,14,22,.75);border-left:1px solid rgba(var(--dc),.6);
+  box-shadow:0 0 24px rgba(var(--dc),.25),-12px 0 32px rgba(0,0,0,.5);color:#d8f6ff}
+.drawer.side-o{--dc:var(--op)}
+.drawer.open{transform:translateX(0)}
+.drawer-close{position:absolute;top:10px;right:10px;min-height:36px;padding:0 12px;font-size:18px;line-height:1;z-index:1}
+.drawer-body{overflow-y:auto;padding:22px 18px 26px;flex:1}
+.drawer-art{display:block;width:72%;margin:2px auto 6px;filter:drop-shadow(0 0 10px rgba(var(--dc),.55))}
+.drawer h2{margin:0;text-align:center;font-size:26px;font-weight:700;letter-spacing:.06em;color:#fff;text-shadow:0 0 10px rgba(var(--dc),.8)}
+.drawer .meta{text-align:center;font-weight:600;color:rgba(var(--dc),1);margin:2px 0 6px}
+.drawer h3{font-size:13px;font-weight:700;letter-spacing:.25em;color:rgba(var(--dc),1);
+  border-bottom:1px solid rgba(var(--dc),.35);padding-bottom:4px;margin:18px 0 8px}
+.drawer p{margin:0 0 8px;font-size:14px}
+.drawer .note{font-size:13px;color:rgba(216,246,255,.82)}
+.drawer .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.drawer .chip{border:1px solid rgba(var(--dc),.55);background:rgba(var(--dc),.08);border-radius:20px;
+  padding:2px 10px;font-size:13px;font-weight:600;white-space:nowrap}
+.drawer .tf{border:1px solid rgba(var(--dc),.3);border-radius:6px;background:rgba(var(--dc),.05);padding:8px 10px;margin-bottom:6px}
+.drawer .tf b{font-size:14px}
+.drawer .tf .cost{float:right;font-weight:700;color:#ffd76a}
+.drawer .tf p{margin:2px 0 0;font-size:13px;color:rgba(216,246,255,.88)}
+.drawer ul{margin:0;padding-left:18px;font-size:14px}
+.drawer li{margin-bottom:6px}
+.drawer .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.drawer .stat{border:1px solid rgba(var(--dc),.35);border-radius:6px;background:rgba(var(--dc),.05);padding:6px 2px;text-align:center}
+.drawer .stat b{display:block;font-size:16px;color:#fff}
+.drawer .stat span{font-size:11px;color:rgba(216,246,255,.8);letter-spacing:.02em}
+@media(prefers-reduced-motion:reduce){.drawer{transition:none}}

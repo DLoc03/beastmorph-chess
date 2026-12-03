@@ -24,6 +24,11 @@ export interface LegendDef {
   maxCaptures: number;
 }
 
+export interface TransformTierDef {
+  name: string;
+  cost: number;
+}
+
 export interface RulesConfig {
   version: string;
   board: {
@@ -36,6 +41,17 @@ export interface RulesConfig {
   };
   pieces: Record<string, PieceDef>;
   legends: Record<string, LegendDef>;
+  transform: {
+    tiers: Record<string, TransformTierDef>;
+    ignoresRank: boolean;
+    canCaptureLegends: boolean;
+    canEnterEnemyDen: boolean;
+    exhaustedOwnTurnsAfter: number;
+  };
+  elements: {
+    cycle: string[];
+    names: Record<string, string>;
+  };
   startPosition_CONFIRM: Record<Side, Record<string, string>>;
   firstPlayer: Side;
 }
@@ -66,6 +82,25 @@ export function riverBranchOfCol(col: number): RiverBranch | null {
     if (rules.board.river_branches[branch].cols.includes(col)) return branch;
   }
   return null;
+}
+
+/** Tên hiển thị của một hệ nguyên tố (lua/bang/nuoc/dat) theo rules.json. */
+export function elementName(key: string): string {
+  return rules.elements.names[key] ?? key;
+}
+
+/** Hệ mà hệ cho trước KHẮC (hệ kế tiếp trong vòng elements.cycle). */
+export function elementBeats(key: string): string {
+  const cycle = rules.elements.cycle;
+  const i = cycle.indexOf(key);
+  return cycle[(i + 1) % cycle.length]!;
+}
+
+/** Hệ KHẮC hệ cho trước (hệ đứng trước trong vòng elements.cycle). */
+export function elementBeatenBy(key: string): string {
+  const cycle = rules.elements.cycle;
+  const i = cycle.indexOf(key);
+  return cycle[(i - 1 + cycle.length) % cycle.length]!;
 }
 
 /** Tên hiển thị của một loài (quân thường hoặc bá chủ) theo rules.json. */

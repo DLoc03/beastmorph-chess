@@ -16,6 +16,11 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
       bấm quân thì nâng lên + tô sáng ô kề (chưa có luật đi).
 - [x] Test Vitest cho rules.json + render bàn; `npm run build` và `npm test` đều pass.
 - [x] Chụp ảnh so sánh reference ↔ bản port ở 1366×768 và 1920×1080.
+- [x] **Bổ sung theo yêu cầu chủ dự án sau duyệt GĐ0:** drawer thông tin quân trượt từ
+      cạnh phải khi bấm vào một quân — quân thường có ảnh linh thú, cấp, mô tả loài,
+      danh sách ăn được (kèm luật đặc biệt Chuột/Voi, bẫy, nước) và 5 hình dạng biến hình;
+      bá chủ có chỉ số, kỹ năng đặc biệt (§6.5) và vòng khắc chế. Số liệu đọc từ
+      rules.json, phần chữ ở `src/ui/pieceInfo.ts`; test riêng ở `tests/drawer.test.ts`.
 - [ ] Push lên GitHub (agent cha phụ trách).
 
 ## GĐ1: Engine Cờ Thú cổ điển + chơi 2 người cùng máy — ⬜ Chưa làm

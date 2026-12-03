@@ -47,6 +47,8 @@ npm run build   # kiểm tra type + build production
 
 Đang ở **GĐ0** (khởi tạo + bàn cờ tĩnh giống bản tham chiếu). Lộ trình GĐ0→GĐ5 và tiến độ
 xem ở [`TASK.md`](TASK.md), thay đổi theo phiên bản ở [`CHANGELOG.md`](CHANGELOG.md).
+Bấm vào một quân trên bàn để mở drawer thông tin ở cạnh phải (mô tả loài, quân ăn được,
+biến hình; với bá chủ là kỹ năng đặc biệt và khắc chế).
 
 ## Deploy
 
