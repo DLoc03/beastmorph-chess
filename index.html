@@ -9,14 +9,23 @@
 </head>
 <body>
 <header><div class="t">ANCIENT REALMS</div><div class="s">Mẫu bàn cờ hologram · bản duyệt</div></header>
-<div id="hint">Bấm vào quân của phe đang tới lượt để xem ô đi được, bấm ô sáng để đi quân. Bấm quân bất kỳ để xem thông tin ở drawer bên phải. Ở chế độ Beastmorph: tích ⚡ qua từng nước đi, chọn quân rồi bấm Biến hình để đi một nước theo cách của Mã/Tượng/Xe/Pháo. Rê chuột vào ô để làm mờ linh thú đang che phía trước.</div>
+<div id="hint">Bấm quân của phe đang tới lượt để xem ô đi được, bấm ô sáng để đi quân; bấm quân bất kỳ để xem drawer thông tin. Beastmorph: ⚡ dùng để Biến hình; 🔮 (ăn quân cấp ≥ 5, hiến tế, đổi 2⚡ → 1🔮) dùng để triệu hồi bá chủ ở thanh BÁ CHỦ bên phải.</div>
 <div id="turnbar"><span id="turnDot" class="m"></span><span id="turnText">Lượt của Xanh</span></div>
 <div id="energyPanel" hidden>
 <div class="erow o"><span class="elab">⚡ Đỏ</span><div class="ebar" id="ebarO"></div><span class="enum" id="enumO">0/9</span></div>
+<div class="erow o"><span class="elab">🔮 Đỏ</span><div class="sbar"><i id="sfillO"></i></div><span class="enum" id="snumO">0/30</span></div>
 <div class="erow m"><span class="elab">⚡ Xanh</span><div class="ebar" id="ebarM"></div><span class="enum" id="enumM">0/9</span></div>
+<div class="erow m"><span class="elab">🔮 Xanh</span><div class="sbar"><i id="sfillM"></i></div><span class="enum" id="snumM">0/30</span></div>
+</div>
+<div id="legendPanel" hidden>
+<div class="lgt" id="legendTitle">BÁ CHỦ</div>
+<div id="legendSlots"></div>
+<div class="lghint">Bấm một bá chủ khả dụng rồi chọn ô xuất hiện sáng trên bàn.</div>
 </div>
 <div id="logpanel"><button id="logToggle" aria-expanded="true">Nhật ký nước đi</button><ol id="movelog"></ol></div>
 <div id="stage"><div id="persp"><div id="tilt" class="board-tilt"><div id="board"><span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span><div class="scan"></div></div></div></div></div>
+<canvas id="fx" aria-hidden="true"></canvas><div id="flash"></div>
+<div id="sbanner" aria-live="polite"><div class="k">TRIỆU HỒI BÁ CHỦ</div><div class="n" id="sbName"></div><div class="d" id="sbInfo"></div></div>
 <div id="banner" hidden><div class="bk">KẾT THÚC VÁN</div><div class="bn" id="bannerTitle"></div><div class="bd" id="bannerReason"></div><button id="bannerNew">Ván mới</button></div>
 <div id="ngdlg" hidden><div class="ngbox">
 <div class="ngt">VÁN MỚI</div>
@@ -26,12 +35,13 @@
 </fieldset>
 <fieldset><legend>Luật chơi</legend>
 <label><input type="radio" name="ng-mode" value="classic" checked> Cổ điển (chỉ Cờ Thú gốc)</label>
-<label><input type="radio" name="ng-mode" value="beastmorph"> Beastmorph (năng lượng + biến hình) <span>(linh khí + bá chủ ở GĐ3)</span></label>
+<label><input type="radio" name="ng-mode" value="beastmorph"> Beastmorph (năng lượng + biến hình + linh khí + bá chủ)</label>
 </fieldset>
 <div class="ngrow"><button id="ngStart" class="hot">Bắt đầu ván mới</button><button id="ngCancel">Hủy</button></div>
 </div></div>
 <div id="tfmenu" hidden></div>
-<div id="ui"><button id="newGameBtn" class="hot">Ván mới</button><button id="undoBtn">Hoàn tác</button><button id="tfBtn" disabled>Biến hình</button><button id="sndBtn" aria-pressed="true">Âm thanh: bật</button><button id="figBtn" aria-pressed="true">Linh thú: hiện</button><button id="scanBtn" aria-pressed="true">Quét sáng: bật</button><button id="glowBtn" aria-pressed="false">Phát sáng thú: tắt</button></div>
+<div id="skillbar" hidden></div>
+<div id="ui"><button id="newGameBtn" class="hot">Ván mới</button><button id="undoBtn">Hoàn tác</button><button id="tfBtn" disabled>Biến hình</button><button id="convertBtn" disabled>⚡2 → 🔮1</button><button id="skipBtn">Bỏ qua hiệu ứng</button><button id="slowBtn" aria-pressed="false">Quay chậm</button><button id="sndBtn" aria-pressed="true">Âm thanh: bật</button><button id="figBtn" aria-pressed="true">Linh thú: hiện</button><button id="scanBtn" aria-pressed="true">Quét sáng: bật</button><button id="glowBtn" aria-pressed="false">Phát sáng thú: tắt</button></div>
 <script src="reference/spectral-piece.js"></script>
 <script type="module" src="/src/main.ts"></script>
 </body>

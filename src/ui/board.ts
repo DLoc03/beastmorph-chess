@@ -201,11 +201,32 @@ export interface BoardView {
   isRiverFrozen: (branch: RiverBranch) => boolean;
   /**
    * Vẽ lại toàn bộ quân trên bàn từ dữ liệu engine (xóa token cũ, dựng token mới).
-   * Quân có `exhausted: true` được gắn huy hiệu "z" (kiệt sức — GĐ2).
+   * Quân có `exhausted: true` được gắn huy hiệu "z" (kiệt sức — GĐ2);
+   * `frozen: true` → huy hiệu ❄ (đóng băng quân), `rooted: true` → huy hiệu ⛓ (trói) — GĐ3.
    */
   syncPieces: (
-    pieces: readonly { slug: string; side: Side; c: number; r: number; exhausted?: boolean }[],
+    pieces: readonly {
+      slug: string;
+      side: Side;
+      c: number;
+      r: number;
+      exhausted?: boolean;
+      frozen?: boolean;
+      rooted?: boolean;
+    }[],
   ) => void;
+  /**
+   * GĐ3: đồng bộ hiệu ứng mặt đất từ engine — ô đang cháy (phủ cam–đỏ + số lượt còn)
+   * và ô nước dâng (texture nước). Gọi sau syncPieces/setRiverFrozen.
+   */
+  syncFieldEffects: (effects: {
+    burning: readonly { c: number; r: number; turnsLeft: number }[];
+    flooded: readonly { c: number; r: number }[];
+  }) => void;
+  /** GĐ3: tô sáng một tập ô tùy ý (chọn ô xuất hiện / ô đích kỹ năng). gold = viền vàng kim. */
+  highlightCells: (cells: readonly { c: number; r: number }[], gold?: boolean) => void;
+  /** GĐ3: xóa mọi tô sáng ô do highlightCells tạo. */
+  clearHighlights: () => void;
   /**
    * GĐ2: khi đang chọn một quân, hiện ô đích BIẾN HÌNH (vàng kim) cho hình `form`
    * thay cho ô đi thường; truyền null để quay lại ô đi thường. Không có lựa chọn thì bỏ qua.
@@ -251,6 +272,12 @@ export interface BoardGameHooks {
     to: { c: number; r: number },
     form: string,
   ) => void;
+  /**
+   * GĐ3: hook chặn bấm ô ở pha capture — game.ts dùng cho chế độ chọn đích
+   * (triệu hồi / kỹ năng cần chọn ô). Trả true = đã xử lý, bàn bỏ qua xử lý thường;
+   * trả false = không phải ô đích, bàn xử lý như thường (và game.ts tự hủy chế độ chọn).
+   */
+  onCellAction?: (c: number, r: number) => boolean;
 }
 
 const posKey = (c: number, r: number): string => `${c},${r}`;
@@ -312,7 +339,15 @@ export function buildBoard(board: HTMLElement): BoardView {
 
   // Vẽ lại toàn bộ quân từ dữ liệu (engine là nguồn sự thật từ GĐ1)
   function syncPiecesInternal(
-    pieces: readonly { slug: string; side: Side; c: number; r: number; exhausted?: boolean }[],
+    pieces: readonly {
+      slug: string;
+      side: Side;
+      c: number;
+      r: number;
+      exhausted?: boolean;
+      frozen?: boolean;
+      rooted?: boolean;
+    }[],
   ): void {
     for (const row of cells) {
       for (const cell of row) {
@@ -333,8 +368,66 @@ export function buildBoard(board: HTMLElement): BoardView {
         z.title = 'Kiệt sức — không đi được ở lượt này';
         tok.appendChild(z);
       }
+      if (p.frozen) {
+        // Huy hiệu đóng băng quân (GĐ3): ❄ ở góc trái token
+        const z = document.createElement('span');
+        z.className = 'frz';
+        z.textContent = '❄';
+        z.title = 'Đang bị đóng băng — không đi được';
+        tok.appendChild(z);
+      }
+      if (p.rooted) {
+        // Huy hiệu trói (GĐ3): ⛓ ở góc trái token (bá chủ vào bẫy địch)
+        const z = document.createElement('span');
+        z.className = 'rtd';
+        z.textContent = '⛓';
+        z.title = 'Đang bị trói — không đi/không dùng kỹ năng ở lượt này';
+        tok.appendChild(z);
+      }
       cell.appendChild(tok);
     }
+  }
+
+  // Đồng bộ hiệu ứng mặt đất (GĐ3): ô cháy + ô nước dâng từ state engine
+  function syncFieldEffectsImpl(effects: {
+    burning: readonly { c: number; r: number; turnsLeft: number }[];
+    flooded: readonly { c: number; r: number }[];
+  }): void {
+    board.querySelectorAll('.fireov,.floodov').forEach((el) => el.remove());
+    for (const b of effects.burning) {
+      const cell = cells[b.r]?.[b.c];
+      if (!cell) continue;
+      const ov = document.createElement('div');
+      ov.className = 'fireov';
+      const n = document.createElement('span');
+      n.textContent = String(b.turnsLeft);
+      n.title = 'Số lượt của đối thủ còn cháy';
+      ov.appendChild(n);
+      cell.appendChild(ov);
+    }
+    for (const f of effects.flooded) {
+      const cell = cells[f.r]?.[f.c];
+      if (!cell) continue;
+      const ov = document.createElement('div');
+      ov.className = 'floodov';
+      const i = document.createElement('i');
+      i.style.backgroundImage = `url(assets/terrain/song_${rowOwner(f.r)}.png)`;
+      ov.appendChild(i);
+      cell.appendChild(ov);
+    }
+  }
+
+  function highlightCellsImpl(list: readonly { c: number; r: number }[], gold = false): void {
+    for (const { c, r } of list) {
+      const cell = cells[r]?.[c];
+      if (!cell) continue;
+      cell.classList.add('move');
+      if (gold) cell.classList.add('tgt');
+    }
+  }
+
+  function clearHighlightsImpl(): void {
+    board.querySelectorAll('.cell.move.tgt').forEach((x) => x.classList.remove('move', 'tgt'));
   }
 
   // Quân xếp theo thế khai cuộc startPosition_CONFIRM trong rules.json
@@ -479,6 +572,21 @@ export function buildBoard(board: HTMLElement): BoardView {
       cells[R]![C]!.classList.add('move');
     }
   }
+  // GĐ3: hook chọn đích (triệu hồi/kỹ năng) chạy ở pha CAPTURE — trước xử lý bấm thường.
+  // gameHooks.onCellAction trả true → chặn luôn, bàn không xử lý tiếp cú bấm này.
+  board.addEventListener(
+    'click',
+    (e) => {
+      if (!gameHooks?.onCellAction) return;
+      const cellEl = (e.target as HTMLElement).closest('.cell') as HTMLElement | null;
+      if (!cellEl) return;
+      if (gameHooks.onCellAction(+cellEl.dataset.c!, +cellEl.dataset.r!)) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    },
+    true,
+  );
   board.addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest('.tok') as HTMLElement | null;
     if (t) {
@@ -633,6 +741,9 @@ export function buildBoard(board: HTMLElement): BoardView {
     cells,
     drawer,
     syncPieces: syncPiecesInternal,
+    syncFieldEffects: syncFieldEffectsImpl,
+    highlightCells: highlightCellsImpl,
+    clearHighlights: clearHighlightsImpl,
     animateMove: animateMoveImpl,
     showTransformTargets: showTransformTargetsImpl,
     flashTransform: flashTransformImpl,

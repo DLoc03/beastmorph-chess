@@ -9,6 +9,7 @@ import {
   movesForPiece,
   pieceAt,
   type GameState,
+  type MoveAction,
   type PieceState,
   type Side,
 } from '../src/engine';
@@ -348,6 +349,7 @@ describe('tính bất biến + serialize', () => {
     const revived = JSON.parse(JSON.stringify(s)) as GameState;
     const keys = (st: GameState) =>
       legalActions(st)
+        .filter((a): a is MoveAction => a.type === 'move')
         .map((a) => `${a.from.c},${a.from.r}>${a.to.c},${a.to.r}`)
         .sort();
     expect(keys(revived)).toEqual(keys(s));

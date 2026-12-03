@@ -35,20 +35,25 @@ src/
   main.ts             Điểm vào: dựng bàn + nối nút hiển thị + tạo ván đấu
   ui/                 Render bàn hologram, HUD, hiệu ứng (port từ reference/)
     board.ts          Dựng bàn, pick quân, peek, setRiverFrozen(), hooks cho game.ts
-    board.css         CSS bàn cờ port nguyên văn từ reference (trừ module triệu hồi — GĐ3)
+                      (GĐ3: syncFieldEffects ô cháy/nước dâng, highlightCells, hook onCellAction)
+    board.css         CSS bàn cờ port nguyên văn từ reference + khối FX triệu hồi (GĐ3)
+                      + HUD mới (drawer, thanh ⚡/🔮, thanh bá chủ, thanh kỹ năng…)
     drawer.ts         Drawer thông tin quân ở cạnh phải
     pieceInfo.ts      Phần chữ mô tả cho drawer (số liệu vẫn đọc từ rules.json)
     game.ts           Controller ván đấu: nối engine ↔ bàn, lượt/nhật ký/hoàn tác,
-                      thanh ⚡ + luồng Biến hình (GĐ2), móc dev ?bmstate=
+                      thanh ⚡ + Biến hình (GĐ2), 🔮 + thanh bá chủ + kỹ năng +
+                      hiến tế + đổi (GĐ3), móc dev ?bmstate=
+    summonfx.ts       Hiệu ứng triệu hồi port nguyên module từ reference (GĐ3):
+                      canvas hạt/vòng, tiếng gầm căn đỉnh ROAR, băng rôn glitch
     rules.ts          Lớp đọc config/rules.json cho UI
     spectral.d.ts     Khai báo hàm createPiece() của file spec
-  engine/             Engine luật thuần TS, không DOM, state immutable (cổ điển GĐ1 + năng lượng/biến hình GĐ2)
-    state.ts          GameState + createInitialState() + kiểu Action (union: move, transform, …)
-    rules.ts          Lớp đọc config/rules.json cho engine (địa hình, bẫy/hang, sông, energy/transform)
-    moves.ts          Sinh nước đi: legalActions(), movesForPiece(), transformMovesForPiece(), canCapture()
-    apply.ts          applyAction() — kiểm tra hợp lệ, trả state mới
-    win.ts            getWinner() theo GDD §8
-    legends.ts        Khung trống — luật bá chủ cài ở GĐ3
+  engine/             Engine luật thuần TS, không DOM, state immutable (cổ điển GĐ1 + năng lượng/biến hình GĐ2 + linh khí/bá chủ GĐ3)
+    state.ts          GameState + createInitialState() + kiểu Action (union: move, transform, summon, sacrifice, skill, convert)
+    rules.ts          Lớp đọc config/rules.json cho engine (địa hình, bẫy/hang, sông, energy/transform/spirit/legends)
+    moves.ts          Sinh nước đi: legalActions(), movesForPiece(), transformMovesForPiece(), canCapture(), isImmobilized()
+    legends.ts        Sinh hành động bá chủ (GĐ3): legendMoveTargets(), spawnCells(), skillActionsFor(), duelOutcome()
+    apply.ts          applyAction() — kiểm tra hợp lệ, xử lý trên draft + transition() theo thứ tự lượt §7, trả state mới
+    win.ts            getWinner() theo GDD §8 (chỉ tính quân thường)
   bot/                (GĐ4+) Alpha-beta chạy trong Web Worker
 tests/                Test Vitest
 public/

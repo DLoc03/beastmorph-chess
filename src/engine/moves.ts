@@ -8,6 +8,7 @@ import {
   TURN_LIMIT_PER_SIDE,
   denOwnerAt,
   inBounds,
+  legendDetailNumber,
   pieceDef,
   riverBranchAt,
   terrainAt,
@@ -16,32 +17,73 @@ import {
 } from './rules';
 import {
   pieceAt,
+  posKey,
   type Action,
   type GameState,
   type PieceState,
   type Pos,
 } from './state';
+import { generateLegendActions, legendMoveTargets } from './legends';
 
-/** Ô (c, r) có đang là NƯỚC thật không (sông chưa đóng băng). Ô băng tính như đất. */
+/** Ô (c, r) có đang là NƯỚC thật không (sông chưa đóng băng, hoặc ô nước dâng). Ô băng tính như đất. */
 export function isWaterCell(state: GameState, c: number, r: number): boolean {
+  if (isFloodedCell(state, c, r)) return true;
   if (terrainAt(c, r) !== 'song') return false;
   const branch = riverBranchAt(c, r);
   return !(branch !== null && state.frozen[branch]);
 }
 
+/** Ô (c, r) có đang là ô NƯỚC DÂNG của Thương long không (GDD §6.5). */
+export function isFloodedCell(state: GameState, c: number, r: number): boolean {
+  const key = posKey(c, r);
+  return state.floods.some((f) => f.cells.includes(key));
+}
+
+/** Ô (c, r) có đang CHÁY không (lửa Rồng — GDD §6.5). Ô cháy cấm MỌI quân bước vào. */
+export function isBurningCell(state: GameState, c: number, r: number): boolean {
+  return state.burning.some((b) => b.c === c && b.r === r);
+}
+
 /**
- * Cấp hiệu lực khi xét ăn quân (GDD §3): quân đứng trên bẫy của địch thì cấp = 0.
- * (Ô cháy −2 cấp thuộc GĐ3 — lửa của Rồng, chưa có ở GĐ1.)
+ * Hào quang Rùa cổ đại (GDD §6.5): quân THƯỜNG này có đang đứng trong 8 ô kề
+ * một Rùa cổ đại phe mình không — nếu có thì không ai ăn được nó bằng bất kỳ cách nào.
+ */
+export function isProtectedByAura(state: GameState, piece: PieceState): boolean {
+  if (piece.kind !== 'normal') return false;
+  return state.pieces.some(
+    (p) =>
+      p.kind === 'legend' &&
+      p.slug === 'rua-co-dai' &&
+      p.side === piece.side &&
+      Math.max(Math.abs(p.c - piece.c), Math.abs(p.r - piece.r)) <= 1,
+  );
+}
+
+/**
+ * Cấp hiệu lực khi xét ăn quân (GDD §3 + §6.5): quân đứng trên bẫy của địch thì cấp = 0;
+ * quân thường địch đứng trong vùng cháy của Rồng thì −2 cấp (tối thiểu 0).
  */
 export function effectiveRank(state: GameState, piece: PieceState): number {
+  let rank = pieceDef(piece.slug)?.rank ?? 0;
   const trapOwner = trapOwnerAt(piece.c, piece.r);
-  if (trapOwner && trapOwner !== piece.side) return 0;
-  return pieceDef(piece.slug)?.rank ?? 0;
+  if (trapOwner && trapOwner !== piece.side) rank = 0;
+  if (piece.kind === 'normal') {
+    const fire = state.burning.find((b) => b.c === piece.c && b.r === piece.r);
+    if (fire && fire.owner !== piece.side) {
+      const penalty = legendDetailNumber('rong', 'fireBreath', 'rankPenalty') ?? 2;
+      rank = Math.max(0, rank - penalty);
+    }
+  }
+  return rank;
 }
 
 /** Quân `attacker` có ăn được quân `defender` không, theo GDD §3. */
 export function canCapture(state: GameState, attacker: PieceState, defender: PieceState): boolean {
   if (defender.side === attacker.side) return false;
+  // Quân thường TUYỆT ĐỐI không ăn được bá chủ (GDD §6.2); bá chủ đi theo luật riêng ở legends.ts.
+  if (attacker.kind !== 'normal' || defender.kind !== 'normal') return false;
+  // Hào quang Rùa: quân được bảo vệ thì không ai ăn được (GDD §6.5).
+  if (isProtectedByAura(state, defender)) return false;
   // Luật nước/bờ: một quân dưới nước và một quân trên bờ không ăn được nhau (GDD §3.4).
   const atkWater = isWaterCell(state, attacker.c, attacker.r);
   const defWater = isWaterCell(state, defender.c, defender.r);
@@ -61,12 +103,15 @@ const DIRS: readonly (readonly [number, number])[] = [
 
 /** Mọi ô đích hợp lệ của một quân trong trạng thái hiện tại. */
 export function movesForPiece(state: GameState, piece: PieceState): Pos[] {
+  // Bá chủ đi theo luật riêng (GDD §6) — sinh ở legends.ts.
+  if (piece.kind === 'legend') return legendMoveTargets(state, piece);
   const def = pieceDef(piece.slug);
   if (!def) return [];
   const out: Pos[] = [];
 
-  // Ô đất (hoặc băng): trống thì đi vào, có địch thì xét ăn.
+  // Ô đất (hoặc băng): trống thì đi vào, có địch thì xét ăn. Ô cháy cấm mọi quân bước vào.
   const tryLand = (c: number, r: number): void => {
+    if (isBurningCell(state, c, r)) return;
     const occ = pieceAt(state, c, r);
     if (!occ) out.push({ c, r });
     else if (occ.side !== piece.side && canCapture(state, piece, occ)) out.push({ c, r });
@@ -121,6 +166,18 @@ export function isExhausted(state: GameState, piece: PieceState): boolean {
   return state.exhausted.includes(piece.id);
 }
 
+/**
+ * Quân này có đang bị CẤM ĐI ở lượt này của chủ không — hợp nhất mọi trạng thái đứng im:
+ * kiệt sức (biến hình, GDD §4.2), đóng băng quân (gầm T-Rex / Ma mút, §6.5),
+ * trói (bá chủ vào bẫy địch, §6.3).
+ */
+export function isImmobilized(state: GameState, piece: PieceState): boolean {
+  if (state.exhausted.includes(piece.id)) return true;
+  if ((state.frozenTurns[piece.id] ?? 0) > 0) return true;
+  if (piece.kind === 'legend' && state.rooted.includes(piece.id)) return true;
+  return false;
+}
+
 // ============================================================
 // Biến hình (GDD §4.2) — cách đi của 5 hình dạng trong transform.tiers.
 // Ràng buộc chung: bỏ qua cấp (ăn mọi quân thường địch); KHÔNG ăn bá chủ
@@ -136,6 +193,7 @@ type LandKind = 'empty' | 'capture';
 /** Ô đích của một nước biến hình có hợp lệ không; 'capture' nếu ăn được quân ở đó. */
 function transformLand(state: GameState, piece: PieceState, c: number, r: number): LandKind | null {
   if (!inBounds(c, r)) return null;
+  if (isBurningCell(state, c, r)) return null; // ô cháy cấm mọi quân bước vào
   const t = terrainAt(c, r);
   if (t === 'nui') return null;
   if (t === 'hang') return null; // cả hai hang đều không vào được bằng biến hình
@@ -144,11 +202,13 @@ function transformLand(state: GameState, piece: PieceState, c: number, r: number
   if (!occ) return 'empty';
   if (occ.side === piece.side) return null;
   if (occ.kind !== 'normal') return null; // không ăn được bá chủ
+  if (isProtectedByAura(state, occ)) return null; // hào quang Rùa chặn cả ăn bằng biến hình
   return 'capture';
 }
 
 /** Ô (c, r) có cho quân trượt ĐI QUA không (không xét quân đứng trên ô — xử lý riêng). */
 function sliderPassable(state: GameState, piece: PieceState, c: number, r: number): boolean {
+  if (isBurningCell(state, c, r)) return false; // trượt qua cũng là bước vào ô cháy
   const t = terrainAt(c, r);
   if (t === 'nui' || t === 'hang') return false;
   if (isWaterCell(state, c, r) && !pieceDef(piece.slug)?.swim) return false;
@@ -279,10 +339,13 @@ function isTerminal(state: GameState): boolean {
   let hasM = false;
   let hasO = false;
   for (const p of state.pieces) {
-    if (p.side === 'm') hasM = true;
-    else hasO = true;
-    const den = denOwnerAt(p.c, p.r);
-    if (den && den !== p.side) return true; // đã có quân vào hang địch
+    // Thắng/thua chỉ tính QUÂN THƯỜNG (GDD §8) — bá chủ không tính.
+    if (p.kind === 'normal') {
+      if (p.side === 'm') hasM = true;
+      else hasO = true;
+      const den = denOwnerAt(p.c, p.r);
+      if (den && den !== p.side) return true; // đã có quân vào hang địch
+    }
   }
   if (!hasM || !hasO) return true;
   if (
@@ -296,16 +359,18 @@ function isTerminal(state: GameState): boolean {
 
 /**
  * Mọi hành động hợp lệ của phe đang tới lượt.
- * - Quân kiệt sức (GDD §4.2) không sinh hành động nào trong lượt này.
- * - Mode 'beastmorph': thêm hành động 'transform' cho các hình dạng đủ mốc năng lượng.
- *   Mode 'classic': chỉ có 'move' (không tích/không dùng năng lượng).
+ * - Quân bị cấm đi (kiệt sức / đóng băng / trói — isImmobilized) không sinh hành động nào.
+ * - Mode 'beastmorph': thêm 'transform' (GDD §4.2) và các hành động bá chủ của GĐ3
+ *   ('summon' | 'sacrifice' | 'skill' + nước đi của bá chủ, sinh ở legends.ts).
+ *   Hành động 'convert' (đổi ⚡→🔮) là thao tác miễn phí nên KHÔNG nằm ở đây.
+ * - Mode 'classic': chỉ có 'move' của quân thường (không năng lượng/linh khí/bá chủ).
  */
 export function legalActions(state: GameState): Action[] {
   if (state.winner || isTerminal(state)) return [];
   const out: Action[] = [];
   for (const p of state.pieces) {
     if (p.side !== state.turn) continue;
-    if (isExhausted(state, p)) continue;
+    if (isImmobilized(state, p)) continue;
     for (const to of movesForPiece(state, p)) {
       out.push({ type: 'move', from: { c: p.c, r: p.r }, to });
     }
@@ -317,6 +382,9 @@ export function legalActions(state: GameState): Action[] {
         }
       }
     }
+  }
+  if (state.mode === 'beastmorph') {
+    out.push(...generateLegendActions(state));
   }
   return out;
 }

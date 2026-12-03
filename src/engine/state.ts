@@ -1,7 +1,13 @@
 // Kiểu trạng thái ván cờ + hàm tạo thế khai cuộc (GDD §10).
 // State là dữ liệu thuần, immutable, serialize JSON được — applyAction luôn trả state MỚI.
 
-import { FIRST_PLAYER, startPosition, type RiverBranch, type Side } from './rules';
+import {
+  FIRST_PLAYER,
+  SPIRIT_PASSIVE_PER_TURN,
+  startPosition,
+  type RiverBranch,
+  type Side,
+} from './rules';
 
 export type { RiverBranch, Side };
 
@@ -26,10 +32,48 @@ export interface PieceState {
   id: string;
   slug: string;
   side: Side;
-  /** GĐ1 chỉ có quân thường; bá chủ ('legend') sẽ thêm ở GĐ3. */
-  kind: 'normal';
+  /** 'normal' = quân thường; 'legend' = bá chủ triệu hồi (GĐ3, GDD §6). */
+  kind: 'normal' | 'legend';
   c: number;
   r: number;
+  /** Chỉ bá chủ: số lượt tồn tại còn lại (trừ cuối mỗi lượt của chủ + khi ăn quân). */
+  lifetimeLeft?: number;
+  /** Chỉ bá chủ: số quân thường đã ăn (chặn bởi maxCaptures trong rules.json). */
+  capturesUsed?: number;
+  /** Chỉ bá chủ: số lần đã dùng từng kỹ năng, theo khóa kỹ năng (vd 'phun-lua'). */
+  skillsUsed?: Readonly<Record<string, number>>;
+  /**
+   * Chỉ bá chủ: giá trị `ply` của ván tại thời điểm bá chủ xuất hiện (triệu hồi hoặc
+   * tái sinh). Lượt xuất hiện không bị trừ tồn tại (lifetimeStartsNextOwnTurn).
+   */
+  summonedPly?: number;
+}
+
+/** Một ô đang cháy bởi lửa Rồng (GDD §6.5): cấm mọi quân bước vào. */
+export interface BurningCell {
+  c: number;
+  r: number;
+  /** Phe sở hữu ngọn lửa (phe của Rồng đã phun). */
+  owner: Side;
+  /** Số lượt CỦA ĐỐI THỦ còn lại trước khi lửa tắt (đếm ngược cuối mỗi lượt đối thủ). */
+  turnsLeft: number;
+}
+
+/** Vùng nước dâng của một Thương long (GDD §6.5): các ô đất tạm thành nước. */
+export interface FloodState {
+  /** Id của Thương long sở hữu vùng nước — nó rời bàn thì nước rút. */
+  legendId: string;
+  /** Các ô (dạng "c,r") đang là nước dâng. */
+  cells: readonly string[];
+}
+
+/** Một Phượng hoàng đang chờ tái sinh (GDD §6.5) — vẫn chiếm suất 1 bá chủ của phe. */
+export interface PendingRebirth {
+  side: Side;
+  /** Số lượt của chủ còn phải chờ (đếm ngược ở đầu mỗi lượt của chủ). */
+  turnsLeft: number;
+  /** Số lần dùng kỹ năng của Phượng trước khi bị hạ (giữ nguyên khi tái sinh). */
+  skillsUsed: Readonly<Record<string, number>>;
 }
 
 export interface GameState {
@@ -61,6 +105,42 @@ export interface GameState {
    * Không tính khoản đền +1 cho phe bị mất quân (khoản đó xảy ra ở lượt đối thủ).
    */
   energyGainedThisTurn: number;
+  /**
+   * Thanh linh khí 🔮 của mỗi phe (GDD §5, chỉ dùng ở mode 'beastmorph';
+   * mode 'classic' luôn 0). Trần SPIRIT_MAX = 30; triệu hồi trừ đúng giá.
+   */
+  spirit: Readonly<Record<Side, number>>;
+  /**
+   * Các loài bá chủ mỗi phe ĐÃ triệu hồi trong ván (mỗi loài tối đa 1 lần/người — GDD §5.2).
+   * Phượng chờ tái sinh vẫn tính là đã gọi (không gọi lại được).
+   */
+  summonedSpecies: Readonly<Record<Side, readonly string[]>>;
+  /**
+   * Slug các quân THƯỜNG mỗi phe đã mất (bị ăn, hiến tế, tan băng…) theo thứ tự mất —
+   * nguồn cho kỹ năng Hồi sinh của Phượng hoàng.
+   */
+  lostPieces: Readonly<Record<Side, readonly string[]>>;
+  /** Các ô đang cháy (lửa Rồng) — xem BurningCell. */
+  burning: readonly BurningCell[];
+  /** Các vùng nước dâng đang hoạt động (Thương long) — xem FloodState. */
+  floods: readonly FloodState[];
+  /**
+   * Nhánh sông bị đóng băng bởi con Ma mút nào (id quân), null nếu không phải băng
+   * của Ma mút. Ma mút rời bàn thì nhánh của nó tan (kèm hệ quả tan băng).
+   */
+  frozenBy: Readonly<Record<RiverBranch, string | null>>;
+  /**
+   * Đóng băng quân: id quân thường → số lượt CỦA CHỦ QUÂN còn bị đứng im
+   * (gầm T-Rex = 1, đóng băng quân của Ma mút = 2). Giảm ở cuối mỗi lượt của chủ quân.
+   */
+  frozenTurns: Readonly<Record<string, number>>;
+  /**
+   * Id các bá chủ đang bị TRÓI (bước vào bẫy địch — GDD §6.3): không đi/không kỹ năng
+   * trong lượt kế tiếp của chủ; được dọn khi chủ đi xong lượt bị trói đó.
+   */
+  rooted: readonly string[];
+  /** Các Phượng hoàng đang chờ tái sinh (tối đa 1 mỗi phe). */
+  pendingRebirths: readonly PendingRebirth[];
 }
 
 export interface MoveAction {
@@ -82,10 +162,61 @@ export interface TransformAction {
 }
 
 /**
- * Union hành động của engine. GĐ1 có 'move'; GĐ2 thêm 'transform';
- * GĐ3 thêm 'summon' | 'sacrifice' | 'skill' — API không đổi.
+ * Nước triệu hồi bá chủ (GDD §5.2): loài `species` xuất hiện tại ô `at`
+ * (tế đàn trống của mình; ngoại lệ Rùa/Thương long xem §6.5). Tốn trọn 1 lượt.
  */
-export type Action = MoveAction | TransformAction;
+export interface SummonAction {
+  type: 'summon';
+  species: string;
+  at: Pos;
+}
+
+/**
+ * Nước hiến tế (GDD §5.1): quân thường của mình đang đứng trên tế đàn của mình
+ * tại ô `at` bị loại, nhận linh khí bằng cấp của nó. Tốn trọn 1 lượt.
+ */
+export interface SacrificeAction {
+  type: 'sacrifice';
+  at: Pos;
+}
+
+/**
+ * Nước dùng kỹ năng bá chủ (GDD §6.5): bá chủ tại ô `at` dùng kỹ năng `skill`.
+ * Khóa kỹ năng: 'phun-lua' (Rồng), 'hoi-sinh' (Phượng, kèm `species` + `target`),
+ * 'lao' (T-Rex, `target` = ô T-Rex dừng), 'dop' (Thương long, `target` = ô quân bị đớp),
+ * 'dang-nuoc' (Thương long, `branch` + `target` = ô đầu của cặp ô dâng),
+ * 'dong-bang-song' (Ma mút, `branch`), 'dong-bang-quan' (Ma mút, `target` = ô quân bị đóng băng).
+ * Tốn trọn 1 lượt.
+ */
+export interface SkillAction {
+  type: 'skill';
+  at: Pos;
+  skill: string;
+  target?: Pos;
+  branch?: RiverBranch;
+  species?: string;
+}
+
+/**
+ * Đổi 2⚡ → 1🔮 (GDD §5.1): thao tác MIỄN PHÍ, không tốn lượt, làm nhiều lần —
+ * applyAction trả state mới nhưng KHÔNG đổi lượt/đếm lượt, và hành động này
+ * KHÔNG xuất hiện trong legalActions.
+ */
+export interface ConvertAction {
+  type: 'convert';
+}
+
+/**
+ * Union hành động của engine. GĐ1 có 'move'; GĐ2 thêm 'transform';
+ * GĐ3 thêm 'summon' | 'sacrifice' | 'skill' | 'convert' — API không đổi.
+ */
+export type Action =
+  | MoveAction
+  | TransformAction
+  | SummonAction
+  | SacrificeAction
+  | SkillAction
+  | ConvertAction;
 
 export function otherSide(side: Side): Side {
   return side === 'm' ? 'o' : 'm';
@@ -116,5 +247,19 @@ export function createInitialState(mode: GameMode = 'classic'): GameState {
     energy: { m: 0, o: 0 },
     exhausted: [],
     energyGainedThisTurn: 0,
+    // Linh khí khởi đầu 0; riêng phe đi trước nhận sẵn +1 thụ động của lượt đầu
+    // (mọi lượt đều cộng thụ động ở đầu lượt — xem transition trong apply.ts).
+    spirit:
+      mode === 'beastmorph'
+        ? { m: 0, o: 0, [FIRST_PLAYER]: SPIRIT_PASSIVE_PER_TURN }
+        : { m: 0, o: 0 },
+    summonedSpecies: { m: [], o: [] },
+    lostPieces: { m: [], o: [] },
+    burning: [],
+    floods: [],
+    frozenBy: { L: null, R: null },
+    frozenTurns: {},
+    rooted: [],
+    pendingRebirths: [],
   };
 }

@@ -471,8 +471,10 @@ describe('kiệt sức (GDD §4.2)', () => {
     // Đỏ đi 1 nước
     s = applyAction(s, { type: 'move', from: { c: 0, r: 2 }, to: { c: 0, r: 3 } });
     // Lượt Xanh: Hổ kiệt sức — không có hành động nào từ (5,6); quân khác vẫn đi được
-    expect(legalActions(s).filter((a) => a.from.c === 5 && a.from.r === 6)).toHaveLength(0);
-    expect(legalActions(s).some((a) => a.from.c === 0 && a.from.r === 8)).toBe(true);
+    expect(
+      legalActions(s).filter((a) => 'from' in a && a.from.c === 5 && a.from.r === 6),
+    ).toHaveLength(0);
+    expect(legalActions(s).some((a) => 'from' in a && a.from.c === 0 && a.from.r === 8)).toBe(true);
     expect(() =>
       applyAction(s, { type: 'move', from: { c: 5, r: 6 }, to: { c: 5, r: 5 } }),
     ).toThrow();
@@ -481,7 +483,7 @@ describe('kiệt sức (GDD §4.2)', () => {
     expect(s.exhausted).not.toContain(hoId);
     // Đỏ đi tiếp, rồi tới lượt Xanh: Hổ đi lại bình thường
     s = applyAction(s, { type: 'move', from: { c: 0, r: 3 }, to: { c: 0, r: 4 } });
-    expect(legalActions(s).some((a) => a.from.c === 5 && a.from.r === 6)).toBe(true);
+    expect(legalActions(s).some((a) => 'from' in a && a.from.c === 5 && a.from.r === 6)).toBe(true);
   });
 
   it('quân kiệt sức vẫn bị ăn bình thường', () => {
@@ -523,11 +525,13 @@ describe('bất biến + serialize với biến hình', () => {
     const revived = JSON.parse(JSON.stringify(s)) as GameState;
     const keys = (st: GameState) =>
       legalActions(st)
-        .map((a: Action) =>
-          a.type === 'transform'
-            ? `T:${a.form}:${a.from.c},${a.from.r}>${a.to.c},${a.to.r}`
-            : `M:${a.from.c},${a.from.r}>${a.to.c},${a.to.r}`,
-        )
+        .map((a: Action) => {
+          if (a.type === 'transform') {
+            return `T:${a.form}:${a.from.c},${a.from.r}>${a.to.c},${a.to.r}`;
+          }
+          if (a.type === 'move') return `M:${a.from.c},${a.from.r}>${a.to.c},${a.to.r}`;
+          return `X:${a.type}`;
+        })
         .sort();
     expect(keys(revived)).toEqual(keys(s));
     expect(revived).toEqual(s);

@@ -59,16 +59,30 @@ npm run build   # kiểm tra type + build production
   bấm **Biến hình** để đi 1 nước theo cách của Mã/Tượng (mốc 6) hoặc Xe/Pháo (mốc 9) —
   ăn bỏ qua cấp nhưng không vào được hang đối phương; dùng xong ⚡ về 0 và quân đó
   **kiệt sức** (không đi được ở lượt kế tiếp của mình, có huy hiệu "z" trên token).
-  Linh khí 🔮 và 6 bá chủ sẽ đến ở GĐ3.
+- **Linh khí 🔮 và 6 bá chủ** (GDD §5–§6): tích 🔮 (tối đa 30) bằng cách ăn quân thường
+  cấp ≥ 5 (+3), **hiến tế** quân của mình đang đứng trên tế đàn (+ bằng cấp quân đó),
+  khi đối thủ triệu hồi (+3), đổi 2⚡ → 1🔮 (nút ở thanh điều khiển, không tốn lượt),
+  và +1 mỗi đầu lượt của mình. Bấm một bá chủ ở **thanh BÁ CHỦ** bên phải rồi chọn ô
+  xuất hiện: tế đàn của mình (Thương long ở ô sông bất kỳ chưa đóng băng, Rùa thêm ô
+  kề hang). Mỗi loài gọi 1 lần/người, mỗi phe 1 bá chủ trên bàn; triệu hồi có hiệu ứng
+  hologram và tiếng gầm. Bá chủ miễn nhiễm với quân thường, ăn quân thường bất kể cấp,
+  có lượt tồn tại (trừ dần mỗi lượt và mỗi lần ăn) và số ăn tối đa; gặp nhau thì theo
+  vòng khắc chế **Lửa → Băng → Nước → Đất → Lửa** (khắc thì thắng bất kể Uy lực, bị
+  khắc thì không đánh được, còn lại so Uy lực). Chọn bá chủ trên bàn để dùng **kỹ năng**
+  riêng: Rồng phun lửa (ô cháy cấm vào, −2 cấp), Phượng hồi sinh/tái sinh, T-Rex lao
+  và gầm, Rùa hào quang bảo vệ, Thương long đớp và dâng nước, Ma mút đóng băng
+  sông/quân.
 - Thanh điều khiển dưới bàn: **Ván mới** (chọn chế độ), **Hoàn tác** (lùi 1 nước),
-  **Biến hình** (chế độ Beastmorph), Âm thanh, Linh thú hiện/ẩn, Quét sáng, Phát sáng
-  thú. Thanh ⚡ của hai phe ở góc dưới trái. Nhật ký nước đi ở góc trái, thu gọn được
-  bằng nút trên đầu panel.
+  **Biến hình** (chế độ Beastmorph), **⚡2 → 🔮1**, Bỏ qua hiệu ứng, Quay chậm,
+  Âm thanh, Linh thú hiện/ẩn, Quét sáng, Phát sáng thú. Thanh ⚡/🔮 của hai phe ở góc
+  dưới trái. Nhật ký nước đi ở góc trái, thu gọn được bằng nút trên đầu panel.
 
 ## Trạng thái
 
-Đang ở **GĐ2** (chế độ Beastmorph với năng lượng + biến hình đã chơi được; GĐ1 là
-engine Cờ Thú cổ điển + 2 người cùng máy, GĐ0 là bàn cờ tĩnh giống bản tham chiếu).
+Đang ở **GĐ3** (đủ luật Beastmorph: năng lượng + biến hình, linh khí + 6 bá chủ +
+khắc chế + kỹ năng + hiệu ứng triệu hồi/âm thanh; GĐ2 là năng lượng + biến hình,
+GĐ1 là engine Cờ Thú cổ điển + 2 người cùng máy, GĐ0 là bàn cờ tĩnh giống bản
+tham chiếu). Còn lại: GĐ4 bot Người vs Máy, GĐ5 hoàn thiện + deploy.
 Lộ trình GĐ0→GĐ5 và tiến độ xem ở [`TASK.md`](TASK.md), thay đổi theo phiên bản ở
 [`CHANGELOG.md`](CHANGELOG.md).
 

@@ -44,6 +44,12 @@ export interface RulesConfig {
   energy: {
     max: number;
   };
+  spirit: {
+    max: number;
+    gain: {
+      convertEnergyToSpirit: { energy: number; spirit: number };
+    };
+  };
   transform: {
     tiers: Record<string, TransformTierDef>;
     ignoresRank: boolean;

@@ -89,14 +89,40 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
     để dựng thế cờ chụp ảnh; ván thường không bị ảnh hưởng.
 - [ ] Push lên GitHub (agent cha phụ trách).
 
-## GĐ3: Linh khí + 6 bá chủ + hiệu ứng triệu hồi/âm thanh — ⬜ Chưa làm
+## GĐ3: Linh khí + 6 bá chủ + hiệu ứng triệu hồi/âm thanh — ✅ HOÀN THÀNH
 
-- Engine linh khí (tối đa 30) + triệu hồi + khắc chế + kỹ năng 6 bá chủ theo GDD §5, 6, 7;
-  test bắt buộc theo GDD §10.
-- UI: thanh 🔮 và thanh bá chủ riêng (6 ô, đủ trạng thái), chọn ô xuất hiện, nút kỹ năng /
-  hiến tế / đổi năng lượng, token bá chủ lớn, ô cháy, sông đóng băng/tan theo state.
-- Port nguyên module hiệu ứng triệu hồi + âm thanh từ reference (va chạm 1360ms,
-  căn đỉnh tiếng gầm theo bảng ROAR), vị trí lấy từ ô engine trả về.
+- [x] Engine linh khí + bá chủ theo GDD §5, §6, §7 (mọi số từ `config/rules.json`):
+  - State thêm `spirit` (trần 30), `summonedSpecies`, `lostPieces`, `burning`,
+    `floods`, `frozenBy`, `frozenTurns`, `rooted`, `pendingRebirths`; quân có
+    `kind: 'legend'` + `lifetimeLeft/capturesUsed/skillsUsed/summonedPly`.
+  - Nguồn 🔮: ăn quân thường cấp ≥ 5 (+3, mọi hình thức ăn), hiến tế trên tế đàn
+    mình (+cấp quân, tốn 1 lượt), phản ứng đối thủ triệu hồi (+3), đổi 2⚡ → 1🔮
+    (action `convert` miễn phí, không vào `legalActions`), thụ động +1 đầu lượt.
+  - Bá chủ: miễn nhiễm với quân thường (kể cả biến hình), ăn quân thường bất kể cấp,
+    tồn tại trừ cuối lượt chủ + khi ăn, maxCaptures, trói ở bẫy địch, đấu khắc chế
+    §6.4 (khắc → thắng; bị khắc → không hợp lệ; so Uy lực; bằng → cùng biến mất;
+    yếu hơn tấn công → tự biến mất), triệu hồi 1 lần/loài/người, tối đa 1 bá chủ/phe.
+  - Kỹ năng đủ 6 loài §6.5 (phun lửa + ô cháy −2 cấp/cấm vào, hồi sinh + tái sinh,
+    lao đẩy/ăn + gầm, hào quang Rùa, đớp + dâng nước, đóng băng sông/quân + tan băng
+    loại quân không bơi, Thương long chết khi nhánh bị đóng băng…).
+  - Thứ tự lượt §7 cài ở `transition()` trong apply.ts: hết hạn (lửa/trói/đóng băng/
+    kiệt sức/tái sinh) ở ranh giới lượt, trừ tồn tại cuối lượt (lượt triệu hồi không trừ).
+- [x] Test Vitest: `tests/spirit.test.ts` (11) + `tests/legends.test.ts` (38) +
+  `tests/game-legends.test.ts` (6) — tổng 128/128 PASS, `npm run build` PASS.
+- [x] UI: thanh 🔮 2 phe cạnh thanh ⚡; THANH BÁ CHỦ riêng 6 ô (khả dụng / thiếu 🔮
+  hiện số thiếu / đã dùng / đang trên bàn viền vàng + ⏳ tồn tại + ăn còn); chọn ô
+  xuất hiện sáng vàng trên bàn; thanh kỹ năng theo bá chủ đang chọn (kèm chọn đích:
+  lao/đớp/dâng nước/đóng băng quân/hồi sinh 2 bước); nút Hiến tế; nút ⚡2 → 🔮1;
+  ô cháy (phủ cam–đỏ + số lượt), ô nước dâng (texture nước), sông đóng băng theo
+  state; huy hiệu ❄ (đóng băng) / ⛓ (trói) trên token.
+- [x] Hiệu ứng triệu hồi: port nguyên module `summon()` của reference vào
+  `src/ui/summonfx.ts` (tụ lực ~1100ms, rơi, va chạm 1360ms, rung, pulsewave,
+  scan-in, băng rôn glitch, Bỏ qua, Quay chậm) — vị trí từ ô engine, màu theo phe;
+  âm thanh: 6 file gầm tải trước bằng Web Audio, căn đỉnh theo bảng ROAR, giữ tiếng
+  charge/impact/glitch tổng hợp của reference; nút Âm thanh điều khiển chung.
+- [x] Nhật ký: triệu hồi / hiến tế / đổi / kỹ năng / đấu bá chủ; hoàn tác khôi phục
+  trọn state (kể cả nhật ký).
+- [ ] Push lên GitHub (agent cha phụ trách).
 
 ## GĐ4: Bot Người vs Máy 3 mức — ⬜ Chưa làm
 

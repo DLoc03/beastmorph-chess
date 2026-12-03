@@ -3,5 +3,6 @@
 export * from './rules';
 export * from './state';
 export * from './moves';
+export * from './legends';
 export * from './win';
 export * from './apply';

@@ -4,6 +4,51 @@ Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VER
 
 ## 0.1.0-dev — Đang phát triển
 
+### GĐ3: Linh khí + 6 bá chủ + khắc chế + hiệu ứng triệu hồi/âm thanh
+
+- Engine theo GDD §5–§7, mọi số đọc từ `config/rules.json`:
+  - Linh khí 🔮 (trần 30): ăn quân thường cấp ≥ 5 → +3 (mọi hình thức ăn kể cả biến
+    hình/Đớp/Lao), hiến tế quân trên tế đàn mình → +cấp (tốn 1 lượt), đối thủ triệu
+    hồi → +3 phản ứng, đổi 2⚡ → 1🔮 (thao tác miễn phí, không tốn lượt), thụ động
+    +1 ở đầu lượt của mình. Triệu hồi trừ đúng giá.
+  - Action mới: `summon`, `sacrifice`, `skill`, `convert`; `move` mở rộng cho bá chủ
+    (đi/ăn/đấu). State thêm theo dõi bá chủ (tồn tại, số ăn, kỹ năng đã dùng, trói,
+    chờ tái sinh), ô cháy, ô nước dâng, đóng băng theo nhánh + chủ băng, đóng băng quân.
+  - Luật bá chủ §6: quân thường (kể cả biến hình) tuyệt đối không ăn/ảnh hưởng bá chủ;
+    bá chủ ăn quân thường bất kể cấp (Phượng trừ cấp ≥ 6), mỗi lần ăn −1 tồn tại,
+    maxCaptures, không vào hang/núi/sông (trừ Thương long, Ma mút trên băng), vào bẫy
+    địch bị trói 1 lượt. Đấu §6.4 theo vòng Lửa → Băng → Nước → Đất → Lửa: khắc thì
+    thắng bất kể Uy lực, bị khắc thì nước đi không hợp lệ, còn lại so Uy lực (bằng →
+    cùng biến mất, yếu hơn tấn công → tự biến mất); đấu không tính ăn tối đa/không trừ
+    tồn tại.
+  - Kỹ năng §6.5 đủ 6 loài: Rồng phun lửa (ô cháy cấm vào 2 lượt đối thủ, quân địch
+    trong lửa −2 cấp, lửa phá băng), Phượng hồi sinh + tái sinh (chờ 2 lượt của chủ,
+    về tế đàn với 2 lượt tồn tại, vẫn chiếm suất bá chủ) + đáp băng phá băng, T-Rex
+    lao (đẩy 1 ô, không đẩy được thì ăn) + gầm đóng băng cấp ≤ 4 khi xuất hiện, Rùa
+    hào quang (quân mình 8 ô kề không bị bất kỳ ai ăn), Thương long đớp + dâng nước
+    (chết khi nhánh bị đóng băng), Ma mút đóng băng sông (tan băng loại quân không
+    bơi, cả hai phe) + đóng băng quân 2 lượt.
+  - Thắng/thua và giới hạn lượt chỉ tính quân thường; phe hết hành động hợp lệ
+    (mọi quân bị đứng im) thì thua — `convert` không tính là hành động lượt.
+- UI/HUD (UI_SPEC §3–§5, khối CSS mới — không sửa khối port nguyên văn):
+  - Thanh 🔮 2 phe cạnh thanh ⚡ (thanh nạp tỉ lệ + số x/30). THANH BÁ CHỦ riêng ở
+    cạnh phải: 6 ô (ảnh, tên, giá, hệ) với trạng thái khả dụng / thiếu 🔮 (hiện số
+    còn thiếu) / đã dùng (gạch) / đang trên bàn (viền vàng, ⏳ tồn tại + ăn còn);
+    bấm ô khả dụng → ô xuất hiện hợp lệ sáng vàng trên bàn → bấm để triệu hồi.
+  - Thanh kỹ năng khi chọn bá chủ (tên kỹ năng + số lần, thông tin tồn tại/ăn còn),
+    chế độ chọn đích cho lao/đớp/dâng nước/đóng băng quân, hồi sinh 2 bước
+    (chọn quân → chọn ô); nút Hiến tế khi chọn quân mình trên tế đàn mình; nút
+    ⚡2 → 🔮1 ở thanh điều khiển (khóa khi ⚡ < 2 hoặc 🔮 đầy).
+  - Ô cháy phủ cam–đỏ nhấp nháy + số lượt còn; ô nước dâng dùng texture nước; sông
+    đóng băng/tan theo đúng state engine; huy hiệu ❄ (đóng băng quân) và ⛓ (trói)
+    trên token; nhật ký cho triệu hồi/hiến tế/đổi/kỹ năng/đấu.
+  - Hiệu ứng triệu hồi port nguyên module của reference (`src/ui/summonfx.ts`):
+    tụ lực ~1100ms, rơi, va chạm ở 1360ms, rung + lún bàn, sóng lưới pulsewave,
+    scan-in, băng rôn glitch theo phe; nút Bỏ qua hiệu ứng + Quay chậm. Âm thanh:
+    tải trước 6 file `assets/sounds/*.mp3` bằng Web Audio, phát tiếng gầm căn đỉnh
+    theo bảng ROAR; giữ tiếng charge/impact/glitch tổng hợp của reference.
+- Test: +55 test (spirit 11, legends 38, game-legends 6) — tổng 128/128 PASS.
+
 ### GĐ2: Năng lượng + biến hình (chế độ Beastmorph)
 
 - Engine mở rộng theo GDD §4, mọi số đọc từ `config/rules.json`:

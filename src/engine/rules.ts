@@ -19,6 +19,18 @@ export interface TransformTierDef {
   cost: number;
 }
 
+export interface LegendDef {
+  name: string;
+  element: string;
+  power: number;
+  cost: number;
+  lifetime: number;
+  maxCaptures: number;
+}
+
+/** Chi tiết kỹ năng của 1 bá chủ trong legendDetails_CONFIRM (dạng thô, đọc theo khóa). */
+export type LegendDetails = Record<string, unknown>;
+
 interface EngineConfig {
   board: {
     cols: number;
@@ -49,6 +61,34 @@ interface EngineConfig {
     slidersCrossRiverOrMountain: boolean;
     exhaustedOwnTurnsAfter: number;
   };
+  spirit: {
+    max: number;
+    gain: {
+      captureRankAtLeast: number;
+      captureBonus: number;
+      opponentSummonReaction: number;
+      convertEnergyToSpirit: { energy: number; spirit: number };
+      passivePerOwnTurn_CONFIRM: number;
+    };
+  };
+  summon: {
+    oncePerSpeciesPerPlayer: boolean;
+    maxLegendsOnBoardPerSide: number;
+  };
+  elements: {
+    cycle: string[];
+    names: Record<string, string>;
+  };
+  legends: Record<string, LegendDef>;
+  legendCommon: {
+    captureCostsLifetime: number;
+    enemyTrapRootsTurns: number;
+    flyers: string[];
+    lifetimeStartsNextOwnTurn: boolean;
+    duelCountsAsCapture_CONFIRM: boolean;
+    lowerPowerAttackerDies_CONFIRM: boolean;
+  };
+  legendDetails_CONFIRM: Record<string, LegendDetails>;
   winConditions: {
     turnLimit_CONFIRM: { turnsPerSide: number };
   };
@@ -147,4 +187,132 @@ export const TRANSFORM_EXHAUST_TURNS = cfg.transform.exhaustedOwnTurnsAfter;
 
 export function startPosition(): Record<Side, Record<string, string>> {
   return cfg.startPosition_CONFIRM;
+}
+
+// ——— Linh khí 🔮 + Bá chủ (GDD §5–§6, số đọc từ mục spirit/summon/legends trong rules.json) ———
+
+/** Trần thanh linh khí (spirit.max = 30). */
+export const SPIRIT_MAX = cfg.spirit.max;
+/** Ăn quân thường cấp tối thiểu này thì được cộng linh khí (spirit.gain.captureRankAtLeast = 5). */
+export const SPIRIT_CAPTURE_MIN_RANK = cfg.spirit.gain.captureRankAtLeast;
+/** Linh khí cộng khi ăn quân thường đủ cấp (spirit.gain.captureBonus = 3). */
+export const SPIRIT_CAPTURE_BONUS = cfg.spirit.gain.captureBonus;
+/** Linh khí phản ứng khi đối thủ triệu hồi (spirit.gain.opponentSummonReaction = 3). */
+export const SPIRIT_REACTION = cfg.spirit.gain.opponentSummonReaction;
+/** Linh khí thụ động cộng vào đầu lượt của mình (spirit.gain.passivePerOwnTurn_CONFIRM = 1). */
+export const SPIRIT_PASSIVE_PER_TURN = cfg.spirit.gain.passivePerOwnTurn_CONFIRM;
+/** Đổi năng lượng → linh khí: tốn chừng này ⚡ (spirit.gain.convertEnergyToSpirit.energy = 2). */
+export const CONVERT_ENERGY_COST = cfg.spirit.gain.convertEnergyToSpirit.energy;
+/** Đổi năng lượng → linh khí: nhận chừng này 🔮 (spirit.gain.convertEnergyToSpirit.spirit = 1). */
+export const CONVERT_SPIRIT_GAIN = cfg.spirit.gain.convertEnergyToSpirit.spirit;
+/** Mỗi phe tối đa chừng này bá chủ trên bàn cùng lúc (summon.maxLegendsOnBoardPerSide = 1). */
+export const MAX_LEGENDS_PER_SIDE = cfg.summon.maxLegendsOnBoardPerSide;
+
+/** Bảng chỉ số 6 bá chủ theo khóa loài trong mục legends của rules.json. */
+export const LEGENDS: Record<string, LegendDef> = cfg.legends;
+
+export function legendDef(slug: string): LegendDef | undefined {
+  return cfg.legends[slug];
+}
+
+/** Chi tiết kỹ năng [MẶC ĐỊNH] của 1 bá chủ (legendDetails_CONFIRM), undefined nếu không có. */
+export function legendDetails(slug: string): LegendDetails | undefined {
+  return cfg.legendDetails_CONFIRM[slug];
+}
+
+/** Đọc 1 số trong legendDetails_CONFIRM của 1 loài theo đường dẫn khóa, vd ('rong','fireBreath','uses'). */
+export function legendDetailNumber(
+  slug: string,
+  ...path: string[]
+): number | undefined {
+  let cur: unknown = cfg.legendDetails_CONFIRM[slug];
+  for (const k of path) {
+    if (typeof cur !== 'object' || cur === null) return undefined;
+    cur = (cur as Record<string, unknown>)[k];
+  }
+  return typeof cur === 'number' ? cur : undefined;
+}
+
+/** Vòng khắc chế hệ: elements.cycle — hệ đứng sau khắc hệ đứng trước nó trong mảng. */
+export const ELEMENT_CYCLE: readonly string[] = cfg.elements.cycle;
+
+export function elementName(key: string): string {
+  return cfg.elements.names[key] ?? key;
+}
+
+/** Hệ `a` có KHẮC hệ `b` không (a đứng ngay sau b trong vòng: Lửa→Băng→Nước→Đất→Lửa). */
+export function elementBeats(a: string, b: string): boolean {
+  const i = ELEMENT_CYCLE.indexOf(a);
+  const j = ELEMENT_CYCLE.indexOf(b);
+  if (i < 0 || j < 0) return false;
+  return (j - i + ELEMENT_CYCLE.length) % ELEMENT_CYCLE.length === 1;
+}
+
+/** Lượt tồn tại trừ thêm mỗi lần bá chủ ăn quân thường (legendCommon.captureCostsLifetime = 1). */
+export const CAPTURE_COSTS_LIFETIME = cfg.legendCommon.captureCostsLifetime;
+/** Số lượt của chủ mà bá chủ bị trói khi bước vào bẫy địch (legendCommon.enemyTrapRootsTurns = 1). */
+export const ENEMY_TRAP_ROOT_TURNS = cfg.legendCommon.enemyTrapRootsTurns;
+/** Các loài bá chủ bay qua được vật cản (legendCommon.flyers). */
+export const FLYER_LEGENDS: readonly string[] = cfg.legendCommon.flyers;
+/** Hạ bá chủ địch trong trận đấu có tính vào ăn tối đa không (duelCountsAsCapture_CONFIRM = false). */
+export const DUEL_COUNTS_AS_CAPTURE = cfg.legendCommon.duelCountsAsCapture_CONFIRM;
+/** Khi tấn công bá chủ có Uy lực cao hơn (không khắc chế): kẻ tấn công biến mất (lowerPowerAttackerDies_CONFIRM = true). */
+export const LOWER_POWER_ATTACKER_DIES = cfg.legendCommon.lowerPowerAttackerDies_CONFIRM;
+
+/** Nếu ô (c, r) là tế đàn: phe chủ tế đàn; ngược lại null. */
+export function altarOwnerAt(c: number, r: number): Side | null {
+  return terrainAt(c, r) === 'te_dan' ? rowSide(r) : null;
+}
+
+/** Mọi ô tế đàn của một phe (theo bản đồ: 2 ô mỗi phe). */
+export function altarCells(side: Side): { c: number; r: number }[] {
+  const out: { c: number; r: number }[] = [];
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (altarOwnerAt(c, r) === side) out.push({ c, r });
+    }
+  }
+  return out;
+}
+
+/** Ô hang của một phe. */
+export function denCell(side: Side): { c: number; r: number } {
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (denOwnerAt(c, r) === side) return { c, r };
+    }
+  }
+  throw new Error(`Không tìm thấy hang của phe ${side} trong bản đồ rules.json`);
+}
+
+/** Các ô kề trực giao với hang của một phe (nơi Rùa có thể xuất hiện / Phượng hồi sinh quân). */
+export function denAdjacentCells(side: Side): { c: number; r: number }[] {
+  const d = denCell(side);
+  const out: { c: number; r: number }[] = [];
+  for (const [dc, dr] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ] as const) {
+    const c = d.c + dc;
+    const r = d.r + dr;
+    if (inBounds(c, r) && terrainAt(c, r) !== 'nui' && terrainAt(c, r) !== 'hang') {
+      out.push({ c, r });
+    }
+  }
+  return out;
+}
+
+/** Mọi ô sông của một nhánh (hoặc cả hai nhánh nếu không truyền nhánh). */
+export function riverCells(branch?: RiverBranch): { c: number; r: number }[] {
+  const out: { c: number; r: number }[] = [];
+  const branches: RiverBranch[] = branch ? [branch] : ['L', 'R'];
+  for (const b of branches) {
+    const d = cfg.board.river_branches[b];
+    for (const r of d.rows) {
+      for (const c of d.cols) out.push({ c, r });
+    }
+  }
+  return out;
 }

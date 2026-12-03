@@ -7,7 +7,7 @@ import { otherSide, type GameState, type Side, type WinnerInfo } from './state';
 
 function rankSum(state: GameState, side: Side): number {
   return state.pieces
-    .filter((p) => p.side === side)
+    .filter((p) => p.side === side && p.kind === 'normal')
     .reduce((s, p) => s + (pieceDef(p.slug)?.rank ?? 0), 0);
 }
 
@@ -15,15 +15,16 @@ function rankSum(state: GameState, side: Side): number {
 export function getWinner(state: GameState): WinnerInfo | null {
   if (state.winner) return state.winner;
 
-  // 1. Quân thường vào hang đối phương thì thắng ngay.
+  // 1. Quân thường vào hang đối phương thì thắng ngay (bá chủ không vào hang được).
   for (const p of state.pieces) {
+    if (p.kind !== 'normal') continue;
     const den = denOwnerAt(p.c, p.r);
     if (den && den !== p.side) return { winner: p.side, reason: 'den' };
   }
 
-  // 2. Một phe hết quân thường thì phe còn lại thắng.
-  const hasM = state.pieces.some((p) => p.side === 'm');
-  const hasO = state.pieces.some((p) => p.side === 'o');
+  // 2. Một phe hết quân thường thì phe còn lại thắng (bá chủ không tính — GDD §8).
+  const hasM = state.pieces.some((p) => p.side === 'm' && p.kind === 'normal');
+  const hasO = state.pieces.some((p) => p.side === 'o' && p.kind === 'normal');
   if (!hasM && !hasO) return { winner: 'draw', reason: 'no-pieces' };
   if (!hasM) return { winner: 'o', reason: 'no-pieces' };
   if (!hasO) return { winner: 'm', reason: 'no-pieces' };
