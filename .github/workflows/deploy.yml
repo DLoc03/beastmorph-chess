@@ -1,0 +1,57 @@
+# Deploy GitHub Pages: chỉ chạy khi push vào nhánh main.
+# Build bằng Vite với base '/beastmorph-chess/' (khai trong vite.config.ts),
+# đăng thư mục dist/ lên GitHub Pages: https://dloc03.github.io/beastmorph-chess/
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Quyền tối thiểu cần cho deploy Pages
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Chỉ một deploy chạy tại một thời điểm, không hủy deploy đang dở
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cài Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Cài dependencies
+        run: npm ci
+
+      - name: Chạy test (Vitest)
+        run: npm test
+
+      - name: Build production (base GitHub Pages)
+        run: npm run build
+
+      - name: Cấu hình GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Tải bản build lên Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy lên GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
