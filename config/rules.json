@@ -1,0 +1,189 @@
+{
+  "_ghi_chu": "Mọi con số cân bằng nằm ở đây. Engine KHÔNG được code cứng các số này. Khóa có hậu tố _CONFIRM là giá trị mặc định tạm, chờ anh Hùng xác nhận.",
+  "version": "0.1.0",
+
+  "board": {
+    "cols": 9,
+    "rows": 11,
+    "_toa_do": "(c, r): c = cột 0..8 trái→phải, r = hàng 0..10 trên→dưới. Hàng 0 = đáy phe Đỏ (o), hàng 10 = đáy phe Xanh (m). Hàng 5 = hàng giữa trung tính.",
+    "map": [
+      "...BHB...",
+      ".T..B..T.",
+      "RR.....RR",
+      "...N.N...",
+      ".~~...~~.",
+      ".~~...~~.",
+      ".~~...~~.",
+      "...N.N...",
+      "RR.....RR",
+      ".T..B..T.",
+      "...BHB..."
+    ],
+    "legend": {
+      ".": "dat_trong",
+      "H": "hang",
+      "B": "bay",
+      "T": "te_dan",
+      "R": "rung",
+      "N": "nui",
+      "~": "song"
+    },
+    "owner_by_row": { "o": [0, 1, 2, 3, 4], "neutral": [5], "m": [6, 7, 8, 9, 10] },
+    "river_branches": {
+      "L": { "cols": [1, 2], "rows": [4, 5, 6] },
+      "R": { "cols": [6, 7], "rows": [4, 5, 6] }
+    }
+  },
+
+  "pieces": {
+    "voi":   { "name": "Voi",   "rank": 8 },
+    "su-tu": { "name": "Sư tử", "rank": 7, "jumpRiver": true },
+    "ho":    { "name": "Hổ",    "rank": 6, "jumpRiver": true },
+    "bao":   { "name": "Báo",   "rank": 5 },
+    "cho":   { "name": "Chó",   "rank": 4 },
+    "soi":   { "name": "Sói",   "rank": 3 },
+    "meo":   { "name": "Mèo",   "rank": 2 },
+    "chuot": { "name": "Chuột", "rank": 1, "swim": true, "capturesElephant": true }
+  },
+
+  "startPosition_CONFIRM": {
+    "_ghi_chu": "Bố cục Cờ Thú chuẩn 7x9 dịch vào giữa bàn 9x11 (cột +1), đối xứng tâm. Ảnh demo tham chiếu là thế cờ giữa ván để xem giao diện, KHÔNG phải thế khai cuộc.",
+    "o": { "1,0": "su-tu", "7,0": "ho", "2,1": "cho", "6,1": "meo", "1,2": "chuot", "3,2": "bao", "5,2": "soi", "7,2": "voi" },
+    "m": { "7,10": "su-tu", "1,10": "ho", "6,9": "cho", "2,9": "meo", "7,8": "chuot", "5,8": "bao", "3,8": "soi", "1,8": "voi" }
+  },
+
+  "firstPlayer": "m",
+
+  "energy": {
+    "_ten": "Năng lượng ⚡ — dùng cho biến hình",
+    "max": 9,
+    "resetOnUse": true,
+    "gain": {
+      "normalMove": 1,
+      "captureFormula": "ceil(rankOfCaptured / 2)",
+      "ownNormalPieceLost": 1
+    },
+    "maxGainPerOwnTurn": 3,
+    "transformMoveGivesEnergy": false
+  },
+
+  "transform": {
+    "tiers": {
+      "ma-co-vua":   { "name": "Mã (cờ vua)",   "cost": 6 },
+      "ma-co-tuong": { "name": "Mã (cờ tướng)", "cost": 6 },
+      "tuong_CONFIRM": { "name": "Tượng (cờ vua — đi chéo không giới hạn)", "cost": 6 },
+      "xe":          { "name": "Xe",            "cost": 9 },
+      "phao":        { "name": "Pháo (cờ tướng)", "cost": 9 }
+    },
+    "ignoresRank": true,
+    "canCaptureLegends": false,
+    "canEnterEnemyDen": false,
+    "slidersCrossRiverOrMountain": false,
+    "exhaustedOwnTurnsAfter": 1
+  },
+
+  "spirit": {
+    "_ten": "Linh khí 🔮 — dùng cho triệu hồi bá chủ",
+    "max": 30,
+    "deductExactPrice": true,
+    "gain": {
+      "captureRankAtLeast": 5,
+      "captureBonus": 3,
+      "sacrificeOnOwnAltar": "rankOfSacrificed",
+      "opponentSummonReaction": 3,
+      "convertEnergyToSpirit": { "energy": 2, "spirit": 1, "oneWay": true, "freeAction_CONFIRM": true },
+      "passivePerOwnTurn_CONFIRM": 1
+    },
+    "_ghi_chu_suoi": "Suối năng lượng (+2/+1 linh khí) đã bị bỏ khỏi bàn. passivePerOwnTurn là nguồn thay thế tạm, chờ anh chốt."
+  },
+
+  "summon": {
+    "oncePerSpeciesPerPlayer": true,
+    "maxLegendsOnBoardPerSide": 1,
+    "noEarlyTurnLock": true,
+    "noMatchLimit": true,
+    "consumesTurn": true,
+    "defaultSpawn": "own_altar_empty"
+  },
+
+  "elements": {
+    "cycle": ["lua", "bang", "nuoc", "dat"],
+    "_vong": "Lửa khắc Băng, Băng khắc Nước, Nước khắc Đất, Đất khắc Lửa. Lửa–Nước và Băng–Đất là không liên quan.",
+    "names": { "lua": "Lửa", "bang": "Băng", "nuoc": "Nước", "dat": "Đất" }
+  },
+
+  "legends": {
+    "rua-co-dai":   { "name": "Rùa cổ đại",   "element": "dat",  "power": 1, "cost": 12, "lifetime": 5, "maxCaptures": 0 },
+    "ma-mut-bang":  { "name": "Ma mút băng",  "element": "bang", "power": 2, "cost": 15, "lifetime": 4, "maxCaptures": 1 },
+    "thuong-long":  { "name": "Thương long",  "element": "nuoc", "power": 2, "cost": 16, "lifetime": 4, "maxCaptures": 2 },
+    "phuong-hoang": { "name": "Phượng hoàng", "element": "lua",  "power": 2, "cost": 18, "lifetime": 3, "maxCaptures": 1 },
+    "t-rex":        { "name": "T-Rex",        "element": "dat",  "power": 3, "cost": 20, "lifetime": 3, "maxCaptures": 3 },
+    "rong":         { "name": "Rồng",         "element": "lua",  "power": 3, "cost": 25, "lifetime": 3, "maxCaptures": 2 }
+  },
+
+  "legendCommon": {
+    "immuneToNormalPieces": true,
+    "captureCostsLifetime": 1,
+    "canEnterDen": false,
+    "enemyTrapRootsTurns": 1,
+    "blockedByPieces": true,
+    "flyers": ["rong", "phuong-hoang"],
+    "lifetimeStartsNextOwnTurn": true,
+    "duelCountsAsCapture_CONFIRM": false,
+    "lowerPowerAttackerDies_CONFIRM": true
+  },
+
+  "legendDetails_CONFIRM": {
+    "rong": {
+      "move": { "type": "fly_straight", "maxSteps": 3, "cannotLandOn": ["song", "nui", "hang"] },
+      "fireBreath": { "uses": 1, "shape": "3 ô hàng ngang ngay phía trước (hướng về phe địch)", "burnOpponentTurns": 2, "rankPenalty": 2, "breaksIce": true }
+    },
+    "phuong-hoang": {
+      "move": { "type": "fly_straight", "maxSteps": 2, "cannotLandOn": ["song", "nui", "hang"] },
+      "cannotCaptureRankAtLeast": 6,
+      "revive": { "uses": 1, "target": "1 quân thường đã mất của phe mình", "spawn": "ô trống kề hang phe mình" },
+      "rebirth": { "uses": 1, "afterOwnTurns": 2, "spawn": "tế đàn phe mình còn trống", "lifetime": 2 },
+      "touchIceBreaks": true
+    },
+    "t-rex": {
+      "move": { "type": "step", "maxSteps": 1, "cannotEnter": ["song", "nui", "hang"] },
+      "charge": { "steps": 2, "pushFirstEnemyNormalBy": 1, "ifCannotPush": "capture (tính vào maxCaptures)" },
+      "roarOnSummon": { "radius": "8 ô kề", "maxRank": 4, "freezeOwnerTurns": 1 }
+    },
+    "rua-co-dai": {
+      "move": { "type": "immobile" },
+      "spawn": "tế đàn phe mình HOẶC ô trống kề hang phe mình",
+      "aura": "quân phe mình ở 8 ô kề Rùa không bị bất kỳ ai ăn"
+    },
+    "thuong-long": {
+      "move": { "type": "water_only", "maxSteps": 2 },
+      "spawn": "bất kỳ ô sông trống, chưa đóng băng",
+      "strike": "ăn quân thường địch ở ô đất kề ô sông nó đứng, Thương long ở yên dưới nước",
+      "flood": { "uses": 1, "effect": "biến 2 ô đất ngay trên hoặc dưới 1 nhánh sông (hàng 3 hoặc 7) thành nước tới khi Thương long rời bàn", "requires": "2 ô đó trống hoặc chỉ có Chuột" },
+      "diesIfBranchFrozen": true
+    },
+    "ma-mut-bang": {
+      "move": { "type": "step", "maxSteps": 1, "canWalkOnIce": true, "cannotEnter": ["song_chua_dong_bang", "nui", "hang"] },
+      "freezeRiver": { "uses": 1, "target": "1 nhánh sông L hoặc R", "until": "Ma mút rời bàn hoặc bị lửa phá", "onMelt": "quân không biết bơi đang đứng trên băng bị loại" },
+      "freezePiece": { "uses": 1, "target": "1 quân thường địch kề bên", "ownerTurns": 2 }
+    }
+  },
+
+  "winConditions": {
+    "normalPieceEntersEnemyDen": true,
+    "opponentHasNoNormalPieces": true,
+    "opponentHasNoLegalAction": true,
+    "turnLimit_CONFIRM": { "turnsPerSide": 100, "score": "tổng cấp quân thường còn lại", "tie": "hòa" }
+  },
+
+  "fogOfWarInForest_CONFIRM": false,
+
+  "bot": {
+    "levels": {
+      "de":  { "name": "Dễ",  "depth": 1, "randomness": 0.35 },
+      "vua": { "name": "Vừa", "depth": 2, "randomness": 0.1 },
+      "kho": { "name": "Khó", "depth": 3, "randomness": 0 }
+    },
+    "maxThinkMs": 1500
+  }
+}

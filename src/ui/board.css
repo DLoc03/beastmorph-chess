@@ -1,0 +1,121 @@
+/* VOICE: bàn cờ chiến thuật dựng bằng ánh sáng, gọn và kỹ thuật
+   IDEA: bàn hologram chiếu lên không trung, chỉ có đường sáng, không có mặt bàn
+   PICTURE: lưới 9x11 nghiêng phối cảnh, địa hình vẽ bằng nét wireframe xanh
+   COLOUR+TYPE: nền tạm xanh đen, nét cyan #5fe3ff; Chakra Petch
+   LAYOUT: tiêu đề nhỏ góc trái, bàn giữa, thanh điều khiển dưới */
+
+/* GĐ0: port nguyên văn khối <style> của reference/index.html.
+   Chỉ bỏ các rule thuộc module triệu hồi/âm thanh (sẽ port ở GĐ3):
+   #fx, #flash, #banner, .sbeam, .srise, .scanln, .cell.pulsewave, select, button.hot. */
+:root{color-scheme:dark;--cell:clamp(30px,min(calc((100vh - 230px)/9.2),calc((100vw - 32px)/9.6)),64px);--h:95,227,255;--hot:#bff6ff;--me:59,170,255;--op:255,42,58}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:radial-gradient(ellipse at 50% 40%,#0c1a26 0%,#060b11 60%,#020406 100%);color:#d8f6ff;font:15px/1.5 'Chakra Petch',system-ui,sans-serif}
+#stage{position:absolute;inset:0;display:flex;justify-content:center;padding-top:clamp(70px,11vh,104px)}
+#persp{perspective:1500px;height:max-content}
+#board{position:relative;display:grid;grid-template-columns:repeat(9,var(--cell));gap:0;padding:calc(var(--cell)*.3);transform-style:preserve-3d;
+  border:1.5px solid rgba(var(--h),.9);border-radius:6px;box-shadow:0 0 14px rgba(var(--h),.55),inset 0 0 24px rgba(var(--h),.18)}
+/* độ dày bàn: các khung sáng lặp xuống dưới theo trục Z */
+#board::before,#board::after{content:"";position:absolute;inset:0;border:1px solid rgba(var(--h),.45);border-radius:6px;pointer-events:none}
+#board::before{transform:translateZ(-10px)}#board::after{transform:translateZ(-20px);border-color:rgba(var(--h),.2)}
+.corner{position:absolute;width:18px;height:18px;border:2px solid var(--hot);filter:drop-shadow(0 0 4px rgba(var(--h),1));pointer-events:none}
+.corner.tl{left:-6px;top:-6px;border-right:0;border-bottom:0}.corner.tr{right:-6px;top:-6px;border-left:0;border-bottom:0}
+.corner.bl{left:-6px;bottom:-6px;border-right:0;border-top:0}.corner.br{right:-6px;bottom:-6px;border-left:0;border-top:0}
+.mid{position:absolute;left:4%;right:4%;height:0;border-top:1px dashed rgba(var(--h),.6);pointer-events:none}
+.cell{width:var(--cell);height:var(--cell);position:relative;display:flex;align-items:center;justify-content:center;transform-style:preserve-3d;
+  border-right:1px solid rgba(var(--h),.22);border-bottom:1px solid rgba(var(--h),.22)}
+.cell.c0{border-left:1px solid rgba(var(--h),.22)}.cell.top{border-top:1px solid rgba(var(--h),.22)}
+.cell::after{content:"";position:absolute;inset:3px;border:1px solid transparent;transition:border-color .2s,background .2s;pointer-events:none}
+.cell:hover::after{border-color:rgba(var(--h),.7);background:rgba(var(--h),.06)}
+.cell.move::after{border-color:var(--hot);background:rgba(var(--h),.16);box-shadow:0 0 12px rgba(var(--h),.8);animation:mv 1s ease-in-out infinite alternate}
+@keyframes mv{to{background:rgba(var(--h),.04)}}
+.flat{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.flat *,.stand *{fill:none;stroke:rgba(var(--h),.6);stroke-width:2;vector-effect:non-scaling-stroke}
+.stand{position:absolute;left:50%;bottom:50%;width:calc(var(--cell)*.9);height:calc(var(--cell)*.9);margin-left:calc(var(--cell)*-.45);
+  transform-origin:50% 100%;transform:translateZ(2px) rotateX(-34deg);pointer-events:none;filter:drop-shadow(0 0 3px rgba(var(--h),.9));overflow:visible}
+.lbl{position:absolute;left:3px;top:2px;font-size:clamp(6px,calc(var(--cell)*.12),8px);letter-spacing:.08em;color:rgba(var(--h),.8);font-weight:600;pointer-events:none}
+.river{background:linear-gradient(rgba(30,140,255,.07),rgba(30,140,255,.07))}
+.wave{stroke-dasharray:8 6;animation:flow 1.6s linear infinite}@keyframes flow{to{stroke-dashoffset:-28}}
+.pulse{transform-origin:50% 50%;animation:pul 2s ease-out infinite}@keyframes pul{from{transform:scale(.3);opacity:1}to{transform:scale(1.15);opacity:0}}
+.spin{transform-origin:50% 50%;animation:spin 9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.beam{position:absolute;left:50%;bottom:50%;width:calc(var(--cell)*.34);margin-left:calc(var(--cell)*-.17);height:calc(var(--cell)*1.3);transform-origin:50% 100%;transform:translateZ(1px) rotateX(-34deg);
+  background:linear-gradient(to top,rgba(var(--h),.55),rgba(var(--h),0));pointer-events:none;animation:beam 2.4s ease-in-out infinite alternate}
+@keyframes beam{from{opacity:.2}to{opacity:.5}}
+.scan{position:absolute;left:0;right:0;height:14%;top:0;pointer-events:none;transform:translateZ(1px);
+  background:linear-gradient(to bottom,rgba(var(--h),0),rgba(var(--h),.08),rgba(var(--h),0));border-bottom:1px solid rgba(var(--h),.3);animation:scan 5s linear infinite}
+@keyframes scan{from{top:-14%}to{top:100%}}
+/* Quân: đế dạng vòng sáng, số cấp phát sáng (ghi đè màu đế của spec để duyệt phong cách) */
+#board .tok{background:rgba(var(--c),.12)!important;border:2px solid rgba(var(--c),.95)!important;box-shadow:0 0 10px rgba(var(--c),.8),inset 0 0 10px rgba(var(--c),.5)!important;color:#fff;text-shadow:0 0 6px rgba(var(--c),1);cursor:pointer}
+#board .tok[data-side=m]{--c:var(--me)}#board .tok[data-side=o]{--c:var(--op)}#board .tok[data-side=h]{--c:140,160,190}
+#board .tok b{font-size:calc(var(--cell)*.17);font-weight:700;white-space:nowrap;letter-spacing:.02em}
+#board .tok.sel{box-shadow:0 0 0 3px rgba(var(--c),.35),0 0 18px rgba(var(--c),1)!important}
+/* Linh thú thu nhỏ 1.5 → 1.2 ô */
+#board .fig{--s:1.45;width:calc(var(--cell)*var(--s));height:calc(var(--cell)*var(--s));margin-left:calc(var(--cell)*var(--s)*-.5);transition:opacity .25s}
+/* cỡ riêng theo loài: Chuột nhỏ hơn để không to hơn Voi */
+#board .tok[data-piece=chuot] .fig{--s:1.05}
+/* chùm chiếu hologram từ đế lên, nằm sau con thú */
+#board.glow .fig::before{content:"";position:absolute;left:8%;right:8%;bottom:0;height:92%;pointer-events:none;
+  clip-path:polygon(40% 100%,60% 100%,100% 0,0 0);background:linear-gradient(to top,rgba(var(--fc),.42),rgba(var(--fc),.08) 70%,rgba(var(--fc),0));animation:cone 2.4s ease-in-out infinite alternate}
+#board .fig.m{--fc:var(--me)}#board .fig.o{--fc:var(--op)}
+@keyframes cone{from{opacity:.55}to{opacity:1}}
+/* screen: phần thân tối biến mất, chỉ còn nét sáng hologram */
+#board .fig img{filter:none;animation:none}
+#board.glow .fig img{mix-blend-mode:screen}
+#board .fig.peek{opacity:.15}#board.nofig .fig{opacity:0}
+#board.glow .fig.m img{animation:pm 2.4s ease-in-out infinite alternate}#board.glow .fig.o img{animation:po 2.4s ease-in-out infinite alternate}
+@keyframes pm{from{opacity:.92;filter:brightness(1.45) contrast(1.2) drop-shadow(0 0 2px #dff) drop-shadow(0 0 8px #3af)}to{opacity:1;filter:brightness(1.75) contrast(1.2) drop-shadow(0 0 3px #eff) drop-shadow(0 0 16px #3af)}}
+@keyframes po{from{opacity:.92;filter:brightness(1.45) contrast(1.2) drop-shadow(0 0 2px #fee) drop-shadow(0 0 8px #f53)}to{opacity:1;filter:brightness(1.75) contrast(1.2) drop-shadow(0 0 3px #fff0ec) drop-shadow(0 0 16px #f53)}}
+header{position:fixed;left:20px;top:16px;z-index:5}
+header .t{font-size:13px;letter-spacing:.3em;color:var(--hot);font-weight:700}
+header .s{font-size:14px;color:rgba(var(--h),.75)}
+#ui{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:5;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:10px;
+  border:1px solid rgba(var(--h),.5);border-radius:10px;background:rgba(4,14,22,.75);box-shadow:0 0 16px rgba(var(--h),.25);max-width:calc(100vw - 24px)}
+button{font:inherit;font-weight:600;font-size:14px;min-height:44px;padding:0 16px;border-radius:6px;cursor:pointer;color:#d8f6ff;background:rgba(var(--h),.08);border:1px solid rgba(var(--h),.6)}
+button:hover{background:rgba(var(--h),.18)}button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+#hint{position:fixed;right:20px;top:18px;z-index:5;font-size:13px;color:rgba(var(--h),.7);text-align:right;max-width:280px}
+@media(max-width:600px){#hint{display:none}button{font-size:13px;padding:0 10px}}
+
+/* ===== Quân cờ khối 3D: mặt trên nâng lên, thân là các vòng sáng xếp chồng, chân loe ===== */
+#board .tok{--th:calc(var(--cell)*.26);position:relative;transform:translateZ(var(--th));transform-style:preserve-3d;transition:transform .2s ease-out}
+#board .tok.sel{transform:translateZ(calc(var(--th) + var(--cell)*.14))}
+#board .tok .ly{position:absolute;inset:-2px;border-radius:50%;pointer-events:none;border:1.5px solid rgba(var(--c),var(--a));
+  background:rgba(var(--c),calc(var(--a)*.08));transform:translateZ(calc(var(--th)*var(--z))) scale(var(--sc))}
+#board .tok .foot{position:absolute;inset:-22%;border-radius:50%;pointer-events:none;transform:translateZ(calc(var(--th)*-1 + 1px));
+  background:radial-gradient(rgba(var(--c),.38),rgba(var(--c),.1) 55%,rgba(var(--c),0) 72%)}
+/* ===== Địa hình khối 3D xếp lớp ===== */
+.tl{position:absolute;left:50%;top:50%;width:calc(var(--cell)*var(--w));height:calc(var(--cell)*var(--w));margin:calc(var(--cell)*var(--w)*-.5) 0 0 calc(var(--cell)*var(--w)*-.5);
+  border:1.5px solid rgba(var(--h),var(--a));border-radius:var(--r,3px);pointer-events:none;background:rgba(var(--h),calc(var(--a)*.06));
+  transform:translate(calc(var(--cell)*var(--x,0)),calc(var(--cell)*var(--y,0))) translateZ(calc(var(--cell)*var(--z))) scale(var(--s))}
+.ter{position:absolute;left:50%;bottom:calc(var(--ab)*100%);width:calc(var(--cell)*var(--tw));height:calc(var(--cell)*var(--tw));margin-left:calc(var(--cell)*var(--tw)*-.5);
+  transform-origin:50% 100%;transform:translateZ(1px) rotateX(-34deg);pointer-events:none;object-fit:contain;transition:opacity .25s;opacity:.92}
+.ter.peek{opacity:.15}
+/* Đế thần thú: lớn hơn, thêm vòng vàng kim; tên chữ nhỏ hơn cho vừa đế */
+#board .tok.legend{width:90%;height:90%;box-shadow:0 0 0 2px rgba(255,214,120,.9),0 0 14px rgba(255,200,90,.7),0 0 10px rgba(var(--c),.8),inset 0 0 12px rgba(var(--c),.6)!important}
+#board .tok.legend b{font-size:calc(var(--cell)*.13)}
+#board .tok.legend .fig{width:calc(var(--cell)*var(--s));height:calc(var(--cell)*var(--s));margin-left:calc(var(--cell)*var(--s)*-.5)}
+.cell.occ .ter{opacity:.14}
+.ice{position:absolute;inset:0;overflow:hidden;pointer-events:none;transform:translateZ(calc(var(--cell)*-.03))}
+.ice .wl{animation:icesh 3.6s ease-in-out infinite alternate;animation-delay:var(--wd)}
+@keyframes icesh{from{opacity:.82;filter:brightness(.95)}to{opacity:1;filter:brightness(1.25)}}
+.frost{position:absolute;inset:0;pointer-events:none;transform:translateZ(calc(var(--cell)*-.02));background:rgba(var(--h),.07);box-shadow:inset 0 0 10px rgba(255,255,255,.35)}
+.water{position:absolute;inset:0;overflow:hidden;pointer-events:none;animation:wbob 3.2s ease-in-out infinite alternate;animation-delay:var(--wd)}
+@keyframes wbob{from{transform:translateZ(calc(var(--cell)*-.19))}to{transform:translateZ(calc(var(--cell)*-.05))}}
+.wl{position:absolute;width:calc(var(--cell)*2.3);height:calc(var(--cell)*3.3);left:calc(var(--cell)*(var(--dx)*-1 - .15));top:calc(var(--cell)*(var(--dy)*-1 - .15));
+  background-size:100% 100%;animation:drift 7s ease-in-out infinite alternate}
+.wl.b{animation:drift2 4.6s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translate(0,0);opacity:.95}to{transform:translate(calc(var(--cell)*.13),calc(var(--cell)*-.1));opacity:.75}}
+@keyframes drift2{from{transform:scaleX(-1) translate(0,0);opacity:.15}to{transform:scaleX(-1) translate(calc(var(--cell)*.1),calc(var(--cell)*.13));opacity:.55}}
+#board .lbl{left:0;right:0;top:auto;bottom:4%;text-align:center;font-size:clamp(7px,calc(var(--cell)*.15),10px);font-weight:700;letter-spacing:.14em;
+  color:rgba(var(--h),1);text-shadow:0 0 6px rgba(var(--h),.9);transform:translateZ(4px);z-index:2}
+#board .lbl.wide{left:0;right:auto;width:calc(var(--cell)*2);white-space:nowrap;bottom:auto;top:40%;font-size:clamp(9px,calc(var(--cell)*.2),13px);letter-spacing:.5em}
+#board.noter .ter{opacity:0}
+.tl.dash{border-style:dashed}
+/* nửa bàn phe đỏ: lưới + địa hình đỏ; hàng giữa trung tính */
+.cell.red{--h:255,50,66;--hot:#ffc4ca}.cell.midrow{--h:196,210,228;--hot:#ffffff}
+.sunk{position:absolute;inset:0;transform:translateZ(calc(var(--cell)*-.22));pointer-events:none}
+.lift{position:absolute;inset:0;transform:translateZ(calc(var(--cell)*.14));pointer-events:none}
+.rise{position:absolute;left:50%;top:50%;width:calc(var(--cell)*.5);height:calc(var(--cell)*.5);margin:calc(var(--cell)*-.25) 0 0 calc(var(--cell)*-.25);border-radius:50%;
+  border:1.5px solid rgba(var(--h),.8);pointer-events:none;animation:rise 2.4s linear infinite}
+@keyframes rise{from{transform:translateZ(0) scale(.9);opacity:.9}to{transform:translateZ(calc(var(--cell)*1.1)) scale(.25);opacity:0}}
+.peak{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--hot);box-shadow:0 0 8px rgba(var(--h),1);transform:translateZ(calc(var(--cell)*var(--z)))}
+@media(prefers-reduced-motion:reduce){.wave,.pulse,.spin,.beam,.scan,.fig img,.rise,.water,.wl,.ice .wl{animation:none}}
