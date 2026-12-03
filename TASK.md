@@ -156,10 +156,36 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
       hình 352 nước (7,04/ván); triệu hồi tổng 248 lần (≈4,96/ván): Thương long
       82, Ma mút băng 62, Rùa cổ đại 54, Phượng hoàng 40, T-Rex 7, Rồng 3.
 
-## GĐ5: Hoàn thiện + phát hành v0.1.0 — ⬜ Chưa làm
+## GĐ5: Hoàn thiện + phát hành v0.1.0 — ✅ HOÀN THÀNH
 
-- Băng rôn thắng/thua, nút ván mới, nút âm thanh, `prefers-reduced-motion`,
-  kiểm tra hiệu năng 60fps, tải trước ảnh.
-- GitHub Actions: test + build mỗi push, deploy GitHub Pages (cấu hình base đúng tên repo).
-- Cập nhật README (ảnh chụp, luật tóm tắt, link chơi thử), CHANGELOG, `VERSION = 0.1.0`,
-  tạo tag `v0.1.0` (nếu không tạo được thì báo chủ dự án tạo tay).
+- [x] Băng rôn thắng/thua glitch như băng rôn triệu hồi (keyframes `glit` +
+      scanline + `bnpop`), màu theo phe thắng qua `data-winner`; lý do kết thúc
+      từ `WinnerInfo.reason` của engine (engine đã trả sẵn lý do từ GĐ1, không
+      đổi API); nút Ván mới trên banner giữ nguyên, không chặn mở ván mới.
+- [x] Âm thanh: nút Âm thanh điều khiển toàn bộ âm thanh (gầm + tổng hợp qua
+      cổng `soundOn` của summonfx); lưu `localStorage` (`beastmorph.sound`),
+      khôi phục khi mở lại trang.
+- [x] `prefers-reduced-motion`: triệu hồi đặt quân ngay (summonfx), banner
+      thắng tĩnh, ô đi hết nhấp nháy, animation trang trí tắt theo media query.
+- [x] Sửa lỗi che token hàng cuối ở 1366×768: bố cục chảy theo luồng dọc
+      (`#stage` luồng thường, `#ui` nối tiếp dưới bàn, trang cuộn tự nhiên);
+      kiểm chứng Playwright cả 1366×768 (bấm được quân r=10, hit-test trúng
+      token) và 1920×1080 (vừa khít, không cuộn); diện mạo bàn giữ nguyên.
+- [x] Branding phát hành: header "BEASTMORPH / Cờ Thú Biến Hình" trong
+      index.html (không đụng reference/, spectral-piece).
+- [x] Vite `base` = `/beastmorph-chess/` cho build production + preview
+      (dev/test giữ `/`); kiểm chứng thật dưới base qua `vite preview`: ảnh
+      quân hiện, âm thanh tải 200, chunk Worker bot tải 200 + máy đáp nước
+      thật, không request lỗi. Build PASS ở cả hai base.
+- [x] GitHub Actions: `.github/workflows/ci.yml` (push + PR: Node 20, npm ci,
+      test, build) và `.github/workflows/deploy.yml` (push main: test + build +
+      configure-pages + upload-pages-artifact `dist` + deploy-pages, quyền
+      pages/id-token tối thiểu). YAML đã validate cú pháp.
+- [x] Hồ sơ phát hành: `VERSION` = `0.1.0` (+ package.json/package-lock.json),
+      CHANGELOG mục [0.1.0] tổng kết GĐ0–GĐ5, README hoàn chỉnh kèm link chơi
+      + 3 ảnh `docs/images/` chụp lại với branding mới.
+- [x] Test: thêm `tests/game-release.test.ts` (4 test banner/âm thanh); tổng
+      147/147 PASS (143 cũ giữ nguyên), `npm run build` PASS.
+- [ ] Bật GitHub Pages + tạo tag `v0.1.0` (agent cha phụ trách sau khi push).
+
+**Toàn bộ 6 giai đoạn GĐ0–GĐ5 đã hoàn thành — Beastmorph v0.1.0 sẵn sàng phát hành.**

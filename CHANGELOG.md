@@ -2,7 +2,51 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
-## 0.1.0-dev — Đang phát triển
+## 0.1.0 — 2026-12-03 (phát hành đầu tiên)
+
+Bản phát hành hoàn chỉnh của Beastmorph: Cờ Thú cổ điển trên bàn 9×11 hologram
++ năng lượng ⚡/biến hình 5 hình + linh khí 🔮/triệu hồi 6 bá chủ với vòng khắc
+chế hệ; chơi 2 người cùng máy hoặc Người vs Máy (bot alpha-beta 3 mức trong Web
+Worker); deploy GitHub Pages: https://dloc03.github.io/beastmorph-chess/
+
+### GĐ5: Hoàn thiện + deploy GitHub Pages + phát hành v0.1.0
+
+- Băng rôn thắng/thua nâng cấp glitch như băng rôn triệu hồi (cùng keyframes
+  `glit` + lớp quét scanline + hiệu ứng hiện `bnpop`), nhuộm màu phát sáng theo
+  phe thắng (Xanh cyan / Đỏ đỏ) qua `data-winner`; tiêu đề "XANH THẮNG" /
+  "ĐỎ THẮNG" / "HÒA" + lý do kết thúc lấy từ `WinnerInfo.reason` của engine
+  (vào hang / hết quân / hết nước đi / hết 100 lượt kèm tổng cấp hai phe).
+  Banner có sẵn nút Ván mới, không chặn thao tác mở ván mới.
+- Âm thanh: nút Âm thanh điều khiển toàn bộ âm thanh (tiếng gầm + tiếng tổng
+  hợp charge/impact/glitch — tất cả qua cổng `soundOn` của summonfx); lựa chọn
+  lưu `localStorage` (khóa `beastmorph.sound`) và khôi phục khi mở lại trang.
+- `prefers-reduced-motion`: hiệu ứng triệu hồi rút gọn tối đa (đặt quân ngay —
+  đã có trong summonfx), băng rôn thắng hiện tĩnh, ô đi hết nhấp nháy, các
+  animation trang trí tắt theo media query.
+- Sửa lỗi che token hàng cuối (phát hiện ở GĐ4): trang chuyển sang bố cục chảy
+  theo luồng dọc — `#stage` ở luồng thường, thanh điều khiển `#ui` nối tiếp
+  ngay dưới bàn thay vì `fixed` phủ lên; trang cuộn tự nhiên khi thiếu chiều
+  cao. Kiểm chứng Playwright ở 1366×768: token r=10 bấm được (hit-test trúng
+  token, drawer mở, ô đi sáng), thanh điều khiển nằm hoàn toàn dưới bàn;
+  1920×1080 vừa khít không cần cuộn. Diện mạo bàn/tỉ lệ/phong cách giữ nguyên.
+- Branding phát hành: header đổi "ANCIENT REALMS / Mẫu bàn cờ hologram · bản
+  duyệt" → "BEASTMORPH / Cờ Thú Biến Hình" (chỉ chữ hiển thị trong index.html;
+  reference/ và spectral-piece giữ nguyên).
+- Deploy: Vite `base` = `/beastmorph-chess/` cho bản build production và
+  `vite preview` (dev/test giữ `/`); mọi đường dẫn tài nguyên trong code là
+  tương đối nên chạy đúng dưới base — đã kiểm chứng thật qua preview dưới base:
+  ảnh quân/địa hình hiện, file âm thanh tải 200, chunk Web Worker của bot tải
+  200 và máy đáp nước thật, không request lỗi.
+- GitHub Actions: `.github/workflows/ci.yml` (mọi push + pull request: Node 20,
+  npm ci, npm test, npm run build) và `.github/workflows/deploy.yml` (chỉ push
+  vào main: test + build, configure-pages, upload-pages-artifact với `dist`,
+  deploy-pages; quyền pages/id-token tối thiểu).
+- Hồ sơ: `VERSION` = `0.1.0` (cả package.json/package-lock.json), README viết
+  hoàn chỉnh kèm 3 ảnh `docs/images/` (board/summon/vs-bot chụp lại với
+  branding phát hành), TASK.md đóng GĐ5 — toàn bộ 6 giai đoạn hoàn thành.
+- Test mới: `tests/game-release.test.ts` (4 test: banner 3 trường hợp thắng/
+  hòa kèm lý do + data-winner; âm thanh lưu/khôi phục localStorage). Tổng
+  147/147 PASS; build PASS ở cả base Pages và base dev.
 
 ### GĐ4: Bot Người vs Máy (3 mức Dễ/Vừa/Khó)
 

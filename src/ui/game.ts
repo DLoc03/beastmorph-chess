@@ -37,6 +37,25 @@ import { createSummonFx } from './summonfx';
 
 const SIDE_LABEL: Record<Side, string> = { m: 'Xanh', o: 'Đỏ' };
 
+/** Khóa localStorage lưu lựa chọn âm thanh (GĐ5) — khôi phục khi mở lại trang. */
+const SOUND_PREF_KEY = 'beastmorph.sound';
+
+function loadSoundPref(): boolean {
+  try {
+    return localStorage.getItem(SOUND_PREF_KEY) !== 'off';
+  } catch {
+    return true; // môi trường chặn localStorage — mặc định bật
+  }
+}
+
+function saveSoundPref(on: boolean): void {
+  try {
+    localStorage.setItem(SOUND_PREF_KEY, on ? 'on' : 'off');
+  } catch {
+    /* chặn localStorage — bỏ qua, lựa chọn chỉ có hiệu lực trong phiên */
+  }
+}
+
 const REASON_LABEL: Record<WinReason, string> = {
   den: 'Quân thường vào hang đối phương',
   'no-pieces': 'Đối phương hết quân thường',
@@ -471,6 +490,8 @@ export function createGame(view: BoardView): GameController {
       banner.hidden = true;
       return;
     }
+    // GĐ5: ghi phe thắng lên banner để CSS nhuộm màu glitch theo phe (Xanh/Đỏ)
+    banner.dataset.winner = w.winner;
     bannerTitle.textContent =
       w.winner === 'draw' ? 'HÒA' : `${SIDE_LABEL[w.winner].toUpperCase()} THẮNG`;
     bannerReason.textContent =
@@ -1073,11 +1094,20 @@ export function createGame(view: BoardView): GameController {
     fx.setSlowMo(on);
   });
 
-  // Âm thanh: điều khiển cả tiếng gầm/tổng hợp của hiệu ứng triệu hồi (GĐ3)
+  // Âm thanh: điều khiển MỌI âm thanh của game (tiếng gầm + tiếng tổng hợp
+  // charge/impact/glitch của hiệu ứng triệu hồi — toàn bộ đều đi qua cổng
+  // soundOn của summonfx). GĐ5: lựa chọn được lưu localStorage và khôi phục
+  // khi mở lại trang.
+  if (sndBtn) {
+    const saved = loadSoundPref();
+    sndBtn.setAttribute('aria-pressed', String(saved));
+    sndBtn.textContent = 'Âm thanh: ' + (saved ? 'bật' : 'tắt');
+  }
   sndBtn?.addEventListener('click', () => {
     const on = sndBtn.getAttribute('aria-pressed') !== 'true';
     sndBtn.setAttribute('aria-pressed', String(on));
     sndBtn.textContent = 'Âm thanh: ' + (on ? 'bật' : 'tắt');
+    saveSoundPref(on);
   });
 
   // Nhật ký thu gọn được
