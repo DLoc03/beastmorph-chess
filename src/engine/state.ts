@@ -43,6 +43,24 @@ export interface GameState {
   /** Tổng số nước (nửa lượt) đã đi. */
   ply: number;
   winner: WinnerInfo | null;
+  /**
+   * Thanh năng lượng ⚡ của mỗi phe (GDD §4.1, chỉ dùng ở mode 'beastmorph';
+   * mode 'classic' luôn 0). Trần ENERGY_MAX, dùng biến hình thì về 0.
+   * GĐ3 sẽ thêm linh khí 🔮 cạnh trường này — không chặn đường mở rộng.
+   */
+  energy: Readonly<Record<Side, number>>;
+  /**
+   * Id các quân đang KIỆT SỨC (GDD §4.2): quân vừa biến hình sẽ không được đi
+   * (cả đi thường lẫn biến hình tiếp) trong lượt kế tiếp của chủ nó.
+   * Danh sách được dọn khi chủ quân đi xong lượt bị kiệt sức đó (xem apply.ts).
+   */
+  exhausted: readonly string[];
+  /**
+   * Năng lượng phe vừa hành động THỰC CỘNG trong hành động gần nhất (sau trần +3/lượt
+   * và sau trần thanh 9) — phục vụ kiểm tra trần cộng của GDD §4.1/§7. Đặt lại mỗi nước.
+   * Không tính khoản đền +1 cho phe bị mất quân (khoản đó xảy ra ở lượt đối thủ).
+   */
+  energyGainedThisTurn: number;
 }
 
 export interface MoveAction {
@@ -52,10 +70,22 @@ export interface MoveAction {
 }
 
 /**
- * Union hành động của engine. GĐ1 chỉ có 'move';
- * GĐ2 thêm 'transform', GĐ3 thêm 'summon' | 'sacrifice' | 'skill' — API không đổi.
+ * Nước biến hình (GDD §4.2): quân thường ở `from` đi 1 nước theo cách đi của
+ * hình dạng `form` (khóa trong transform.tiers của rules.json: 'ma-co-vua',
+ * 'ma-co-tuong', 'tuong_CONFIRM', 'xe', 'phao') tới `to`, rồi trở lại hình cũ.
  */
-export type Action = MoveAction;
+export interface TransformAction {
+  type: 'transform';
+  from: Pos;
+  to: Pos;
+  form: string;
+}
+
+/**
+ * Union hành động của engine. GĐ1 có 'move'; GĐ2 thêm 'transform';
+ * GĐ3 thêm 'summon' | 'sacrifice' | 'skill' — API không đổi.
+ */
+export type Action = MoveAction | TransformAction;
 
 export function otherSide(side: Side): Side {
   return side === 'm' ? 'o' : 'm';
@@ -83,5 +113,8 @@ export function createInitialState(mode: GameMode = 'classic'): GameState {
     turnsPlayed: { m: 0, o: 0 },
     ply: 0,
     winner: null,
+    energy: { m: 0, o: 0 },
+    exhausted: [],
+    energyGainedThisTurn: 0,
   };
 }

@@ -4,6 +4,45 @@ Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VER
 
 ## 0.1.0-dev — Đang phát triển
 
+### GĐ2: Năng lượng + biến hình (chế độ Beastmorph)
+
+- Engine mở rộng theo GDD §4, mọi số đọc từ `config/rules.json`:
+  - `GameState` thêm `energy` mỗi phe (tối đa 9), `exhausted` (id các quân đang kiệt
+    sức) và `energyGainedThisTurn`; vẫn bất biến và serialize JSON được. Chế độ
+    'classic' không tích năng lượng và không có nước biến hình.
+  - Cộng ⚡: đi thường +1; ăn quân +ceil(cấp quân bị ăn/2); mất 1 quân thường được đền
+    +1 ngay trong lượt đối thủ; trần +3 cho phần cộng trong lượt của người đang đi
+    (khoản đền ở lượt đối thủ không tính vào trần lượt mình). Nước biến hình không
+    cộng ⚡; dùng biến hình thì ⚡ về 0 dù còn dư.
+  - Action mới `{ type: 'transform', from, to, form }` với 5 hình dạng ở 2 mốc ⚡6/⚡9:
+    Mã cờ vua (nhảy L, không bị cản), Mã cờ tướng (bị cản chân mã bởi quân hoặc núi),
+    Tượng (trượt chéo), Xe (trượt ngang/dọc), Pháo (đi như Xe; ăn phải nhảy qua đúng
+    1 ngòi là quân bất kỳ). Ràng buộc §4.2: ăn bỏ qua cấp nhưng chỉ quân thường (bá chủ
+    miễn nhiễm — kiểm tra theo loại quân, nối GĐ3), không vào hang nào kể cả hang địch,
+    quân trượt/Mã không qua hay dừng trên sông/núi (sông đóng băng tính như đất),
+    riêng Chuột biến hình được dừng trên nước. Sau nước biến hình quân trở lại hình cũ.
+  - Kiệt sức: quân vừa biến hình bị loại khỏi mọi action ở lượt kế tiếp của chủ nó
+    (vẫn bị ăn bình thường), hết lượt đó thì tự hết kiệt sức.
+- UI/HUD (phong cách hologram UI_SPEC §5–§6, khối CSS mới — không sửa khối port):
+  - Thanh ⚡ hai phe (Đỏ trên, Xanh dưới) ở góc dưới trái: 9 vạch, vạch mốc 6/9 viền
+    vàng kim, số hiện tại; cập nhật sau mỗi nước; chế độ Cổ điển ẩn hẳn panel.
+  - Hộp thoại Ván mới bật chọn "Beastmorph (năng lượng + biến hình)" (linh khí + bá chủ
+    ghi chú đến ở GĐ3). Luồng biến hình: chọn quân → nút **Biến hình** → menu 5 hình
+    (hình chưa đủ mốc bị mờ kèm "cần ⚡N") → ô đích vàng kim → quân trượt tới đích,
+    chớp vàng kim quanh token + nhãn tên hình ("Mã", "Xe"…) hiện tạm; quân trở lại
+    hình cũ ngay. Bấm lại nút Biến hình hoặc đổi lựa chọn quân để hủy.
+  - Quân kiệt sức có huy hiệu "z" vàng kim ở góc token và linh thú mờ đi; chọn quân
+    kiệt sức không hiện ô đi, nút Biến hình bị khóa kèm tooltip lý do.
+  - Nhật ký ghi nước biến hình riêng, ví dụ "Xanh · Hổ biến hình Mã (4,7) → (5,5)"
+    (ăn quân thì thêm "ăn <loài>"); Hoàn tác khôi phục cả ⚡ và kiệt sức.
+  - Sửa nhỏ: nhật ký hết bị trùng số thứ tự (trước đây hiện "1. 1. …").
+  - Thêm móc dev/test `?bmstate=<base64 JSON GameState>` + `game.loadState()` để dựng
+    thế cờ kiểm chứng; không ảnh hưởng ván thường.
+- Test: `tests/transform.test.ts` 28 test engine (từng hình dạng, từng ràng buộc,
+  năng lượng + trần +3, kiệt sức, classic không transform, bất biến/serialize) và
+  `tests/game-transform.test.ts` 4 test nối UI (mở ván Beastmorph, luồng biến hình
+  trọn vẹn, hoàn tác, quân kiệt sức). Tổng 73/73 pass, build pass.
+
 ### GĐ1: Engine Cờ Thú cổ điển + chơi 2 người cùng máy
 
 - Thêm `src/engine/` thuần TypeScript (không DOM, không ngẫu nhiên ngầm), mọi số liệu

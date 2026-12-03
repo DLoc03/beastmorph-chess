@@ -1,0 +1,535 @@
+// Test engine GĐ2 — Năng lượng ⚡ + Biến hình (GDD §4): từng hình dạng, từng ràng buộc,
+// trần năng lượng, kiệt sức. Mọi số (mốc 6/9, trần +3, trần thanh 9) đọc từ rules.json.
+import { describe, expect, it } from 'vitest';
+import {
+  applyAction,
+  createInitialState,
+  legalActions,
+  pieceAt,
+  transformMovesForPiece,
+  type Action,
+  type GameState,
+  type PieceState,
+  type Side,
+  type TransformAction,
+} from '../src/engine';
+
+type P = [slug: string, side: Side, c: number, r: number];
+
+/** Dựng state Beastmorph tùy ý: thế quân cho trước + ghi đè thêm (năng lượng, kiệt sức…). */
+function tstate(pieces: P[], turn: Side = 'm', extra?: Partial<GameState>): GameState {
+  const base = createInitialState('beastmorph');
+  return {
+    ...base,
+    turn,
+    pieces: pieces.map(([slug, side, c, r], i) => ({
+      id: `${side}:${slug}:${i}`,
+      slug,
+      side,
+      kind: 'normal' as const,
+      c,
+      r,
+    })),
+    ...extra,
+  };
+}
+
+function piece(state: GameState, c: number, r: number): PieceState {
+  const p = pieceAt(state, c, r);
+  if (!p) throw new Error(`Không có quân ở (${c},${r})`);
+  return p;
+}
+
+/** Ô đích biến hình của quân ở (c, r) với hình `form`, dạng "c,r". */
+function tfTargets(state: GameState, c: number, r: number, form: string): string[] {
+  return transformMovesForPiece(state, piece(state, c, r), form).map((p) => `${p.c},${p.r}`);
+}
+
+function tfActionsFrom(state: GameState, c: number, r: number): TransformAction[] {
+  return legalActions(state).filter(
+    (a): a is TransformAction =>
+      a.type === 'transform' && a.from.c === c && a.from.r === r,
+  );
+}
+
+const ENER = (m: number, o = 0): Partial<GameState> => ({ energy: { m, o } });
+
+describe('năng lượng — nguồn và trần (GDD §4.1)', () => {
+  it('đi thường +1', () => {
+    const s = createInitialState('beastmorph');
+    const s2 = applyAction(s, { type: 'move', from: { c: 1, r: 10 }, to: { c: 1, r: 9 } });
+    expect(s2.energy.m).toBe(1);
+    expect(s2.energyGainedThisTurn).toBe(1);
+    expect(s2.energy.o).toBe(0);
+  });
+
+  it('ăn Voi: khoản ăn là +4 nhưng bị trần +3/lượt chặn lại; phe mất quân được đền +1', () => {
+    const s = tstate([
+      ['chuot', 'm', 4, 3],
+      ['voi', 'o', 4, 2],
+    ]);
+    const s2 = applyAction(s, { type: 'move', from: { c: 4, r: 3 }, to: { c: 4, r: 2 } });
+    expect(s2.energy.m).toBe(3); // min(ceil(8/2), 3)
+    expect(s2.energyGainedThisTurn).toBe(3);
+    expect(s2.energy.o).toBe(1); // đền mất quân, cộng ngay trong lượt đối thủ
+  });
+
+  it('ăn Chuột: khoản ăn = ceil(1/2) = +1 (thay khoản đi thường, không cộng dồn)', () => {
+    const s = tstate([
+      ['ho', 'm', 4, 3],
+      ['chuot', 'o', 4, 2],
+    ]);
+    const s2 = applyAction(s, { type: 'move', from: { c: 4, r: 3 }, to: { c: 4, r: 2 } });
+    expect(s2.energy.m).toBe(1);
+    expect(s2.energy.o).toBe(1); // Đỏ mất Chuột → đền +1
+  });
+
+  it('ăn Báo: +ceil(5/2) = +3', () => {
+    const s = tstate([
+      ['su-tu', 'm', 4, 3],
+      ['bao', 'o', 4, 2],
+    ]);
+    const s2 = applyAction(s, { type: 'move', from: { c: 4, r: 3 }, to: { c: 4, r: 2 } });
+    expect(s2.energy.m).toBe(3);
+  });
+
+  it('mất quân được +1 ngay trong lượt đối thủ', () => {
+    const s = tstate(
+      [
+        ['ho', 'o', 4, 2],
+        ['meo', 'm', 4, 3],
+      ],
+      'o',
+    );
+    const s2 = applyAction(s, { type: 'move', from: { c: 4, r: 2 }, to: { c: 4, r: 3 } });
+    expect(s2.energy.o).toBe(1); // Hổ Đỏ ăn Mèo: +ceil(2/2)
+    expect(s2.energy.m).toBe(1); // Xanh mất Mèo: đền +1
+  });
+
+  it('trần thanh 9: đầy rồi thì không tràn; 8 + ăn Voi cũng chỉ lên 9', () => {
+    const full = tstate(
+      [
+        ['ho', 'm', 1, 10],
+        ['meo', 'o', 0, 0],
+      ],
+      'm',
+      ENER(9),
+    );
+    const s2 = applyAction(full, { type: 'move', from: { c: 1, r: 10 }, to: { c: 1, r: 9 } });
+    expect(s2.energy.m).toBe(9);
+    expect(s2.energyGainedThisTurn).toBe(0);
+    const almost = tstate(
+      [
+        ['chuot', 'm', 4, 3],
+        ['voi', 'o', 4, 2],
+      ],
+      'm',
+      ENER(8),
+    );
+    const s3 = applyAction(almost, { type: 'move', from: { c: 4, r: 3 }, to: { c: 4, r: 2 } });
+    expect(s3.energy.m).toBe(9);
+  });
+
+  it('mode Cổ điển: không tích năng lượng, không có hành động biến hình kể cả khi ép ⚡9', () => {
+    const s = createInitialState('classic');
+    const s2 = applyAction(s, { type: 'move', from: { c: 1, r: 10 }, to: { c: 1, r: 9 } });
+    expect(s2.energy).toEqual({ m: 0, o: 0 });
+    const forced: GameState = { ...s, energy: { m: 9, o: 9 } };
+    expect(legalActions(forced).every((a) => a.type === 'move')).toBe(true);
+    expect(() =>
+      applyAction(forced, {
+        type: 'transform',
+        from: { c: 1, r: 10 },
+        to: { c: 2, r: 8 },
+        form: 'ma-co-vua',
+      }),
+    ).toThrow();
+  });
+});
+
+describe('biến hình — điều kiện năng lượng theo mốc (GDD §4.2)', () => {
+  const setup = (energy: number) =>
+    tstate(
+      [
+        ['ho', 'm', 4, 8],
+        ['meo', 'o', 0, 0],
+      ],
+      'm',
+      ENER(energy),
+    );
+
+  it('⚡5: chưa có hình nào; gọi biến hình thì applyAction ném lỗi', () => {
+    const s = setup(5);
+    expect(tfActionsFrom(s, 4, 8)).toHaveLength(0);
+    expect(() =>
+      applyAction(s, {
+        type: 'transform',
+        from: { c: 4, r: 8 },
+        to: { c: 5, r: 6 },
+        form: 'ma-co-vua',
+      }),
+    ).toThrow();
+  });
+
+  it('⚡6: có Mã cờ vua, Mã cờ tướng, Tượng — chưa có Xe, Pháo', () => {
+    const forms = new Set(tfActionsFrom(setup(6), 4, 8).map((a) => a.form));
+    expect(forms).toEqual(new Set(['ma-co-vua', 'ma-co-tuong', 'tuong_CONFIRM']));
+  });
+
+  it('⚡9: đủ cả 5 hình dạng', () => {
+    const forms = new Set(tfActionsFrom(setup(9), 4, 8).map((a) => a.form));
+    expect(forms).toEqual(
+      new Set(['ma-co-vua', 'ma-co-tuong', 'tuong_CONFIRM', 'xe', 'phao']),
+    );
+  });
+
+  it('hình dạng không tồn tại thì ném lỗi', () => {
+    const s = setup(9);
+    expect(() =>
+      applyAction(s, {
+        type: 'transform',
+        from: { c: 4, r: 8 },
+        to: { c: 5, r: 6 },
+        form: 'hau',
+      }),
+    ).toThrow();
+  });
+});
+
+describe('Mã cờ vua / Mã cờ tướng', () => {
+  it('Mã cờ vua nhảy qua quân cản kề bên; không đáp xuống nước (quân không biết bơi)', () => {
+    const s = tstate(
+      [
+        ['bao', 'm', 0, 3],
+        ['cho', 'm', 1, 3],
+        ['meo', 'o', 0, 2],
+        ['soi', 'o', 0, 4],
+      ],
+      'm',
+      ENER(9),
+    );
+    const t = tfTargets(s, 0, 3, 'ma-co-vua');
+    expect(t).toContain('1,1'); // nhảy qua Mèo ở (0,2)
+    expect(t).toContain('2,2'); // nhảy qua Chó ở (1,3)
+    expect(t).not.toContain('2,4'); // (2,4) là sông — Báo không đáp xuống nước
+  });
+
+  it('Mã cờ tướng bị cản chân mã bởi quân: cả hai nước nhảy đều mất', () => {
+    const s = tstate(
+      [
+        ['bao', 'm', 0, 3],
+        ['cho', 'm', 1, 3],
+        ['meo', 'o', 0, 2],
+      ],
+      'm',
+      ENER(9),
+    );
+    const t = tfTargets(s, 0, 3, 'ma-co-tuong');
+    expect(t).not.toContain('2,2'); // chân mã (1,3) có Chó
+    expect(t).not.toContain('1,1'); // chân mã (0,2) có Mèo
+    // Cùng thế cờ, Mã cờ vua vẫn nhảy được cả hai
+    const v = tfTargets(s, 0, 3, 'ma-co-vua');
+    expect(v).toContain('2,2');
+    expect(v).toContain('1,1');
+  });
+
+  it('Mã cờ tướng bị NÚI cản chân mã; Mã cờ vua thì không', () => {
+    const s = tstate(
+      [
+        ['ho', 'm', 2, 3],
+        ['meo', 'o', 0, 0],
+      ],
+      'm',
+      ENER(9),
+    );
+    // (4,2) và (4,4) đều có chân mã là núi (3,3)
+    expect(tfTargets(s, 2, 3, 'ma-co-tuong')).not.toContain('4,2');
+    expect(tfTargets(s, 2, 3, 'ma-co-tuong')).not.toContain('4,4');
+    expect(tfTargets(s, 2, 3, 'ma-co-vua')).toContain('4,2');
+    expect(tfTargets(s, 2, 3, 'ma-co-vua')).toContain('4,4');
+  });
+
+  it('Chuột biến hình Mã thì đáp xuống nước được', () => {
+    const s = tstate(
+      [
+        ['chuot', 'm', 0, 3],
+        ['meo', 'o', 8, 0],
+      ],
+      'm',
+      ENER(9),
+    );
+    expect(tfTargets(s, 0, 3, 'ma-co-vua')).toContain('2,4'); // ô sông
+  });
+});
+
+describe('Tượng (trượt chéo)', () => {
+  it('trượt chéo không giới hạn; núi chặn hẳn một hướng; dừng ở ô cuối trước mép', () => {
+    const s = tstate(
+      [
+        ['bao', 'm', 4, 8],
+        ['meo', 'o', 0, 0],
+      ],
+      'm',
+      ENER(9),
+    );
+    const t = tfTargets(s, 4, 8, 'tuong_CONFIRM');
+    expect(t.sort()).toEqual(['2,10', '3,9', '5,9', '6,10'].sort());
+    expect(t).not.toContain('3,7'); // núi
+    expect(t).not.toContain('5,7'); // núi
+  });
+
+  it('bị quân mình chặn thì dừng trước nó; gặp địch thì ăn được và dừng', () => {
+    const own = tstate(
+      [
+        ['bao', 'm', 4, 8],
+        ['cho', 'm', 3, 9],
+        ['meo', 'o', 5, 9],
+      ],
+      'm',
+      ENER(9),
+    );
+    const t = tfTargets(own, 4, 8, 'tuong_CONFIRM');
+    expect(t).not.toContain('3,9'); // quân mình — không đáp
+    expect(t).not.toContain('2,10'); // phía sau quân mình — không qua
+    expect(t).toContain('5,9'); // ăn Mèo địch
+    expect(t).not.toContain('6,10'); // ăn xong thì dừng
+  });
+
+  it('không trượt qua sông: dừng trước ô nước, không tới ô phía sau sông', () => {
+    const s = tstate(
+      [
+        ['bao', 'm', 0, 3],
+        ['meo', 'o', 8, 0],
+      ],
+      'm',
+      ENER(9),
+    );
+    const t = tfTargets(s, 0, 3, 'tuong_CONFIRM');
+    expect(t).not.toContain('1,4'); // ô nước đầu tiên theo hướng chéo xuống-phải
+    expect(t).not.toContain('2,5'); // ô nước phía sau
+    expect(t).toContain('1,2'); // hướng chéo lên-phải vẫn đi được
+  });
+});
+
+describe('Xe (trượt thẳng)', () => {
+  it('trượt ngang/dọc không giới hạn; KHÔNG vào hang địch lẫn hang mình', () => {
+    const s = tstate(
+      [
+        ['bao', 'm', 4, 8],
+        ['meo', 'o', 0, 0],
+      ],
+      'm',
+      ENER(9),
+    );
+    const t = tfTargets(s, 4, 8, 'xe');
+    expect(t).toContain('4,1'); // ô bẫy Đỏ — vào được
+    expect(t).not.toContain('4,0'); // hang ĐỐI PHƯƠNG — biến hình không vào (khác nước thường)
+    expect(t).not.toContain('4,10'); // hang của mình
+    expect(t).toContain('0,8');
+    expect(t).toContain('8,8');
+    expect(() =>
+      applyAction(s, { type: 'transform', from: { c: 4, r: 8 }, to: { c: 4, r: 0 }, form: 'xe' }),
+    ).toThrow();
+  });
+
+  it('gặp địch đầu tiên thì ăn được và dừng; quân mình thì chặn hẳn', () => {
+    const vsEnemy = tstate(
+      [
+        ['bao', 'm', 4, 8],
+        ['meo', 'o', 4, 5],
+      ],
+      'm',
+      ENER(9),
+    );
+    const t1 = tfTargets(vsEnemy, 4, 8, 'xe');
+    expect(t1).toContain('4,5');
+    expect(t1).not.toContain('4,4');
+    const vsOwn = tstate(
+      [
+        ['bao', 'm', 4, 8],
+        ['cho', 'm', 4, 6],
+      ],
+      'm',
+      ENER(9),
+    );
+    const t2 = tfTargets(vsOwn, 4, 8, 'xe');
+    expect(t2).toContain('4,7');
+    expect(t2).not.toContain('4,6');
+    expect(t2).not.toContain('4,5');
+  });
+
+  it('Hổ biến hình Xe: không đáp xuống sông và không trượt qua sông', () => {
+    const s = tstate(
+      [
+        ['ho', 'm', 1, 3],
+        ['meo', 'o', 8, 0],
+      ],
+      'm',
+      ENER(9),
+    );
+    const t = tfTargets(s, 1, 3, 'xe');
+    expect(t).not.toContain('1,4'); // ô nước
+    expect(t).not.toContain('1,7'); // bờ bên kia sông — không qua được
+    expect(t).toContain('2,3'); // hướng ngang trên đất vẫn đi được
+  });
+
+  it('Chuột biến hình Xe ăn Voi (bỏ qua cấp), trượt qua sông như đất của mình', () => {
+    const s = tstate(
+      [
+        ['chuot', 'm', 0, 5],
+        ['voi', 'o', 3, 5],
+      ],
+      'm',
+      ENER(9),
+    );
+    const t = tfTargets(s, 0, 5, 'xe');
+    expect(t).toContain('1,5'); // đáp xuống nước được
+    expect(t).toContain('3,5'); // ăn Voi dù Chuột chỉ cấp 1
+    const s2 = applyAction(s, {
+      type: 'transform',
+      from: { c: 0, r: 5 },
+      to: { c: 3, r: 5 },
+      form: 'xe',
+    });
+    expect(pieceAt(s2, 3, 5)?.slug).toBe('chuot');
+    expect(s2.pieces.some((p) => p.slug === 'voi')).toBe(false);
+    expect(s2.energy.m).toBe(0); // dùng biến hình → về 0, nước biến hình không cộng năng lượng
+    expect(s2.energy.o).toBe(1); // Đỏ mất Voi → đền +1
+    expect(s2.energyGainedThisTurn).toBe(0);
+  });
+});
+
+describe('Pháo (đi như Xe, ăn qua đúng 1 ngòi)', () => {
+  const base = (extra: P[]) =>
+    tstate(
+      [
+        ['bao', 'm', 4, 8],
+        ...extra,
+      ],
+      'm',
+      ENER(9),
+    );
+
+  it('không có ngòi thì KHÔNG ăn được quân địch trên đường thẳng', () => {
+    const s = base([['voi', 'o', 4, 3]]);
+    const t = tfTargets(s, 4, 8, 'phao');
+    expect(t).toContain('4,4'); // trượt không ăn tới trước Voi
+    expect(t).not.toContain('4,3'); // 0 ngòi — không ăn
+  });
+
+  it('đúng 1 ngòi (quân bất kỳ) thì ăn được — kể cả Voi vì bỏ qua cấp; không nhảy bừa khi không ăn', () => {
+    const s = base([
+      ['meo', 'm', 4, 5], // ngòi là quân mình cũng được
+      ['voi', 'o', 4, 3],
+    ]);
+    const t = tfTargets(s, 4, 8, 'phao');
+    expect(t).toContain('4,3'); // ăn Voi qua ngòi Mèo
+    expect(t).toContain('4,6'); // trượt không ăn dừng trước ngòi
+    expect(t).not.toContain('4,4'); // ô trống sau ngòi — không ăn thì không nhảy qua
+  });
+
+  it('2 ngòi thì không ăn được quân ở xa; quân địch ngay sau ngòi đầu vẫn ăn được', () => {
+    const s = base([
+      ['cho', 'm', 4, 5],
+      ['soi', 'm', 4, 4],
+      ['voi', 'o', 4, 3],
+    ]);
+    const t = tfTargets(s, 4, 8, 'phao');
+    expect(t).not.toContain('4,3'); // 2 ngòi giữa Pháo và Voi
+    expect(t).not.toContain('4,4'); // quân mình sau ngòi — không ăn
+    const s2 = base([
+      ['cho', 'm', 4, 5],
+      ['meo', 'o', 4, 4],
+      ['voi', 'o', 4, 3],
+    ]);
+    const t2 = tfTargets(s2, 4, 8, 'phao');
+    expect(t2).toContain('4,4'); // đúng 1 ngòi (Chó) tới Mèo
+    expect(t2).not.toContain('4,3'); // Voi có 2 ngòi (Chó + Mèo)
+  });
+});
+
+describe('kiệt sức (GDD §4.2)', () => {
+  it('quân vừa biến hình: lượt kế tiếp của chủ không đi được (cả thường lẫn biến hình), sau 1 lượt thì hết', () => {
+    let s = tstate(
+      [
+        ['ho', 'm', 4, 8],
+        ['cho', 'm', 0, 8],
+        ['meo', 'o', 0, 2],
+      ],
+      'm',
+      ENER(6),
+    );
+    const hoId = piece(s, 4, 8).id;
+    s = applyAction(s, {
+      type: 'transform',
+      from: { c: 4, r: 8 },
+      to: { c: 5, r: 6 },
+      form: 'ma-co-vua',
+    });
+    expect(s.energy.m).toBe(0); // dùng biến hình → ⚡ về 0
+    expect(s.exhausted).toContain(hoId);
+    // Đỏ đi 1 nước
+    s = applyAction(s, { type: 'move', from: { c: 0, r: 2 }, to: { c: 0, r: 3 } });
+    // Lượt Xanh: Hổ kiệt sức — không có hành động nào từ (5,6); quân khác vẫn đi được
+    expect(legalActions(s).filter((a) => a.from.c === 5 && a.from.r === 6)).toHaveLength(0);
+    expect(legalActions(s).some((a) => a.from.c === 0 && a.from.r === 8)).toBe(true);
+    expect(() =>
+      applyAction(s, { type: 'move', from: { c: 5, r: 6 }, to: { c: 5, r: 5 } }),
+    ).toThrow();
+    // Xanh đi quân khác → kiệt sức của Hổ được dọn
+    s = applyAction(s, { type: 'move', from: { c: 0, r: 8 }, to: { c: 0, r: 9 } });
+    expect(s.exhausted).not.toContain(hoId);
+    // Đỏ đi tiếp, rồi tới lượt Xanh: Hổ đi lại bình thường
+    s = applyAction(s, { type: 'move', from: { c: 0, r: 3 }, to: { c: 0, r: 4 } });
+    expect(legalActions(s).some((a) => a.from.c === 5 && a.from.r === 6)).toBe(true);
+  });
+
+  it('quân kiệt sức vẫn bị ăn bình thường', () => {
+    const s = tstate(
+      [
+        ['ho', 'm', 4, 4],
+        ['su-tu', 'o', 4, 3],
+      ],
+      'o',
+      { exhausted: ['m:ho:0'] },
+    );
+    const s2 = applyAction(s, { type: 'move', from: { c: 4, r: 3 }, to: { c: 4, r: 4 } });
+    expect(s2.pieces.some((p) => p.slug === 'ho')).toBe(false);
+    expect(s2.winner).toEqual({ winner: 'o', reason: 'no-pieces' });
+  });
+});
+
+describe('bất biến + serialize với biến hình', () => {
+  it('applyAction (transform) không mutate state cũ; JSON round-trip giữ nguyên legalActions', () => {
+    const s0 = tstate(
+      [
+        ['ho', 'm', 4, 8],
+        ['cho', 'm', 0, 8],
+        ['meo', 'o', 0, 2],
+      ],
+      'm',
+      ENER(9),
+    );
+    const snapshot = JSON.stringify(s0);
+    let s = applyAction(s0, {
+      type: 'transform',
+      from: { c: 4, r: 8 },
+      to: { c: 6, r: 7 },
+      form: 'ma-co-vua',
+    });
+    expect(JSON.stringify(s0)).toBe(snapshot); // state cũ nguyên vẹn
+    expect(pieceAt(s, 6, 7)?.slug).toBe('ho');
+    s = applyAction(s, { type: 'move', from: { c: 0, r: 2 }, to: { c: 0, r: 3 } });
+    const revived = JSON.parse(JSON.stringify(s)) as GameState;
+    const keys = (st: GameState) =>
+      legalActions(st)
+        .map((a: Action) =>
+          a.type === 'transform'
+            ? `T:${a.form}:${a.from.c},${a.from.r}>${a.to.c},${a.to.r}`
+            : `M:${a.from.c},${a.from.r}>${a.to.c},${a.to.r}`,
+        )
+        .sort();
+    expect(keys(revived)).toEqual(keys(s));
+    expect(revived).toEqual(s);
+  });
+});

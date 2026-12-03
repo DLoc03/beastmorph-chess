@@ -166,9 +166,9 @@ button.hot{background:rgba(95,227,255,.28);border-color:#bff6ff;font-weight:700}
   border:1px solid rgba(var(--h),.5);border-radius:10px;background:rgba(4,14,22,.75);box-shadow:0 0 16px rgba(var(--h),.25);overflow:hidden}
 #logToggle{width:100%;border:0;border-bottom:1px solid rgba(var(--h),.35);border-radius:0;background:rgba(var(--h),.08);
   min-height:38px;font-size:13px;letter-spacing:.14em;text-align:left}
-#movelog{margin:0;padding:8px 10px 10px 30px;max-height:38vh;overflow-y:auto;font-size:13px;line-height:1.65}
+#movelog{margin:0;padding:8px 10px 10px;max-height:38vh;overflow-y:auto;font-size:13px;line-height:1.65;list-style:none}
 #movelog li{color:rgba(216,246,255,.92)}
-#movelog:empty::after{content:"Chưa có nước đi nào.";display:block;margin-left:-20px;color:rgba(var(--h),.65);font-size:13px}
+#movelog:empty::after{content:"Chưa có nước đi nào.";display:block;color:rgba(var(--h),.65);font-size:13px}
 @media(max-width:1100px){#logpanel{display:none}}
 #banner{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%);z-index:9;text-align:center;width:min(620px,94vw);
   padding:26px 20px 22px;border:1px solid rgba(var(--h),.55);border-radius:12px;background:rgba(4,14,22,.88);
@@ -193,3 +193,47 @@ button.hot{background:rgba(95,227,255,.28);border-color:#bff6ff;font-weight:700}
 .burst i{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:1px;
   background:rgb(var(--pc));box-shadow:0 0 6px rgb(var(--pc))}
 @media(prefers-reduced-motion:reduce){.burst{display:none}}
+
+/* ===== HUD GĐ2: thanh năng lượng ⚡, menu Biến hình, ô đích vàng kim, kiệt sức =====
+   HUD mới theo UI_SPEC §5–§6, không thuộc khối port nguyên văn. */
+#energyPanel{position:fixed;left:20px;bottom:18px;z-index:5;padding:9px 12px;
+  border:1px solid rgba(var(--h),.5);border-radius:10px;background:rgba(4,14,22,.75);
+  box-shadow:0 0 16px rgba(var(--h),.25)}
+#energyPanel[hidden]{display:none}
+.erow{display:flex;align-items:center;gap:8px;padding:3px 0}
+.erow .elab{font-size:13px;font-weight:700;letter-spacing:.05em;width:56px;white-space:nowrap}
+.erow.o .elab{color:#ff97a1}.erow.m .elab{color:#9adfff}
+.ebar{display:flex;gap:3px}
+.ebar i{width:13px;height:16px;border:1px solid rgba(var(--h),.4);border-radius:3px;background:rgba(var(--h),.05)}
+.ebar i.mile{border-color:rgba(255,215,106,.95);box-shadow:inset 0 0 4px rgba(255,215,106,.5)}
+.erow.m .ebar i.on{background:rgba(var(--me),.8);border-color:rgb(var(--me));box-shadow:0 0 6px rgba(var(--me),.85)}
+.erow.o .ebar i.on{background:rgba(var(--op),.8);border-color:rgb(var(--op));box-shadow:0 0 6px rgba(var(--op),.85)}
+.erow .enum{font-size:13px;font-weight:700;color:#d8f6ff;width:36px}
+@media(max-width:760px){#energyPanel{left:10px;bottom:86px;padding:6px 8px}.ebar i{width:9px;height:12px}}
+/* Menu chọn hình biến hình: panel hologram viền vàng kim, nổi trên thanh điều khiển */
+#tfmenu{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:8;width:min(430px,94vw);
+  padding:12px 14px;border:1px solid rgba(255,215,106,.65);border-radius:10px;
+  background:rgba(4,14,22,.94);box-shadow:0 0 24px rgba(255,200,80,.3)}
+#tfmenu[hidden]{display:none}
+#tfmenu .tft{font-size:12px;letter-spacing:.3em;color:#ffd76a;font-weight:700;margin-bottom:6px}
+.tf-opt{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;margin:4px 0;text-align:left}
+.tf-opt .cost{color:#ffd76a;font-weight:700;white-space:nowrap}
+.tf-opt.dis{opacity:.45;cursor:not-allowed}
+.tf-opt.sel{border-color:#ffd76a;background:rgba(255,200,80,.2)}
+#tfBtn.active{border-color:#ffd76a;background:rgba(255,200,80,.25);color:#ffe9ad}
+button:disabled{opacity:.45;cursor:not-allowed}
+/* Ô đích của nước biến hình: vàng kim, khác hẳn ô đi thường (UI_SPEC §5) */
+.cell.move.tf::after{border-color:#ffd76a;background:rgba(255,200,80,.18);
+  box-shadow:0 0 12px rgba(255,200,80,.85)}
+/* Chớp vàng kim quanh quân vừa biến hình + nhãn hình dạng hiện tạm (UI_SPEC §6) */
+#board .tok.tf-flash{box-shadow:0 0 0 3px rgba(255,215,106,.85),0 0 26px rgba(255,200,80,1),
+  inset 0 0 14px rgba(255,215,106,.7)!important}
+#board .tok .tf-tag{position:absolute;left:50%;top:-10px;transform:translateX(-50%);z-index:4;
+  padding:1px 8px;border-radius:8px;background:rgba(52,34,0,.88);border:1px solid #ffd76a;
+  color:#ffd76a;font-size:12px;font-weight:700;letter-spacing:.06em;white-space:nowrap;pointer-events:none}
+/* Kiệt sức: huy hiệu "z" vàng kim ở góc token, linh thú mờ đi (UI_SPEC §5) */
+#board .tok .exh{position:absolute;top:-7px;right:-7px;z-index:4;width:18px;height:18px;border-radius:50%;
+  background:rgba(4,14,22,.92);border:1px solid rgba(255,215,106,.9);color:#ffd76a;
+  font-size:12px;font-weight:700;line-height:16px;text-align:center;pointer-events:none}
+#board .tok.exhausted .fig{filter:brightness(.6) saturate(.5)}
+@media(prefers-reduced-motion:reduce){#board .tok.tf-flash{box-shadow:0 0 0 2px rgba(255,215,106,.7)!important}}

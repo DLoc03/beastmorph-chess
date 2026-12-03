@@ -38,13 +38,14 @@ src/
     board.css         CSS bàn cờ port nguyên văn từ reference (trừ module triệu hồi — GĐ3)
     drawer.ts         Drawer thông tin quân ở cạnh phải
     pieceInfo.ts      Phần chữ mô tả cho drawer (số liệu vẫn đọc từ rules.json)
-    game.ts           Controller ván đấu GĐ1: nối engine ↔ bàn, lượt/nhật ký/hoàn tác
+    game.ts           Controller ván đấu: nối engine ↔ bàn, lượt/nhật ký/hoàn tác,
+                      thanh ⚡ + luồng Biến hình (GĐ2), móc dev ?bmstate=
     rules.ts          Lớp đọc config/rules.json cho UI
     spectral.d.ts     Khai báo hàm createPiece() của file spec
-  engine/             Engine luật thuần TS, không DOM, state immutable (GĐ1: Cờ Thú cổ điển)
-    state.ts          GameState + createInitialState() + kiểu Action (union, mở rộng dần)
-    rules.ts          Lớp đọc config/rules.json cho engine (địa hình, bẫy/hang, sông)
-    moves.ts          Sinh nước đi: legalActions(), movesForPiece(), canCapture()
+  engine/             Engine luật thuần TS, không DOM, state immutable (cổ điển GĐ1 + năng lượng/biến hình GĐ2)
+    state.ts          GameState + createInitialState() + kiểu Action (union: move, transform, …)
+    rules.ts          Lớp đọc config/rules.json cho engine (địa hình, bẫy/hang, sông, energy/transform)
+    moves.ts          Sinh nước đi: legalActions(), movesForPiece(), transformMovesForPiece(), canCapture()
     apply.ts          applyAction() — kiểm tra hợp lệ, trả state mới
     win.ts            getWinner() theo GDD §8
     legends.ts        Khung trống — luật bá chủ cài ở GĐ3

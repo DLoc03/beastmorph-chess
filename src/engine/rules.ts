@@ -14,6 +14,11 @@ export interface PieceDef {
   capturesElephant?: boolean;
 }
 
+export interface TransformTierDef {
+  name: string;
+  cost: number;
+}
+
 interface EngineConfig {
   board: {
     cols: number;
@@ -26,6 +31,24 @@ interface EngineConfig {
   pieces: Record<string, PieceDef>;
   startPosition_CONFIRM: Record<Side, Record<string, string>>;
   firstPlayer: Side;
+  energy: {
+    max: number;
+    gain: {
+      normalMove: number;
+      captureFormula: string;
+      ownNormalPieceLost: number;
+    };
+    maxGainPerOwnTurn: number;
+    transformMoveGivesEnergy: boolean;
+  };
+  transform: {
+    tiers: Record<string, TransformTierDef>;
+    ignoresRank: boolean;
+    canCaptureLegends: boolean;
+    canEnterEnemyDen: boolean;
+    slidersCrossRiverOrMountain: boolean;
+    exhaustedOwnTurnsAfter: number;
+  };
   winConditions: {
     turnLimit_CONFIRM: { turnsPerSide: number };
   };
@@ -89,6 +112,38 @@ export function riverBranchAt(c: number, r: number): RiverBranch | null {
 export function pieceDef(slug: string): PieceDef | undefined {
   return cfg.pieces[slug];
 }
+
+// ——— Năng lượng ⚡ + Biến hình (GDD §4, số đọc từ mục energy/transform trong rules.json) ———
+
+/** Trần thanh năng lượng (energy.max = 9). */
+export const ENERGY_MAX = cfg.energy.max;
+/** Năng lượng cộng khi đi thường 1 nước không ăn quân (energy.gain.normalMove = 1). */
+export const ENERGY_GAIN_MOVE = cfg.energy.gain.normalMove;
+/** Năng lượng cộng cho phe bị mất 1 quân thường (energy.gain.ownNormalPieceLost = 1). */
+export const ENERGY_GAIN_ON_LOSS = cfg.energy.gain.ownNormalPieceLost;
+/** Trần tổng năng lượng cộng thêm trong một lượt của mình (energy.maxGainPerOwnTurn = 3). */
+export const ENERGY_MAX_GAIN_PER_TURN = cfg.energy.maxGainPerOwnTurn;
+/** Nước biến hình có cộng năng lượng không (energy.transformMoveGivesEnergy = false). */
+export const TRANSFORM_GIVES_ENERGY = cfg.energy.transformMoveGivesEnergy;
+
+/** Năng lượng cộng khi ăn một quân cấp `rank`: theo captureFormula = ceil(rank / 2). */
+export function captureEnergyGain(rank: number): number {
+  return Math.ceil(rank / 2);
+}
+
+/** Bảng hình dạng biến hình theo khóa của rules.json (transform.tiers). */
+export const TRANSFORM_TIERS: Record<string, TransformTierDef> = cfg.transform.tiers;
+
+export function transformTier(form: string): TransformTierDef | undefined {
+  return cfg.transform.tiers[form];
+}
+
+/** Biến hình có được ăn bá chủ không (transform.canCaptureLegends = false). */
+export const TRANSFORM_CAN_CAPTURE_LEGENDS = cfg.transform.canCaptureLegends;
+/** Biến hình có được vào hang đối phương không (transform.canEnterEnemyDen = false). */
+export const TRANSFORM_CAN_ENTER_ENEMY_DEN = cfg.transform.canEnterEnemyDen;
+/** Số lượt của chủ quân mà quân vừa biến hình bị kiệt sức (transform.exhaustedOwnTurnsAfter = 1). */
+export const TRANSFORM_EXHAUST_TURNS = cfg.transform.exhaustedOwnTurnsAfter;
 
 export function startPosition(): Record<Side, Record<string, string>> {
   return cfg.startPosition_CONFIRM;

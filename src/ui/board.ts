@@ -199,8 +199,20 @@ export interface BoardView {
   /** Đổi texture một nhánh sông giữa nước (song_*) và băng (song-bang_*), vẽ lại ngay. */
   setRiverFrozen: (branch: RiverBranch, frozen: boolean) => void;
   isRiverFrozen: (branch: RiverBranch) => boolean;
-  /** Vẽ lại toàn bộ quân trên bàn từ dữ liệu engine (xóa token cũ, dựng token mới). */
-  syncPieces: (pieces: readonly { slug: string; side: Side; c: number; r: number }[]) => void;
+  /**
+   * Vẽ lại toàn bộ quân trên bàn từ dữ liệu engine (xóa token cũ, dựng token mới).
+   * Quân có `exhausted: true` được gắn huy hiệu "z" (kiệt sức — GĐ2).
+   */
+  syncPieces: (
+    pieces: readonly { slug: string; side: Side; c: number; r: number; exhausted?: boolean }[],
+  ) => void;
+  /**
+   * GĐ2: khi đang chọn một quân, hiện ô đích BIẾN HÌNH (vàng kim) cho hình `form`
+   * thay cho ô đi thường; truyền null để quay lại ô đi thường. Không có lựa chọn thì bỏ qua.
+   */
+  showTransformTargets: (form: string | null) => void;
+  /** GĐ2: chớp vàng kim quanh quân ở (c, r) + nhãn hình dạng hiện tạm trên token. */
+  flashTransform: (c: number, r: number, label: string) => void;
   /**
    * Hiệu ứng đi quân trên DOM hiện tại (chưa sync): quân bị ăn (nếu có) tan thành hạt
    * theo màu phe, quân đi trượt sang ô đích trong ~220ms (UI_SPEC §6).
@@ -223,6 +235,22 @@ export interface BoardGameHooks {
   targetsFor: (c: number, r: number) => { c: number; r: number }[];
   /** Người chơi đã bấm vào ô đích hợp lệ. */
   onMove: (from: { c: number; r: number }, to: { c: number; r: number }) => void;
+  /** GĐ2: lựa chọn quân thay đổi (chọn quân mới hoặc bỏ chọn) — game.ts dùng để đóng menu Biến hình. */
+  onSelectionChange?: (
+    sel: { c: number; r: number; slug: string; side: Side } | null,
+  ) => void;
+  /** GĐ2: các ô đích biến hình hợp lệ (từ engine) cho quân ở (c, r) với hình `form`. */
+  transformTargetsFor?: (
+    c: number,
+    r: number,
+    form: string,
+  ) => { c: number; r: number }[];
+  /** GĐ2: người chơi đã bấm vào ô đích biến hình (vàng kim). */
+  onTransform?: (
+    from: { c: number; r: number },
+    to: { c: number; r: number },
+    form: string,
+  ) => void;
 }
 
 const posKey = (c: number, r: number): string => `${c},${r}`;
@@ -284,7 +312,7 @@ export function buildBoard(board: HTMLElement): BoardView {
 
   // Vẽ lại toàn bộ quân từ dữ liệu (engine là nguồn sự thật từ GĐ1)
   function syncPiecesInternal(
-    pieces: readonly { slug: string; side: Side; c: number; r: number }[],
+    pieces: readonly { slug: string; side: Side; c: number; r: number; exhausted?: boolean }[],
   ): void {
     for (const row of cells) {
       for (const cell of row) {
@@ -295,7 +323,17 @@ export function buildBoard(board: HTMLElement): BoardView {
     for (const p of pieces) {
       const cell = cells[p.r]![p.c]!;
       cell.classList.add('occ');
-      cell.appendChild(buildPiece(p.slug, p.side));
+      const tok = buildPiece(p.slug, p.side);
+      if (p.exhausted) {
+        // Huy hiệu kiệt sức (GĐ2): chữ "z" vàng kim ở góc token + linh thú mờ đi
+        tok.classList.add('exhausted');
+        const z = document.createElement('span');
+        z.className = 'exh';
+        z.textContent = 'z';
+        z.title = 'Kiệt sức — không đi được ở lượt này';
+        tok.appendChild(z);
+      }
+      cell.appendChild(tok);
     }
   }
 
@@ -321,13 +359,52 @@ export function buildBoard(board: HTMLElement): BoardView {
   let sel: HTMLElement | null = null;
   let selPos: { c: number; r: number } | null = null;
   const targetKeys = new Set<string>();
+  // GĐ2: chế độ chọn hình biến hình — hình đang chọn + tập ô đích vàng kim
+  let tfForm: string | null = null;
+  const tfTargetKeys = new Set<string>();
 
   function clearSel(): void {
+    const hadSelection = selPos !== null;
     if (sel) sel.classList.remove('sel');
     sel = null;
     selPos = null;
     targetKeys.clear();
-    board.querySelectorAll('.cell.move').forEach((x) => x.classList.remove('move'));
+    tfForm = null;
+    tfTargetKeys.clear();
+    board.querySelectorAll('.cell.move').forEach((x) => x.classList.remove('move', 'tf'));
+    if (hadSelection) gameHooks?.onSelectionChange?.(null);
+  }
+
+  /** Xóa mọi tô sáng ô đích (thường + biến hình) mà không đổi lựa chọn quân. */
+  function clearTargetMarks(): void {
+    targetKeys.clear();
+    tfTargetKeys.clear();
+    board.querySelectorAll('.cell.move').forEach((x) => x.classList.remove('move', 'tf'));
+  }
+
+  /** Hiện ô đi thường cho quân đang chọn (dùng khi hủy chế độ biến hình). */
+  function showNormalTargets(): void {
+    if (!gameHooks || !selPos) return;
+    clearTargetMarks();
+    tfForm = null;
+    for (const t of gameHooks.targetsFor(selPos.c, selPos.r)) {
+      targetKeys.add(posKey(t.c, t.r));
+      cells[t.r]![t.c]!.classList.add('move');
+    }
+  }
+
+  function showTransformTargetsImpl(form: string | null): void {
+    if (!gameHooks || !selPos) return;
+    if (form === null) {
+      showNormalTargets();
+      return;
+    }
+    clearTargetMarks();
+    tfForm = form;
+    for (const t of gameHooks.transformTargetsFor?.(selPos.c, selPos.r, form) ?? []) {
+      tfTargetKeys.add(posKey(t.c, t.r));
+      cells[t.r]![t.c]!.classList.add('move', 'tf');
+    }
   }
 
   function pick(tok: HTMLElement): void {
@@ -338,6 +415,14 @@ export function buildBoard(board: HTMLElement): BoardView {
     const slug = tok.dataset.piece;
 
     if (gameHooks) {
+      // GĐ2: bấm vào quân địch đang nằm trên ô đích BIẾN HÌNH (vàng kim) → biến hình ăn quân
+      if (tfForm && selPos && tfTargetKeys.has(posKey(c, r))) {
+        const from = selPos;
+        const form = tfForm;
+        clearSel();
+        gameHooks.onTransform?.(from, { c, r }, form);
+        return;
+      }
       // Bấm vào quân địch đang nằm trên ô đích sáng → thực hiện nước đi (ăn quân)
       if (selPos && targetKeys.has(posKey(c, r))) {
         const from = selPos;
@@ -356,6 +441,7 @@ export function buildBoard(board: HTMLElement): BoardView {
         selPos = { c, r };
         tok.classList.add('sel');
         drawer.open(slug, side);
+        gameHooks.onSelectionChange?.({ c, r, slug, side });
         for (const t of gameHooks.targetsFor(c, r)) {
           targetKeys.add(posKey(t.c, t.r));
           cells[t.r]![t.c]!.classList.add('move');
@@ -400,6 +486,21 @@ export function buildBoard(board: HTMLElement): BoardView {
       return;
     }
     const cellEl = (e.target as HTMLElement).closest('.cell') as HTMLElement | null;
+    // GĐ2: bấm ô đích biến hình (vàng kim, ô trống)
+    if (
+      gameHooks &&
+      tfForm &&
+      selPos &&
+      cellEl &&
+      tfTargetKeys.has(posKey(+cellEl.dataset.c!, +cellEl.dataset.r!))
+    ) {
+      const from = selPos;
+      const form = tfForm;
+      const to = { c: +cellEl.dataset.c!, r: +cellEl.dataset.r! };
+      clearSel();
+      gameHooks.onTransform?.(from, to, form);
+      return;
+    }
     if (
       gameHooks &&
       selPos &&
@@ -511,12 +612,30 @@ export function buildBoard(board: HTMLElement): BoardView {
     }
   }
 
+  // Chớp vàng kim khi biến hình (UI_SPEC §6): vòng sáng vàng quanh token +
+  // nhãn tên hình dạng ("Mã", "Xe"…) hiện tạm trên token rồi tự tắt.
+  function flashTransformImpl(c: number, r: number, label: string): void {
+    const tok = cells[r]![c]!.querySelector(':scope > .tok') as HTMLElement | null;
+    if (!tok) return;
+    tok.classList.add('tf-flash');
+    const tag = document.createElement('span');
+    tag.className = 'tf-tag';
+    tag.textContent = label;
+    tok.appendChild(tag);
+    setTimeout(() => {
+      tok.classList.remove('tf-flash');
+      tag.remove();
+    }, 1200);
+  }
+
   const view: BoardView = {
     element: board,
     cells,
     drawer,
     syncPieces: syncPiecesInternal,
     animateMove: animateMoveImpl,
+    showTransformTargets: showTransformTargetsImpl,
+    flashTransform: flashTransformImpl,
     setGameHooks(hooks) {
       gameHooks = hooks;
       if (!hooks) clearSel();

@@ -41,6 +41,9 @@ export interface RulesConfig {
   };
   pieces: Record<string, PieceDef>;
   legends: Record<string, LegendDef>;
+  energy: {
+    max: number;
+  };
   transform: {
     tiers: Record<string, TransformTierDef>;
     ignoresRank: boolean;

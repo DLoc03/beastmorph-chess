@@ -49,12 +49,45 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
       state.frozen (cổ điển = cả hai nhánh là nước).
 - [ ] Push lên GitHub (agent cha phụ trách).
 
-## GĐ2: Năng lượng + biến hình — ⬜ Chưa làm
+## GĐ2: Năng lượng + biến hình — ✅ HOÀN THÀNH
 
-- Engine năng lượng (tối đa 9, dùng thì về 0, trần +3/lượt) và 5 hình dạng biến hình
-  ở mốc 6/9 theo GDD §4, mọi số đọc từ rules.json; test đầy đủ từng hình dạng + ràng buộc.
-- UI/HUD theo UI_SPEC §5: thanh ⚡ 2 phe có vạch mốc 6/9, nút Biến hình + menu hình dạng,
-  ô đi biến hình màu vàng kim, biểu tượng kiệt sức, hiệu ứng chớp vàng khi biến hình.
+- [x] Engine năng lượng + biến hình theo GDD §4 (mọi số đọc từ rules.json):
+  - State thêm `energy` mỗi phe (0–9), `exhausted` (danh sách id quân kiệt sức) và
+    `energyGainedThisTurn` (phục vụ trần +3); vẫn immutable + serialize JSON; chừa chỗ
+    thêm linh khí ở GĐ3 (field riêng + action union mở rộng).
+  - Nguồn ⚡: đi thường +1; ăn quân +ceil(cấp quân bị ăn/2); mất 1 quân thường +1 ngay
+    trong lượt đối thủ; trần +3 cho phần cộng trong lượt của người đang đi (khoản đền
+    +1 ở lượt đối thủ không tính vào trần lượt mình); nước biến hình không cộng ⚡
+    (`transformMoveGivesEnergy=false`); dùng biến hình → ⚡ về 0.
+  - Action `{ type: 'transform', from, to, form }`; `legalActions` chỉ sinh ở mode
+    'beastmorph' khi ⚡ đủ mốc; mode 'classic' không tích ⚡ và không có transform.
+  - 5 hình dạng: Mã cờ vua (nhảy L không bị cản), Mã cờ tướng (bị cản chân mã — quân
+    hoặc núi), Tượng (trượt chéo), Xe (trượt ngang/dọc), Pháo (đi như Xe, ăn qua đúng
+    1 ngòi). Ràng buộc §4.2: bỏ qua cấp khi ăn quân thường, không ăn bá chủ (kiểm tra
+    theo `kind` sẵn cho GĐ3), không vào hang nào (kể cả hang địch), không qua/dừng trên
+    sông/núi (sông đóng băng = đất), ngoại lệ Chuột đáp/dừng trên nước.
+  - Kiệt sức: quân vừa biến hình không đi được ở lượt kế tiếp của chủ nó (cả đi thường
+    lẫn biến hình), vẫn bị ăn bình thường; hết lượt đó thì hết kiệt sức.
+- [x] Test Vitest: `tests/transform.test.ts` 28 test (từng hình dạng + từng ràng buộc,
+  năng lượng/trần/kiệt sức, classic không có transform, bất biến + serialize) và
+  `tests/game-transform.test.ts` 4 test nối UI. Tổng 73/73 pass, build pass.
+- [x] UI/HUD (khối mới trong `board.css`, không đụng khối port nguyên văn):
+  - Thanh ⚡ 2 phe ở góc dưới trái, 9 vạch với mốc vàng kim ở 6/9 + số hiện tại;
+    ẩn hẳn ở chế độ Cổ điển; cập nhật theo state sau mỗi nước.
+  - Hộp thoại Ván mới: mục "Beastmorph (năng lượng + biến hình)" chọn được (ghi chú
+    linh khí + bá chủ ở GĐ3); Cổ điển vẫn mặc định.
+  - Luồng biến hình: chọn quân → nút Biến hình sáng khi ⚡ ≥ 6 → menu 5 hình (hình
+    chưa đủ mốc mờ + ghi "cần ⚡N") → ô đích tô vàng kim → quân trượt tới đích kèm
+    chớp vàng kim + nhãn tên hình hiện tạm trên token; bấm lại nút/menu đóng để hủy.
+  - Quân kiệt sức: huy hiệu "z" vàng kim ở góc token + linh thú mờ đi; chọn quân
+    kiệt sức không hiện ô đi, nút Biến hình khóa kèm ghi chú lý do ở tooltip.
+  - Nhật ký ghi nước biến hình riêng ("… biến hình Mã (c,r) → (c,r)", có ăn thì thêm
+    "ăn <loài>"); Hoàn tác khôi phục đúng ⚡ + kiệt sức từ history state.
+  - Sửa nhỏ phát hiện khi kiểm chứng: nhật ký bị trùng số thứ tự (số của `<ol>` + số
+    trong nội dung) — bỏ đánh số mặc định của danh sách.
+  - Công cụ dev/test: nạp state qua `?bmstate=<base64 JSON>` hoặc `game.loadState()`
+    để dựng thế cờ chụp ảnh; ván thường không bị ảnh hưởng.
+- [ ] Push lên GitHub (agent cha phụ trách).
 
 ## GĐ3: Linh khí + 6 bá chủ + hiệu ứng triệu hồi/âm thanh — ⬜ Chưa làm
 

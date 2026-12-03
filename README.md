@@ -43,7 +43,7 @@ npm test        # Vitest
 npm run build   # kiểm tra type + build production
 ```
 
-## Cách chơi (bản hiện tại — chế độ Cổ điển, 2 người cùng máy)
+## Cách chơi (bản hiện tại — 2 người cùng máy)
 
 - Hai người chơi luân phiên trên cùng một màn hình: **Xanh** đi trước, **Đỏ** đi sau.
 - Bấm vào một quân của phe đang tới lượt để xem các ô đi được (ô sáng), bấm vào ô sáng
@@ -53,15 +53,24 @@ npm run build   # kiểm tra type + build production
   (Voi không ăn Chuột), Chuột bơi, Sư tử/Hổ nhảy sông (bị Chuột chặn), quân địch đứng
   trên bẫy của mình bị tính cấp 0, vào hang đối phương là thắng. Hết 100 lượt mỗi bên
   thì so tổng cấp quân còn lại.
+- **Chế độ Beastmorph** (chọn ở hộp thoại Ván mới): thêm **năng lượng ⚡** và **biến hình**
+  theo GDD §4. Mỗi phe tích ⚡ qua từng nước (đi thường +1, ăn quân +⌈cấp quân bị ăn/2⌉,
+  mất quân +1; tối đa 9, trần +3 trong một lượt của mình). Khi ⚡ ≥ 6: chọn một quân rồi
+  bấm **Biến hình** để đi 1 nước theo cách của Mã/Tượng (mốc 6) hoặc Xe/Pháo (mốc 9) —
+  ăn bỏ qua cấp nhưng không vào được hang đối phương; dùng xong ⚡ về 0 và quân đó
+  **kiệt sức** (không đi được ở lượt kế tiếp của mình, có huy hiệu "z" trên token).
+  Linh khí 🔮 và 6 bá chủ sẽ đến ở GĐ3.
 - Thanh điều khiển dưới bàn: **Ván mới** (chọn chế độ), **Hoàn tác** (lùi 1 nước),
-  Âm thanh, Linh thú hiện/ẩn, Quét sáng, Phát sáng thú. Nhật ký nước đi ở góc trái,
-  thu gọn được bằng nút trên đầu panel.
+  **Biến hình** (chế độ Beastmorph), Âm thanh, Linh thú hiện/ẩn, Quét sáng, Phát sáng
+  thú. Thanh ⚡ của hai phe ở góc dưới trái. Nhật ký nước đi ở góc trái, thu gọn được
+  bằng nút trên đầu panel.
 
 ## Trạng thái
 
-Đang ở **GĐ1** (engine Cờ Thú cổ điển + chơi 2 người cùng máy xong; GĐ0 là bàn cờ tĩnh
-giống bản tham chiếu). Lộ trình GĐ0→GĐ5 và tiến độ xem ở [`TASK.md`](TASK.md),
-thay đổi theo phiên bản ở [`CHANGELOG.md`](CHANGELOG.md).
+Đang ở **GĐ2** (chế độ Beastmorph với năng lượng + biến hình đã chơi được; GĐ1 là
+engine Cờ Thú cổ điển + 2 người cùng máy, GĐ0 là bàn cờ tĩnh giống bản tham chiếu).
+Lộ trình GĐ0→GĐ5 và tiến độ xem ở [`TASK.md`](TASK.md), thay đổi theo phiên bản ở
+[`CHANGELOG.md`](CHANGELOG.md).
 
 ## Deploy
 
