@@ -186,6 +186,6 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
       + 3 ảnh `docs/images/` chụp lại với branding mới.
 - [x] Test: thêm `tests/game-release.test.ts` (4 test banner/âm thanh); tổng
       147/147 PASS (143 cũ giữ nguyên), `npm run build` PASS.
-- [ ] Bật GitHub Pages + tạo tag `v0.1.0` (agent cha phụ trách sau khi push).
+- [x] Bật GitHub Pages (Source: GitHub Actions) + tạo tag `v0.1.0` — XONG 2026-12-03: cả 5 lượt Actions đều success (CI ×3, Deploy ×2), trang live tại https://dloc03.github.io/beastmorph-chess/, Release v0.1.0 đã xuất bản (tag trỏ đúng head main d2fbec8).
 
 **Toàn bộ 6 giai đoạn GĐ0–GĐ5 đã hoàn thành — Beastmorph v0.1.0 sẵn sàng phát hành.**
