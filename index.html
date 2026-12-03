@@ -30,8 +30,13 @@
 <div id="ngdlg" hidden><div class="ngbox">
 <div class="ngt">VÁN MỚI</div>
 <fieldset><legend>Đối thủ</legend>
-<label><input type="radio" name="ng-opp" checked> 2 người cùng máy</label>
-<label class="dis"><input type="radio" name="ng-opp" disabled> Người vs Máy <span>(GĐ4)</span></label>
+<label><input type="radio" name="ng-opp" value="human" checked> 2 người cùng máy</label>
+<label><input type="radio" name="ng-opp" value="bot"> Người vs Máy <span>(bạn cầm Xanh, máy cầm Đỏ)</span></label>
+</fieldset>
+<fieldset id="ngLevelFs" hidden><legend>Mức máy</legend>
+<label><input type="radio" name="ng-level" value="de"> Dễ</label>
+<label><input type="radio" name="ng-level" value="vua" checked> Vừa</label>
+<label><input type="radio" name="ng-level" value="kho"> Khó</label>
 </fieldset>
 <fieldset><legend>Luật chơi</legend>
 <label><input type="radio" name="ng-mode" value="classic" checked> Cổ điển (chỉ Cờ Thú gốc)</label>

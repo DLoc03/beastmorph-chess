@@ -43,9 +43,18 @@ npm test        # Vitest
 npm run build   # kiểm tra type + build production
 ```
 
-## Cách chơi (bản hiện tại — 2 người cùng máy)
+## Cách chơi
 
-- Hai người chơi luân phiên trên cùng một màn hình: **Xanh** đi trước, **Đỏ** đi sau.
+- **2 người cùng máy:** hai người chơi luân phiên trên cùng một màn hình:
+  **Xanh** đi trước, **Đỏ** đi sau.
+- **Người vs Máy** (chọn ở hộp thoại Ván mới): bạn cầm **Xanh** đi trước, máy cầm
+  **Đỏ** với 3 mức **Dễ / Vừa / Khó** (bot alpha-beta trong `src/bot/`, chạy ở
+  Web Worker; độ sâu và độ ngẫu nhiên theo `bot.levels` trong `config/rules.json`).
+  Tới lượt máy, thao tác đi quân bị khóa và hiện "Máy đang nghĩ…"; nước của máy
+  được áp dụng với cùng animation/hiệu ứng như nước người đi. Hoàn tác ở chế độ
+  này lùi **1 cặp nước** (nước máy + nước người ngay trước). Bot chơi được cả
+  chế độ Cổ điển (chỉ đi quân) lẫn Beastmorph (biến hình, triệu hồi, kỹ năng,
+  hiến tế, đổi ⚡ → 🔮).
 - Bấm vào một quân của phe đang tới lượt để xem các ô đi được (ô sáng), bấm vào ô sáng
   để đi quân; ăn quân có hiệu ứng tan hạt. Bấm quân bất kỳ để mở drawer thông tin ở
   cạnh phải (mô tả loài, quân ăn được, biến hình; với bá chủ là kỹ năng và khắc chế).
@@ -72,7 +81,7 @@ npm run build   # kiểm tra type + build production
   riêng: Rồng phun lửa (ô cháy cấm vào, −2 cấp), Phượng hồi sinh/tái sinh, T-Rex lao
   và gầm, Rùa hào quang bảo vệ, Thương long đớp và dâng nước, Ma mút đóng băng
   sông/quân.
-- Thanh điều khiển dưới bàn: **Ván mới** (chọn chế độ), **Hoàn tác** (lùi 1 nước),
+- Thanh điều khiển dưới bàn: **Ván mới** (chọn chế độ luật + đối thủ), **Hoàn tác** (lùi 1 nước; ở chế độ Người vs Máy lùi 1 cặp nước),
   **Biến hình** (chế độ Beastmorph), **⚡2 → 🔮1**, Bỏ qua hiệu ứng, Quay chậm,
   Âm thanh, Linh thú hiện/ẩn, Quét sáng, Phát sáng thú. Thanh ⚡/🔮 của hai phe ở góc
   dưới trái. Nhật ký nước đi ở góc trái, thu gọn được bằng nút trên đầu panel.

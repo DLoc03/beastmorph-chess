@@ -4,6 +4,39 @@ Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VER
 
 ## 0.1.0-dev — Đang phát triển
 
+### GĐ4: Bot Người vs Máy (3 mức Dễ/Vừa/Khó)
+
+- `src/bot/` mới (thuần TypeScript trên engine, không DOM): negamax + cắt tỉa
+  alpha-beta có sắp xếp nước (nước thắng/ăn quân/triệu hồi khắc chế duyệt trước),
+  đào sâu lặp dưới giới hạn `bot.maxThinkMs` (1500ms) — hết giờ dùng kết quả của
+  độ sâu hoàn thành gần nhất. Độ sâu/ngẫu nhiên theo `bot.levels` trong rules.json:
+  Dễ sâu 1 (35% chọn nước ngẫu nhiên), Vừa sâu 2 (10%), Khó sâu 3 (0%).
+- Hàm lượng giá theo GDD §9: tổng cấp quân thường, áp sát hang địch, an toàn hang
+  mình, năng lượng ⚡, linh khí 🔮, bá chủ trên bàn (Uy lực + tồn tại + lượt ăn
+  còn), điểm khắc chế giữa hai bá chủ, quyền chọn triệu hồi còn lại; thắng/thua
+  chung cuộc = ±1.000.000 nên bot không bỏ nước thắng ngay.
+- Bot dùng mọi loại hành động của engine (move/transform/summon/sacrifice/skill);
+  thao tác miễn phí 'convert' (2⚡ → 1🔮) được xét ở nút gốc dưới dạng kế hoạch
+  { số lần đổi, hành động chính } — chỉ xét mức đổi mở khóa thêm loài triệu hồi.
+  Bot biết gọi bá chủ KHẮC CHẾ bá chủ đối thủ (thưởng lượng giá + điểm "đáp trả
+  ngay" ở nút gốc để không hoãn triệu hồi vì hiệu ứng chân trời).
+- Bot chạy trong Web Worker (giao thức requestId chống kết quả lỗi thời khi ván
+  mới/hoàn tác giữa lúc máy nghĩ); fallback tính trên luồng chính nếu Worker
+  không khả dụng. RNG tiêm được cho test/selfplay.
+- UI: hộp thoại Ván mới bật "Người vs Máy" + fieldset mức máy; người cầm Xanh đi
+  trước, máy cầm Đỏ; tới lượt máy khóa thao tác và hiện "Máy đang nghĩ…"; nước
+  của máy đi qua cùng đường animation/hiệu ứng (trượt quân, tan hạt, hiệu ứng
+  triệu hồi), đổi ⚡ của máy áp dụng thầm lặng và ghi nhật ký; hoàn tác ở chế độ
+  vs Máy lùi 1 CẶP nước (2 người cùng máy vẫn lùi 1 nước).
+- Script `npm run selfplay` (vite-node): bot Khó (Đỏ) đấu bot Dễ (Xanh) 50 ván
+  Beastmorph, nghĩ 150ms/nước, RNG có seed — in tỉ lệ thắng, ply trung bình,
+  tần suất biến hình và triệu hồi từng loài. Kết quả chạy thật (352,9s): Khó
+  thắng 50/50 (100%), 0 hòa; 65,5 ply/ván; biến hình 7,04 nước/ván; triệu hồi
+  248 lần/50 ván (Thương long 82, Ma mút băng 62, Rùa cổ đại 54, Phượng hoàng
+  40, T-Rex 7, Rồng 3).
+- Test mới: `tests/bot.test.ts` (12) + `tests/game-bot.test.ts` (3). Tổng
+  143/143 PASS; `npm run build` PASS (Worker được Vite đóng gói thành chunk riêng).
+
 ### GĐ3: Linh khí + 6 bá chủ + khắc chế + hiệu ứng triệu hồi/âm thanh
 
 - Engine theo GDD §5–§7, mọi số đọc từ `config/rules.json`:

@@ -42,7 +42,8 @@ src/
     pieceInfo.ts      Phần chữ mô tả cho drawer (số liệu vẫn đọc từ rules.json)
     game.ts           Controller ván đấu: nối engine ↔ bàn, lượt/nhật ký/hoàn tác,
                       thanh ⚡ + Biến hình (GĐ2), 🔮 + thanh bá chủ + kỹ năng +
-                      hiến tế + đổi (GĐ3), móc dev ?bmstate=
+                      hiến tế + đổi (GĐ3), Người vs Máy qua BotClient + hoàn tác
+                      theo cặp nước (GĐ4), móc dev ?bmstate=
     summonfx.ts       Hiệu ứng triệu hồi port nguyên module từ reference (GĐ3):
                       canvas hạt/vòng, tiếng gầm căn đỉnh ROAR, băng rôn glitch
     rules.ts          Lớp đọc config/rules.json cho UI
@@ -54,7 +55,17 @@ src/
     legends.ts        Sinh hành động bá chủ (GĐ3): legendMoveTargets(), spawnCells(), skillActionsFor(), duelOutcome()
     apply.ts          applyAction() — kiểm tra hợp lệ, xử lý trên draft + transition() theo thứ tự lượt §7, trả state mới
     win.ts            getWinner() theo GDD §8 (chỉ tính quân thường)
-  bot/                (GĐ4+) Alpha-beta chạy trong Web Worker
+  bot/                Bot Người vs Máy (GĐ4): alpha-beta chạy trong Web Worker
+    config.ts         Đọc bot.levels + bot.maxThinkMs từ rules.json (Dễ/Vừa/Khó)
+    evaluate.ts       Hàm lượng giá thế cờ theo GDD §9 (chất liệu, hang, ⚡/🔮, bá chủ, khắc chế)
+    search.ts         Negamax + alpha-beta + sắp xếp nước + đào sâu lặp theo giới hạn
+                      giờ; chooseBotTurn() trả kế hoạch { converts, action } (đổi ⚡ ở nút gốc)
+    index.ts          API công khai của bot (cho UI, Worker, test, selfplay)
+    worker.ts         Web Worker: nhận { state, level, requestId } → trả { plan, requestId }
+    client.ts         BotClient: gọi Worker, chống kết quả lỗi thời (requestId + thế hệ),
+                      fallback tính trên luồng chính khi Worker không khả dụng
+scripts/
+  selfplay.ts         npm run selfplay — bot Khó (Đỏ) đấu bot Dễ (Xanh) 50 ván Beastmorph
 tests/                Test Vitest
 public/
   assets/             Ảnh + âm thanh game (animals/, legends/, terrain/, sounds/) — giữ nguyên tên
@@ -96,6 +107,7 @@ npm run dev     # chạy dev server (Vite)
 npm test        # chạy Vitest một lần
 npm run build   # kiểm tra type (tsc --noEmit) + build production vào dist/
 npm run preview # xem thử bản build
+npm run selfplay # bot Khó đấu bot Dễ 50 ván (Beastmorph) — số liệu cân bằng GĐ4
 ```
 
 Xem bản tham chiếu: chạy `python3 -m http.server` ở thư mục gốc rồi mở

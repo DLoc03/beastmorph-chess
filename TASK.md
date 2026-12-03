@@ -124,15 +124,37 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
   trọn state (kể cả nhật ký).
 - [ ] Push lên GitHub (agent cha phụ trách).
 
-## GĐ4: Bot Người vs Máy 3 mức — ⬜ Chưa làm
+## GĐ4: Bot Người vs Máy 3 mức — ✅ HOÀN THÀNH
 
-- `src/bot/`: alpha-beta có sắp xếp nước, giới hạn `maxThinkMs`, chạy trong Web Worker;
-  độ sâu/ngẫu nhiên theo `bot.levels` trong rules.json.
-- Bot dùng được mọi loại hành động (đi, biến hình, triệu hồi, hiến tế, đổi năng lượng,
-  kỹ năng) và biết gọi bá chủ khắc chế.
-- Menu Ván mới (Người vs Máy Dễ/Vừa/Khó, 2 người cùng máy), "Máy đang nghĩ…",
-  hoàn tác lùi 1 cặp nước.
-- Script `npm run selfplay`: bot Khó đấu bot Dễ 50 ván, báo cáo tỉ lệ thắng để cân bằng.
+- [x] `src/bot/`: negamax + cắt tỉa alpha-beta có sắp xếp nước (nước thắng/ăn quân/
+      triệu hồi khắc chế duyệt trước), đào sâu lặp (iterative deepening) dưới giới hạn
+      `bot.maxThinkMs` = 1500ms (hết giờ dùng kết quả độ sâu hoàn thành gần nhất);
+      độ sâu/ngẫu nhiên theo `bot.levels` trong rules.json (Dễ sâu 1/ngẫu nhiên 0.35,
+      Vừa sâu 2/0.1, Khó sâu 3/0). Hàm lượng giá theo GDD §9: chất liệu, áp sát hang
+      địch, an toàn hang mình, ⚡, 🔮, bá chủ trên bàn (Uy lực/tồn tại/lượt ăn còn),
+      điểm khắc chế giữa hai bá chủ, quyền chọn triệu hồi còn lại; thắng/thua = ±1.000.000.
+- [x] Bot dùng được mọi loại hành động (move, transform, summon, sacrifice, skill);
+      'convert' (2⚡ → 1🔮) xét ở nút gốc: chỉ xét các mức đổi mở khóa thêm loài
+      triệu hồi, trả về kế hoạch { converts, action } cho UI áp dụng lần lượt.
+      Bot biết gọi bá chủ KHẮC CHẾ bá chủ địch (điểm lượng giá + điểm "đáp trả ngay"
+      ở nút gốc chống hiệu ứng hoãn triệu hồi) — có test hành vi chứng minh.
+- [x] Bot chạy trong Web Worker (giao thức { state, level, requestId } →
+      { plan, requestId }); hủy kết quả lỗi thời theo requestId/thế hệ khi ván mới/
+      hoàn tác; fallback tính trên luồng chính nếu Worker không khả dụng.
+- [x] Menu Ván mới: "Người vs Máy" + mức Dễ/Vừa/Khó (người cầm Xanh đi trước, máy
+      cầm Đỏ), giữ nguyên "2 người cùng máy"; tới lượt máy khóa thao tác, hiện
+      "Máy đang nghĩ…", nước máy đi qua cùng đường animation/hiệu ứng (kể cả triệu
+      hồi), đổi ⚡ của máy áp dụng thầm lặng + ghi nhật ký; hoàn tác lùi 1 CẶP nước
+      ở chế độ vs Máy (2 người vẫn lùi 1 nước).
+- [x] Test bot (tests/bot.test.ts, 12 test) + test UI vs Máy (tests/game-bot.test.ts,
+      3 test): nước hợp lệ khai cuộc/giữa ván, thắng ngay, ăn quân miễn phí, biến
+      hình ăn Voi, gọi khắc chế, đổi ⚡ rồi gọi khắc chế, giới hạn thời gian.
+      Toàn bộ 143/143 test PASS, build PASS.
+- [x] Script `npm run selfplay` (vite-node): bot Khó (Đỏ) đấu bot Dễ (Xanh) 50 ván
+      Beastmorph, nghĩ 150ms/nước, RNG có seed, chạy 352,9s. Kết quả: Khó thắng
+      50/50 (100%), Dễ 0, hòa 0; trung bình 65,5 ply/ván (≈32,8 lượt/phe); biến
+      hình 352 nước (7,04/ván); triệu hồi tổng 248 lần (≈4,96/ván): Thương long
+      82, Ma mút băng 62, Rùa cổ đại 54, Phượng hoàng 40, T-Rex 7, Rồng 3.
 
 ## GĐ5: Hoàn thiện + phát hành v0.1.0 — ⬜ Chưa làm
 

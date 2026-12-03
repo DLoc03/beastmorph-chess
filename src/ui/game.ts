@@ -6,6 +6,9 @@
 // - GĐ3: linh khí 🔮 2 phe, THANH BÁ CHỦ riêng (6 ô, 4 trạng thái), triệu hồi có
 //   hiệu ứng/âm thanh (summonfx.ts), nút kỹ năng bá chủ + chế độ chọn đích,
 //   hiến tế, đổi 2⚡ → 1🔮, nhật ký triệu hồi/kỹ năng/đấu, ô cháy/nước dâng.
+// - GĐ4: chế độ Người vs Máy — bot (src/bot, Web Worker) cầm Đỏ ở 3 mức
+//   Dễ/Vừa/Khó; người cầm Xanh đi trước; tới lượt máy thì khóa thao tác và
+//   hiện "Máy đang nghĩ…"; hoàn tác ở chế độ này lùi 1 CẶP nước.
 // - Engine (src/engine) là nguồn sự thật; file này chỉ giữ state hiện tại, lịch sử
 //   hoàn tác và nhật ký, rồi đồng bộ DOM qua BoardView.
 // ============================================================
@@ -27,6 +30,7 @@ import {
   type TransformAction,
   type WinReason,
 } from '../engine';
+import { BotClient, type BotLevelKey, type BotTurnPlan } from '../bot/client';
 import type { BoardView } from './board';
 import { elementName, pieceName, rules } from './rules';
 import { createSummonFx } from './summonfx';
@@ -61,7 +65,9 @@ const formShortName = (form: string): string =>
 export interface GameController {
   /** Bắt đầu ván mới với chế độ luật hiện tại (2 người cùng máy). */
   newGame: () => void;
-  /** Hoàn tác 1 nước (chế độ 2 người cùng máy). */
+  /** Bắt đầu ván Người vs Máy: người cầm Xanh, bot cầm Đỏ ở mức `level` (GĐ4). */
+  startVsBot: (mode: GameMode, level: BotLevelKey) => void;
+  /** Hoàn tác: 1 nước ở chế độ 2 người, 1 CẶP nước ở chế độ Người vs Máy. */
   undo: () => void;
   getState: () => GameState;
   /**
@@ -133,6 +139,14 @@ export function createGame(view: BoardView): GameController {
   /** Đang chọn loài cho Hồi sinh của Phượng (bước 1 của kỹ năng 2 bước). */
   let revivePick: { at: Pos } | null = null;
 
+  // ——— Người vs Máy (GĐ4): bot cầm Đỏ, suy nghĩ trong Web Worker qua BotClient ———
+  const botClient = new BotClient();
+  let opponent: 'human' | 'bot' = 'human';
+  let botLevel: BotLevelKey = 'vua';
+  let botThinking = false;
+  /** Thế hệ yêu cầu bot: tăng mỗi lần hủy (ván mới/hoàn tác) để bỏ kết quả lỗi thời. */
+  let botGen = 0;
+
   const posKey = (c: number, r: number): string => `${c},${r}`;
 
   function rankSum(side: Side): number {
@@ -148,7 +162,9 @@ export function createGame(view: BoardView): GameController {
     if (turnText) {
       turnText.textContent = state.winner
         ? 'Ván đã kết thúc'
-        : `Lượt của ${SIDE_LABEL[state.turn]}`;
+        : botThinking
+          ? 'Máy đang nghĩ…'
+          : `Lượt của ${SIDE_LABEL[state.turn]}`;
     }
   }
 
@@ -190,6 +206,7 @@ export function createGame(view: BoardView): GameController {
       state.mode === 'beastmorph' &&
       !state.winner &&
       !animating &&
+      !botThinking &&
       !!p &&
       p.kind === 'normal' &&
       p.side === state.turn &&
@@ -213,6 +230,7 @@ export function createGame(view: BoardView): GameController {
       state.mode === 'beastmorph' &&
       !state.winner &&
       !animating &&
+      !botThinking &&
       state.energy[state.turn] >= cost &&
       state.spirit[state.turn] < rules.spirit.max;
     convertBtn.disabled = !can;
@@ -286,7 +304,7 @@ export function createGame(view: BoardView): GameController {
       } else {
         slot.classList.add('avail');
         st.textContent = 'khả dụng';
-        slot.disabled = !!state.winner || animating;
+        slot.disabled = !!state.winner || animating || botThinking;
         slot.addEventListener('click', () => startSummonTargeting(slug));
       }
       legendSlots.appendChild(slot);
@@ -300,7 +318,7 @@ export function createGame(view: BoardView): GameController {
     const show = (): void => {
       skillbar.hidden = false;
     };
-    if (state.mode !== 'beastmorph' || state.winner) {
+    if (state.mode !== 'beastmorph' || state.winner || botThinking) {
       skillbar.hidden = true;
       return;
     }
@@ -592,7 +610,13 @@ export function createGame(view: BoardView): GameController {
     view.drawer.close();
   }
 
-  function start(mode: GameMode): void {
+  function start(mode: GameMode, opp: 'human' | 'bot' = 'human', level: BotLevelKey = 'vua'): void {
+    // Ván mới: hủy mọi yêu cầu bot đang treo của ván cũ
+    opponent = opp;
+    botLevel = level;
+    botGen += 1;
+    botClient.cancelAll();
+    botThinking = false;
     fx.skip();
     state = createInitialState(mode);
     history = [];
@@ -610,6 +634,9 @@ export function createGame(view: BoardView): GameController {
   }
 
   function loadState(s: GameState): void {
+    botGen += 1;
+    botClient.cancelAll();
+    botThinking = false;
     fx.skip();
     const base = createInitialState(s.mode === 'beastmorph' ? 'beastmorph' : 'classic');
     state = {
@@ -663,7 +690,7 @@ export function createGame(view: BoardView): GameController {
     renderLog();
   }
 
-  async function doMove(from: Pos, to: Pos): Promise<void> {
+  async function doMove(from: Pos, to: Pos, recordHistory = true): Promise<void> {
     if (animating || state.winner) return;
     const moving = pieceAt(state, from.c, from.r);
     if (!moving) return;
@@ -681,7 +708,7 @@ export function createGame(view: BoardView): GameController {
       captured?.kind === 'legend' &&
       duelOutcome(moving, captured) !== 'attacker-wins';
     animating = true;
-    pushHistory();
+    if (recordHistory) pushHistory();
     state = next;
     const who =
       moving.kind === 'legend'
@@ -700,9 +727,10 @@ export function createGame(view: BoardView): GameController {
     animating = false;
     renderHud();
     renderBanner();
+    if (recordHistory) maybeBotTurn();
   }
 
-  async function doTransform(from: Pos, to: Pos, form: string): Promise<void> {
+  async function doTransform(from: Pos, to: Pos, form: string, recordHistory = true): Promise<void> {
     if (animating || state.winner) return;
     const moving = pieceAt(state, from.c, from.r);
     if (!moving) return;
@@ -715,7 +743,7 @@ export function createGame(view: BoardView): GameController {
       return; // Nước biến hình không hợp lệ — engine đã chặn, UI không đổi
     }
     animating = true;
-    pushHistory();
+    if (recordHistory) pushHistory();
     state = next;
     logLine(
       `${SIDE_LABEL[moving.side]} · ${pieceName(moving.slug)} ` +
@@ -729,9 +757,10 @@ export function createGame(view: BoardView): GameController {
     animating = false;
     renderHud();
     renderBanner();
+    if (recordHistory) maybeBotTurn();
   }
 
-  async function doSummon(action: SummonAction): Promise<void> {
+  async function doSummon(action: SummonAction, recordHistory = true): Promise<void> {
     if (animating || state.winner) return;
     const side = state.turn;
     let next: GameState;
@@ -741,7 +770,7 @@ export function createGame(view: BoardView): GameController {
       return;
     }
     animating = true;
-    pushHistory();
+    if (recordHistory) pushHistory();
     state = next;
     logLine(
       `${SIDE_LABEL[side]} triệu hồi ${pieceName(action.species)} tại (${action.at.c},${action.at.r})`,
@@ -756,9 +785,10 @@ export function createGame(view: BoardView): GameController {
     animating = false;
     renderHud();
     renderBanner();
+    if (recordHistory) maybeBotTurn();
   }
 
-  async function doSkill(action: SkillAction): Promise<void> {
+  async function doSkill(action: SkillAction, recordHistory = true): Promise<void> {
     if (animating || state.winner) return;
     const before = state;
     const legend = pieceAt(state, action.at.c, action.at.r);
@@ -770,7 +800,7 @@ export function createGame(view: BoardView): GameController {
       return;
     }
     animating = true;
-    pushHistory();
+    if (recordHistory) pushHistory();
     state = next;
     const side = legend.side;
     const name = pieceName(legend.slug);
@@ -813,11 +843,13 @@ export function createGame(view: BoardView): GameController {
     animating = false;
     renderHud();
     renderBanner();
+    if (recordHistory) maybeBotTurn();
   }
 
-  async function doSacrifice(): Promise<void> {
-    if (animating || state.winner || !selected) return;
-    const piece = pieceAt(state, selected.c, selected.r);
+  async function doSacrifice(at?: Pos, recordHistory = true): Promise<void> {
+    const from = at ?? selected;
+    if (animating || state.winner || !from) return;
+    const piece = pieceAt(state, from.c, from.r);
     if (!piece) return;
     const action: Action = { type: 'sacrifice', at: { c: piece.c, r: piece.r } };
     let next: GameState;
@@ -827,7 +859,7 @@ export function createGame(view: BoardView): GameController {
       return;
     }
     animating = true;
-    pushHistory();
+    if (recordHistory) pushHistory();
     state = next;
     const rank = rules.pieces[piece.slug]?.rank ?? 0;
     logLine(
@@ -839,10 +871,69 @@ export function createGame(view: BoardView): GameController {
     animating = false;
     renderHud();
     renderBanner();
+    if (recordHistory) maybeBotTurn();
+  }
+
+  // ——— Lượt của máy (GĐ4) ———
+
+  /**
+   * Nếu đang ở chế độ Người vs Máy và tới lượt Đỏ: khóa thao tác, xin bot chọn
+   * nước (Worker), rồi áp dụng qua đúng đường animation/hiệu ứng như nước người.
+   * Kết quả lỗi thời (ván mới / hoàn tác trong lúc máy nghĩ) bị bỏ qua theo botGen.
+   */
+  function maybeBotTurn(): void {
+    if (opponent !== 'bot' || botThinking || state.winner || state.turn !== 'o') return;
+    botThinking = true;
+    renderHud();
+    const gen = ++botGen;
+    void botClient.think(state, botLevel).then((plan) => {
+      if (gen !== botGen) return; // yêu cầu đã bị hủy — bỏ qua kết quả
+      if (!plan) {
+        botThinking = false;
+        renderHud();
+        renderBanner();
+        return;
+      }
+      void applyBotPlan(plan, gen);
+    });
+  }
+
+  /** Áp dụng kế hoạch của bot: đổi ⚡ (thầm lặng, có ghi nhật ký) rồi hành động chính. */
+  async function applyBotPlan(plan: BotTurnPlan, gen: number): Promise<void> {
+    // Cả lượt máy là MỘT mốc lịch sử — hoàn tác ở chế độ vs Máy lùi theo cặp nước.
+    pushHistory();
+    const botSide = state.turn;
+    if (plan.converts > 0) {
+      let done = 0;
+      for (let i = 0; i < plan.converts; i++) {
+        try {
+          state = applyAction(state, { type: 'convert' });
+          done += 1;
+        } catch {
+          break;
+        }
+      }
+      if (done > 0) {
+        logs.push(`— ${SIDE_LABEL[botSide]} (máy) đổi 2⚡ → +1🔮 ×${done}`);
+        renderLog();
+        syncBoard();
+        renderEnergy();
+      }
+    }
+    const a = plan.action;
+    if (a.type === 'move') await doMove(a.from, a.to, false);
+    else if (a.type === 'transform') await doTransform(a.from, a.to, a.form, false);
+    else if (a.type === 'summon') await doSummon(a, false);
+    else if (a.type === 'skill') await doSkill(a, false);
+    else if (a.type === 'sacrifice') await doSacrifice(a.at, false);
+    if (gen !== botGen) return;
+    botThinking = false;
+    renderHud();
+    renderBanner();
   }
 
   function doConvert(): void {
-    if (animating || state.winner) return;
+    if (animating || botThinking || state.winner) return;
     const side = state.turn;
     try {
       state = applyAction(state, { type: 'convert' });
@@ -855,12 +946,19 @@ export function createGame(view: BoardView): GameController {
   }
 
   function undo(): void {
-    if (animating || history.length === 0) return;
+    if (animating || botThinking || history.length === 0) return;
     fx.skip();
-    state = history.pop()!;
-    const mark = logMarks.pop() ?? 0;
-    logs.length = mark;
-    moveNo = moveMarks.pop() ?? 0;
+    // Hủy yêu cầu bot đang treo (nếu có) trước khi lùi lịch sử
+    botGen += 1;
+    botClient.cancelAll();
+    // Người vs Máy: lùi 1 CẶP nước (nước máy + nước người ngay trước) để lượt
+    // quay về người; 2 người cùng máy: lùi đúng 1 nước như cũ.
+    const steps = opponent === 'bot' ? Math.min(2, history.length) : 1;
+    for (let i = 0; i < steps; i++) {
+      state = history.pop()!;
+      logs.length = logMarks.pop() ?? 0;
+      moveNo = moveMarks.pop() ?? 0;
+    }
     targeting = null;
     revivePick = null;
     tfForm = null;
@@ -871,10 +969,12 @@ export function createGame(view: BoardView): GameController {
     renderHud();
     renderLog();
     renderBanner();
+    maybeBotTurn();
   }
 
   view.setGameHooks({
-    canSelect: (_slug, side) => !animating && !state.winner && side === state.turn,
+    canSelect: (_slug, side) =>
+      !animating && !botThinking && !state.winner && side === state.turn,
     targetsFor: (c, r) =>
       legalActions(state)
         .filter(
@@ -927,12 +1027,34 @@ export function createGame(view: BoardView): GameController {
   $('newGameBtn')?.addEventListener('click', openDialog);
   $('bannerNew')?.addEventListener('click', openDialog);
   $('ngCancel')?.addEventListener('click', closeDialog);
+  // Chọn "Người vs Máy" thì hiện thêm fieldset mức máy (Dễ/Vừa/Khó)
+  const levelFs = $('ngLevelFs');
+  document.querySelectorAll('input[name="ng-opp"]').forEach((el) => {
+    el.addEventListener('change', () => {
+      const cur = document.querySelector(
+        'input[name="ng-opp"]:checked',
+      ) as HTMLInputElement | null;
+      if (levelFs) levelFs.hidden = cur?.value !== 'bot';
+    });
+  });
   $('ngStart')?.addEventListener('click', () => {
     closeDialog();
     const checked = document.querySelector(
       'input[name="ng-mode"]:checked',
     ) as HTMLInputElement | null;
-    start(checked?.value === 'beastmorph' ? 'beastmorph' : 'classic');
+    const mode: GameMode = checked?.value === 'beastmorph' ? 'beastmorph' : 'classic';
+    const oppChecked = document.querySelector(
+      'input[name="ng-opp"]:checked',
+    ) as HTMLInputElement | null;
+    if (oppChecked?.value === 'bot') {
+      const lvlChecked = document.querySelector(
+        'input[name="ng-level"]:checked',
+      ) as HTMLInputElement | null;
+      const lvl = lvlChecked?.value ?? 'vua';
+      start(mode, 'bot', lvl === 'de' || lvl === 'kho' ? lvl : 'vua');
+    } else {
+      start(mode);
+    }
   });
   $('undoBtn')?.addEventListener('click', undo);
   tfBtn?.addEventListener('click', () => {
@@ -984,6 +1106,7 @@ export function createGame(view: BoardView): GameController {
 
   return {
     newGame: () => start(state.mode),
+    startVsBot: (mode, level) => start(mode, 'bot', level),
     undo,
     getState: () => state,
     loadState,
