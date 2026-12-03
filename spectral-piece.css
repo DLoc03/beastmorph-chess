@@ -1,0 +1,69 @@
+/* ============================================================
+   SPECTRAL PIECE — Cờ Thú
+   Quân = token tròn (hiện số cấp) + linh thú phát sáng dựng đứng phía trên.
+   Trích nguyên giá trị từ demo đã chốt Demo_tri_u_h_i_R_ng.html.
+   Yêu cầu: bàn cờ phải nằm trong một phần tử có transform rotateX(34deg)
+   và transform-style: preserve-3d (xem .board-tilt bên dưới).
+   ============================================================ */
+:root {
+  --board-tilt: 34deg; /* độ nghiêng bàn — linh thú dùng số âm của góc này */
+}
+
+/* Khung bàn nghiêng (đặt class này quanh #board như demo: #persp > #tilt > #board) */
+.board-tilt {
+  transform: rotateX(var(--board-tilt));
+  transform-origin: 50% 0;
+  transform-style: preserve-3d;
+}
+.cell { position: relative; transform-style: preserve-3d; }
+
+/* --- Token: đĩa tròn trên ô, chỉ hiện số cấp --- */
+.tok {
+  width: 76%; height: 76%;
+  border-radius: 50%;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, .55);
+  font-weight: 700; line-height: 1.05;
+  transform-style: preserve-3d;
+}
+.tok b { font-size: calc(var(--cell) * .25); font-weight: 900; }
+.tok[data-side="m"] { background: radial-gradient(circle at 50% 30%, #3b82c4, #1d4e80); box-shadow: 0 6px 0 #1d4e80, 0 10px 12px rgba(0,0,0,.5); }
+.tok[data-side="o"] { background: radial-gradient(circle at 50% 30%, #c4473b, #7a231b); box-shadow: 0 6px 0 #7a231b, 0 10px 12px rgba(0,0,0,.5); }
+.tok[data-side="h"] { background: radial-gradient(circle at 50% 30%, #6c7488, #3a4050); box-shadow: 0 6px 0 #3a4050, 0 10px 12px rgba(0,0,0,.5); }
+
+/* --- Linh thú: billboard dựng thẳng phía trên token --- */
+.fig {
+  position: absolute;
+  left: 50%; bottom: 50%;
+  width: calc(var(--cell) * 1.5); height: calc(var(--cell) * 1.5);
+  margin-left: calc(var(--cell) * -.75);
+  transform-origin: 50% 100%;
+  /* translateZ + rotateX ngược độ nghiêng bàn = thú đứng thẳng, không nằm bẹp theo bàn */
+  transform: translateZ(3px) rotateX(calc(var(--board-tilt) * -1));
+  pointer-events: none;
+  transition: opacity .4s;
+}
+.fig.L { /* quân huyền thoại (Rồng): lớn hơn */
+  width: calc(var(--cell) * 2.5); height: calc(var(--cell) * 2.5);
+  margin-left: calc(var(--cell) * -1.25);
+}
+.fig .bob { width: 100%; height: 100%; animation: bob 2.6s ease-in-out infinite alternate; }
+.fig img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+/* Màu phe nằm ở glow + lật hướng, KHÔNG nằm ở tư thế.
+   (Bản SVG trong demo dùng gradient gm/go/gL — xem <defs> ở spectral-piece.js.
+    Bản PNG dùng các filter dưới đây trên đúng asset của phe đó.) */
+.fig.m img { filter: drop-shadow(0 0 2px #dff) drop-shadow(0 0 9px #3af); }
+.fig.o img { transform: scaleX(-1); filter: drop-shadow(0 0 2px #fee) drop-shadow(0 0 9px #f53); }
+.fig.L img { filter: drop-shadow(0 0 3px #fff3c0) drop-shadow(0 0 14px #ff7a1a); }
+
+@keyframes bob { to { transform: translateY(-4%); } }
+
+/* Khi có hiệu ứng làm tối bàn (vd triệu hồi), linh thú mờ theo */
+#board.dimfig .tok .fig { opacity: .3; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fig .bob { animation: none; }
+}
