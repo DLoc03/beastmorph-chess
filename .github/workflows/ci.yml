@@ -1,0 +1,28 @@
+# CI: chạy test + build mỗi lần push và mỗi pull request.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cài Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Cài dependencies
+        run: npm ci
+
+      - name: Chạy test (Vitest)
+        run: npm test
+
+      - name: Build production (base GitHub Pages)
+        run: npm run build
