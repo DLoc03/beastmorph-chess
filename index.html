@@ -9,9 +9,24 @@
 </head>
 <body>
 <header><div class="t">ANCIENT REALMS</div><div class="s">Mẫu bàn cờ hologram · bản duyệt</div></header>
-<div id="hint">Bấm vào một quân để xem ô đi được. Rê chuột vào ô để làm mờ linh thú đang che phía trước.</div>
+<div id="hint">Bấm vào quân của phe đang tới lượt để xem ô đi được, bấm ô sáng để đi quân. Bấm quân bất kỳ để xem thông tin ở drawer bên phải. Rê chuột vào ô để làm mờ linh thú đang che phía trước.</div>
+<div id="turnbar"><span id="turnDot" class="m"></span><span id="turnText">Lượt của Xanh</span></div>
+<div id="logpanel"><button id="logToggle" aria-expanded="true">Nhật ký nước đi</button><ol id="movelog"></ol></div>
 <div id="stage"><div id="persp"><div id="tilt" class="board-tilt"><div id="board"><span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span><div class="scan"></div></div></div></div></div>
-<div id="ui"><button id="figBtn" aria-pressed="true">Linh thú: hiện</button><button id="scanBtn" aria-pressed="true">Quét sáng: bật</button><button id="glowBtn" aria-pressed="false">Phát sáng thú: tắt</button></div>
+<div id="banner" hidden><div class="bk">KẾT THÚC VÁN</div><div class="bn" id="bannerTitle"></div><div class="bd" id="bannerReason"></div><button id="bannerNew">Ván mới</button></div>
+<div id="ngdlg" hidden><div class="ngbox">
+<div class="ngt">VÁN MỚI</div>
+<fieldset><legend>Đối thủ</legend>
+<label><input type="radio" name="ng-opp" checked> 2 người cùng máy</label>
+<label class="dis"><input type="radio" name="ng-opp" disabled> Người vs Máy <span>(GĐ4)</span></label>
+</fieldset>
+<fieldset><legend>Luật chơi</legend>
+<label><input type="radio" name="ng-mode" checked> Cổ điển (chỉ Cờ Thú gốc)</label>
+<label class="dis"><input type="radio" name="ng-mode" disabled> Beastmorph đầy đủ <span>(GĐ2–GĐ3)</span></label>
+</fieldset>
+<div class="ngrow"><button id="ngStart" class="hot">Bắt đầu ván mới</button><button id="ngCancel">Hủy</button></div>
+</div></div>
+<div id="ui"><button id="newGameBtn" class="hot">Ván mới</button><button id="undoBtn">Hoàn tác</button><button id="sndBtn" aria-pressed="true">Âm thanh: bật</button><button id="figBtn" aria-pressed="true">Linh thú: hiện</button><button id="scanBtn" aria-pressed="true">Quét sáng: bật</button><button id="glowBtn" aria-pressed="false">Phát sáng thú: tắt</button></div>
 <script src="reference/spectral-piece.js"></script>
 <script type="module" src="/src/main.ts"></script>
 </body>

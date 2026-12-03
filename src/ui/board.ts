@@ -9,6 +9,9 @@
 //    nhánh trái đóng băng, nhánh phải là nước.
 //  - Module triệu hồi/âm thanh KHÔNG port ở GĐ0 (thuộc GĐ3).
 //  - Bỏ ART.S / ART['*'] (suối) vì GDD §2 đã bỏ suối khỏi bàn, "không được tạo lại".
+// GĐ1: bàn chỉ còn là lớp hiển thị — game.ts (src/ui/game.ts) gắn BoardGameHooks để
+// đi quân thật theo engine (src/engine): syncPieces() vẽ quân từ state, animateMove()
+// trượt quân + tan hạt khi ăn, trạng thái sông đồng bộ từ state.frozen của engine.
 // ============================================================
 
 import {
@@ -196,6 +199,40 @@ export interface BoardView {
   /** Đổi texture một nhánh sông giữa nước (song_*) và băng (song-bang_*), vẽ lại ngay. */
   setRiverFrozen: (branch: RiverBranch, frozen: boolean) => void;
   isRiverFrozen: (branch: RiverBranch) => boolean;
+  /** Vẽ lại toàn bộ quân trên bàn từ dữ liệu engine (xóa token cũ, dựng token mới). */
+  syncPieces: (pieces: readonly { slug: string; side: Side; c: number; r: number }[]) => void;
+  /**
+   * Hiệu ứng đi quân trên DOM hiện tại (chưa sync): quân bị ăn (nếu có) tan thành hạt
+   * theo màu phe, quân đi trượt sang ô đích trong ~220ms (UI_SPEC §6).
+   */
+  animateMove: (from: { c: number; r: number }, to: { c: number; r: number }) => Promise<void>;
+  /** Gắn (hoặc gỡ, truyền null) hooks điều khiển ván đấu của game.ts (GĐ1). */
+  setGameHooks: (hooks: BoardGameHooks | null) => void;
+  /** Bỏ chọn quân + xóa tô sáng ô đích. */
+  clearSelection: () => void;
+}
+
+/**
+ * Hooks để game.ts điều khiển tương tác đi quân thật (GĐ1).
+ * Khi chưa gắn hooks, bàn chạy chế độ xem tĩnh GĐ0 (tô ô kề + drawer).
+ */
+export interface BoardGameHooks {
+  /** Quân này có thuộc phe đang tới lượt (được chọn để đi) không. */
+  canSelect: (slug: string, side: Side, c: number, r: number) => boolean;
+  /** Các ô đích hợp lệ (từ engine) cho quân ở (c, r). */
+  targetsFor: (c: number, r: number) => { c: number; r: number }[];
+  /** Người chơi đã bấm vào ô đích hợp lệ. */
+  onMove: (from: { c: number; r: number }, to: { c: number; r: number }) => void;
+}
+
+const posKey = (c: number, r: number): string => `${c},${r}`;
+
+function prefersReduced(): boolean {
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
 }
 
 let activeView: BoardView | null = null;
@@ -245,12 +282,27 @@ export function buildBoard(board: HTMLElement): BoardView {
     }
   }
 
-  // Quân xếp theo thế khai cuộc startPosition_CONFIRM trong rules.json
-  for (const p of startPieces()) {
-    const cell = cells[p.row]![p.col]!;
-    cell.classList.add('occ');
-    cell.appendChild(buildPiece(p.slug, p.side));
+  // Vẽ lại toàn bộ quân từ dữ liệu (engine là nguồn sự thật từ GĐ1)
+  function syncPiecesInternal(
+    pieces: readonly { slug: string; side: Side; c: number; r: number }[],
+  ): void {
+    for (const row of cells) {
+      for (const cell of row) {
+        cell.querySelectorAll(':scope > .tok').forEach((t) => t.remove());
+        cell.classList.remove('occ');
+      }
+    }
+    for (const p of pieces) {
+      const cell = cells[p.r]![p.c]!;
+      cell.classList.add('occ');
+      cell.appendChild(buildPiece(p.slug, p.side));
+    }
   }
+
+  // Quân xếp theo thế khai cuộc startPosition_CONFIRM trong rules.json
+  syncPiecesInternal(
+    startPieces().map((p) => ({ slug: p.slug, side: p.side, c: p.col, r: p.row })),
+  );
 
   const mid = document.createElement('div');
   mid.className = 'mid';
@@ -261,18 +313,61 @@ export function buildBoard(board: HTMLElement): BoardView {
   const drawer = createPieceDrawer();
   document.body.appendChild(drawer.element);
 
-  // Chọn quân: sáng các ô kề có thể đi (bỏ qua núi và ô có quân cùng phe), chỉ để xem hiệu ứng
+  // ===== Chọn quân / đi quân =====
+  // Mặc định (GĐ0): chế độ xem tĩnh — bấm quân thì nâng lên + tô sáng ô kề + mở drawer.
+  // Khi game.ts gắn hooks (GĐ1): ô đích lấy từ engine; bấm ô đích (hoặc quân địch trên
+  // ô đích) thì đi quân thật qua hooks.onMove; bấm quân không thuộc lượt chỉ mở drawer.
+  let gameHooks: BoardGameHooks | null = null;
   let sel: HTMLElement | null = null;
+  let selPos: { c: number; r: number } | null = null;
+  const targetKeys = new Set<string>();
+
   function clearSel(): void {
     if (sel) sel.classList.remove('sel');
     sel = null;
+    selPos = null;
+    targetKeys.clear();
     board.querySelectorAll('.cell.move').forEach((x) => x.classList.remove('move'));
   }
+
   function pick(tok: HTMLElement): void {
     const el = tok.closest('.cell') as HTMLElement;
     const r = +el.dataset.r!;
     const c = +el.dataset.c!;
-    const side = tok.dataset.side;
+    const side = tok.dataset.side as Side;
+    const slug = tok.dataset.piece;
+
+    if (gameHooks) {
+      // Bấm vào quân địch đang nằm trên ô đích sáng → thực hiện nước đi (ăn quân)
+      if (selPos && targetKeys.has(posKey(c, r))) {
+        const from = selPos;
+        clearSel();
+        gameHooks.onMove(from, { c, r });
+        return;
+      }
+      if (slug && gameHooks.canSelect(slug, side, c, r)) {
+        if (sel === tok) {
+          clearSel();
+          drawer.close();
+          return;
+        }
+        clearSel();
+        sel = tok;
+        selPos = { c, r };
+        tok.classList.add('sel');
+        drawer.open(slug, side);
+        for (const t of gameHooks.targetsFor(c, r)) {
+          targetKeys.add(posKey(t.c, t.r));
+          cells[t.r]![t.c]!.classList.add('move');
+        }
+        return;
+      }
+      // Quân không thuộc lượt đi: chỉ mở drawer xem thông tin, giữ nguyên lựa chọn đi hiện tại
+      if (slug && (side === 'm' || side === 'o')) drawer.open(slug, side);
+      return;
+    }
+
+    // ——— Chế độ xem tĩnh GĐ0 ———
     const same = sel === tok;
     clearSel();
     if (same) {
@@ -281,8 +376,8 @@ export function buildBoard(board: HTMLElement): BoardView {
     }
     sel = tok;
     tok.classList.add('sel');
-    if (tok.dataset.piece && (side === 'm' || side === 'o')) {
-      drawer.open(tok.dataset.piece, side);
+    if (slug && (side === 'm' || side === 'o')) {
+      drawer.open(slug, side);
     }
     for (const [dr, dc] of [
       [1, 0],
@@ -300,11 +395,25 @@ export function buildBoard(board: HTMLElement): BoardView {
   }
   board.addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest('.tok') as HTMLElement | null;
-    if (t) pick(t);
-    else {
-      clearSel();
-      drawer.close();
+    if (t) {
+      pick(t);
+      return;
     }
+    const cellEl = (e.target as HTMLElement).closest('.cell') as HTMLElement | null;
+    if (
+      gameHooks &&
+      selPos &&
+      cellEl &&
+      targetKeys.has(posKey(+cellEl.dataset.c!, +cellEl.dataset.r!))
+    ) {
+      const from = selPos;
+      const to = { c: +cellEl.dataset.c!, r: +cellEl.dataset.r! };
+      clearSel();
+      gameHooks.onMove(from, to);
+      return;
+    }
+    clearSel();
+    drawer.close();
   });
   // Bấm nút × trong drawer: đóng drawer và bỏ chọn quân cho nhất quán
   drawer.element.addEventListener('click', (e) => {
@@ -334,10 +443,85 @@ export function buildBoard(board: HTMLElement): BoardView {
     board.querySelectorAll('.fig.peek,.ter.peek').forEach((f) => f.classList.remove('peek')),
   );
 
+  // Hiệu ứng tan hạt khi ăn quân (UI_SPEC §6): hạt bay tỏa ra từ ô đích theo màu phe bị ăn.
+  function burstParticles(cell: HTMLElement, side: string | undefined): void {
+    const wrap = document.createElement('div');
+    wrap.className = 'burst';
+    wrap.style.setProperty('--pc', side === 'o' ? '255,42,58' : '59,170,255');
+    const parts: HTMLElement[] = [];
+    for (let i = 0; i < 16; i++) {
+      const s = document.createElement('i');
+      wrap.appendChild(s);
+      parts.push(s);
+    }
+    cell.appendChild(wrap);
+    if (!prefersReduced() && typeof wrap.animate === 'function') {
+      parts.forEach((s, i) => {
+        const ang = (i / parts.length) * Math.PI * 2 + Math.random() * 0.6;
+        const dist = 20 + Math.random() * 30;
+        s.animate(
+          [
+            { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+            {
+              transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist}px)) scale(.2)`,
+              opacity: 0,
+            },
+          ],
+          { duration: 380 + Math.random() * 180, easing: 'ease-out', fill: 'forwards' },
+        );
+      });
+    }
+    setTimeout(() => wrap.remove(), 700);
+  }
+
+  // Trượt quân trên DOM: dời token sang ô đích rồi animate ngược về vị trí cũ trong 220ms.
+  // Tọa độ tính theo hệ tọa độ cục bộ của bàn nên khớp bất kể góc nghiêng 3D của tổ tiên.
+  async function animateMoveImpl(
+    from: { c: number; r: number },
+    to: { c: number; r: number },
+  ): Promise<void> {
+    const fromCell = cells[from.r]![from.c]!;
+    const toCell = cells[to.r]![to.c]!;
+    const tok = fromCell.querySelector(':scope > .tok') as HTMLElement | null;
+    if (!tok) return;
+    const victim = toCell.querySelector(':scope > .tok') as HTMLElement | null;
+    if (victim && victim !== tok) {
+      burstParticles(toCell, victim.dataset.side);
+      victim.remove();
+    }
+    tok.classList.remove('sel');
+    fromCell.classList.remove('occ');
+    toCell.classList.add('occ');
+    toCell.appendChild(tok);
+    const size = fromCell.offsetWidth || 64;
+    const dx = (from.c - to.c) * size;
+    const dy = (from.r - to.r) * size;
+    if (!prefersReduced() && typeof tok.animate === 'function' && (dx !== 0 || dy !== 0)) {
+      try {
+        await tok.animate(
+          [
+            { transform: `translate(${dx}px, ${dy}px) translateZ(var(--th))` },
+            { transform: 'translate(0px, 0px) translateZ(var(--th))' },
+          ],
+          { duration: 220, easing: 'ease-out' },
+        ).finished;
+      } catch {
+        /* animation bị hủy giữa chừng — bỏ qua, syncPieces sau đó sẽ chốt lại DOM */
+      }
+    }
+  }
+
   const view: BoardView = {
     element: board,
     cells,
     drawer,
+    syncPieces: syncPiecesInternal,
+    animateMove: animateMoveImpl,
+    setGameHooks(hooks) {
+      gameHooks = hooks;
+      if (!hooks) clearSel();
+    },
+    clearSelection: clearSel,
     setRiverFrozen(branch, frozen) {
       if (riverFrozen[branch] === frozen) return;
       riverFrozen[branch] = frozen;

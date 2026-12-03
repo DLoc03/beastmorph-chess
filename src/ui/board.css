@@ -152,3 +152,44 @@ button:hover{background:rgba(var(--h),.18)}button:focus-visible{outline:2px soli
 .drawer .stat b{display:block;font-size:16px;color:#fff}
 .drawer .stat span{font-size:11px;color:rgba(216,246,255,.8);letter-spacing:.02em}
 @media(prefers-reduced-motion:reduce){.drawer{transition:none}}
+
+/* ===== HUD ván đấu (GĐ1 — HUD mới theo UI_SPEC §5, không thuộc khối port nguyên văn) =====
+   Chỉ báo lượt, nhật ký nước đi, băng rôn kết thúc ván, hộp thoại Ván mới, hạt tan khi ăn quân. */
+button.hot{background:rgba(95,227,255,.28);border-color:#bff6ff;font-weight:700}
+#turnbar{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:8px;
+  padding:8px 16px;border:1px solid rgba(var(--h),.5);border-radius:20px;background:rgba(4,14,22,.75);
+  box-shadow:0 0 14px rgba(var(--h),.25);font-weight:700;letter-spacing:.04em;white-space:nowrap}
+#turnDot{width:11px;height:11px;border-radius:50%;background:#8b9bb0;flex:none}
+#turnDot.m{background:rgb(var(--me));box-shadow:0 0 8px rgb(var(--me))}
+#turnDot.o{background:rgb(var(--op));box-shadow:0 0 8px rgb(var(--op))}
+#logpanel{position:fixed;left:20px;top:96px;z-index:5;width:252px;max-width:calc(100vw - 40px);
+  border:1px solid rgba(var(--h),.5);border-radius:10px;background:rgba(4,14,22,.75);box-shadow:0 0 16px rgba(var(--h),.25);overflow:hidden}
+#logToggle{width:100%;border:0;border-bottom:1px solid rgba(var(--h),.35);border-radius:0;background:rgba(var(--h),.08);
+  min-height:38px;font-size:13px;letter-spacing:.14em;text-align:left}
+#movelog{margin:0;padding:8px 10px 10px 30px;max-height:38vh;overflow-y:auto;font-size:13px;line-height:1.65}
+#movelog li{color:rgba(216,246,255,.92)}
+#movelog:empty::after{content:"Chưa có nước đi nào.";display:block;margin-left:-20px;color:rgba(var(--h),.65);font-size:13px}
+@media(max-width:1100px){#logpanel{display:none}}
+#banner{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%);z-index:9;text-align:center;width:min(620px,94vw);
+  padding:26px 20px 22px;border:1px solid rgba(var(--h),.55);border-radius:12px;background:rgba(4,14,22,.88);
+  box-shadow:0 0 30px rgba(var(--h),.35)}
+#banner .bk{font-size:13px;letter-spacing:.45em;color:rgba(var(--h),.95);font-weight:700}
+#banner .bn{font-size:clamp(38px,7vw,64px);font-weight:700;line-height:1.1;color:#fff;letter-spacing:.05em;
+  text-shadow:0 0 18px rgba(var(--h),1),3px 0 0 rgba(255,60,80,.55),-3px 0 0 rgba(60,220,255,.55)}
+#banner .bd{margin:8px 0 16px;font-size:15px;color:rgba(216,246,255,.92)}
+#ngdlg{position:fixed;inset:0;z-index:10;background:rgba(1,4,7,.6);display:flex;align-items:center;justify-content:center}
+#ngdlg[hidden]{display:none}
+.ngbox{width:min(430px,92vw);padding:20px 22px;border:1px solid rgba(var(--h),.55);border-radius:12px;
+  background:rgba(4,14,22,.92);box-shadow:0 0 30px rgba(var(--h),.3)}
+.ngt{font-size:16px;font-weight:700;letter-spacing:.35em;color:var(--hot);margin-bottom:12px}
+.ngbox fieldset{border:1px solid rgba(var(--h),.35);border-radius:8px;margin:0 0 12px;padding:10px 12px}
+.ngbox legend{font-size:12px;letter-spacing:.2em;color:rgba(var(--h),.9);padding:0 6px}
+.ngbox label{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;cursor:pointer}
+.ngbox label.dis{opacity:.45;cursor:not-allowed}
+.ngbox label span{font-size:12px;color:rgba(var(--h),.8)}
+.ngrow{display:flex;gap:8px;justify-content:flex-end}
+/* Hạt tan khi ăn quân: .burst phủ ô đích, các <i> là hạt vuông phát sáng màu phe bị ăn (--pc) */
+.burst{position:absolute;inset:0;pointer-events:none;transform:translateZ(calc(var(--cell)*.26));z-index:5}
+.burst i{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:1px;
+  background:rgb(var(--pc));box-shadow:0 0 6px rgb(var(--pc))}
+@media(prefers-reduced-motion:reduce){.burst{display:none}}

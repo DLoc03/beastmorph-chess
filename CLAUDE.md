@@ -32,13 +32,22 @@ không backend, không đăng nhập.
 ```
 index.html            Entry của app (nạp spectral-piece.css/js rồi tới src/main.ts)
 src/
-  main.ts             Điểm vào: dựng bàn + nối nút hiển thị
+  main.ts             Điểm vào: dựng bàn + nối nút hiển thị + tạo ván đấu
   ui/                 Render bàn hologram, HUD, hiệu ứng (port từ reference/)
-    board.ts          Dựng bàn tĩnh, pick quân, peek, setRiverFrozen()
+    board.ts          Dựng bàn, pick quân, peek, setRiverFrozen(), hooks cho game.ts
     board.css         CSS bàn cờ port nguyên văn từ reference (trừ module triệu hồi — GĐ3)
+    drawer.ts         Drawer thông tin quân ở cạnh phải
+    pieceInfo.ts      Phần chữ mô tả cho drawer (số liệu vẫn đọc từ rules.json)
+    game.ts           Controller ván đấu GĐ1: nối engine ↔ bàn, lượt/nhật ký/hoàn tác
     rules.ts          Lớp đọc config/rules.json cho UI
     spectral.d.ts     Khai báo hàm createPiece() của file spec
-  engine/             (GĐ1+) Engine luật thuần TS, không DOM, state immutable
+  engine/             Engine luật thuần TS, không DOM, state immutable (GĐ1: Cờ Thú cổ điển)
+    state.ts          GameState + createInitialState() + kiểu Action (union, mở rộng dần)
+    rules.ts          Lớp đọc config/rules.json cho engine (địa hình, bẫy/hang, sông)
+    moves.ts          Sinh nước đi: legalActions(), movesForPiece(), canCapture()
+    apply.ts          applyAction() — kiểm tra hợp lệ, trả state mới
+    win.ts            getWinner() theo GDD §8
+    legends.ts        Khung trống — luật bá chủ cài ở GĐ3
   bot/                (GĐ4+) Alpha-beta chạy trong Web Worker
 tests/                Test Vitest
 public/

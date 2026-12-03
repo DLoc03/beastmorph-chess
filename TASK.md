@@ -23,17 +23,31 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
       rules.json, phần chữ ở `src/ui/pieceInfo.ts`; test riêng ở `tests/drawer.test.ts`.
 - [ ] Push lên GitHub (agent cha phụ trách).
 
-## GĐ1: Engine Cờ Thú cổ điển + chơi 2 người cùng máy — ⬜ Chưa làm
+## GĐ1: Engine Cờ Thú cổ điển + chơi 2 người cùng máy — ✅ HOÀN THÀNH
 
-- Viết `src/engine/` theo GDD §2, 3, 7, 8, 10: `legalActions(state)`,
-  `applyAction(state, action)`, `getWinner(state)`; state immutable, serialize JSON được.
-- Luật: đi 1 ô ngang/dọc, ăn quân cấp ≤ mình, Chuột ăn Voi / Voi không ăn Chuột,
-  Chuột bơi + quy tắc ăn nước/bờ, Sư tử/Hổ nhảy sông (bị Chuột chặn), núi chặn, bẫy, hang,
-  thắng thua.
-- Test Vitest cho từng luật + các thế cờ biên.
-- Nối UI: ô đi được (.cell.move), quân trượt khi đi, hiệu ứng tan hạt khi ăn quân;
-  chế độ 2 người cùng máy, chỉ báo lượt, nhật ký nước đi, Ván mới, Hoàn tác;
-  tùy chọn chế độ "Cổ điển".
+- [x] Viết `src/engine/` theo GDD §2, 3, 7, 8, 10: `state.ts`, `rules.ts`, `moves.ts`,
+      `apply.ts`, `win.ts` (+ `legends.ts` khung trống cho GĐ3, `index.ts`).
+      API: `createInitialState()`, `legalActions(state)`, `applyAction(state, action)`,
+      `getWinner(state)`; state immutable, serialize JSON được; action union hiện có
+      `{ type: 'move', from, to }`, sẵn sàng thêm transform/summon/sacrifice/skill.
+- [x] Luật: đi 1 ô ngang/dọc, ăn quân cấp ≤ mình (bẫy địch → cấp 0), Chuột ăn Voi /
+      Voi không ăn Chuột, Chuột bơi + quy tắc ăn nước/bờ hai chiều, Sư tử/Hổ nhảy sông
+      (bị Chuột chặn, cả dọc và ngang), núi chặn, cấm vào hang mình, vào hang địch thắng;
+      thắng/thua đủ §8 (vào hang, hết quân, hết nước đi, hết 100 lượt mỗi bên tính điểm).
+      State có sẵn `frozen` theo nhánh sông (mặc định không đóng băng) để GĐ3 nối Ma mút.
+- [x] Chế độ "Cổ điển": engine nhận mode 'classic' | 'beastmorph'; ở GĐ1 cả hai cùng
+      chạy luật cổ điển (năng lượng/biến hình/bá chủ thêm ở GĐ2–GĐ3). Hộp thoại Ván mới
+      bật sẵn Cổ điển + 2 người cùng máy; mục Người vs Máy (GĐ4) và Beastmorph đầy đủ
+      (GĐ2–GĐ3) hiển thị mờ.
+- [x] Test Vitest: 25 test engine (`tests/engine.test.ts`) cho từng luật + thế cờ biên,
+      4 test nối UI (`tests/game.test.ts`); tổng 41/41 pass (gồm 12 test GĐ0/drawer).
+- [x] Nối UI (`src/ui/game.ts` + hooks trong board.ts): bấm quân phe tới lượt hiện ô đi
+      được từ engine (.cell.move), bấm ô đích thì quân trượt ~220ms, ăn quân có hiệu ứng
+      tan hạt theo màu phe; chỉ báo lượt, nhật ký nước đi thu gọn được, Ván mới (hộp thoại
+      chọn chế độ), Hoàn tác lùi 1 nước; băng rôn kết thúc ván + lý do thắng; drawer giữ
+      nguyên (bấm quân không thuộc lượt chỉ mở drawer). Sông trên bàn đồng bộ từ
+      state.frozen (cổ điển = cả hai nhánh là nước).
+- [ ] Push lên GitHub (agent cha phụ trách).
 
 ## GĐ2: Năng lượng + biến hình — ⬜ Chưa làm
 
