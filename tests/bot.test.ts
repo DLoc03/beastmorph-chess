@@ -148,12 +148,13 @@ describe('bot đi nước quyết định', () => {
   });
 
   it('biến hình ăn quân giá trị cao khi nước thường không ăn được (Mèo → Xe ăn Voi)', () => {
+    // v0.3: Xe giá ⚡12 (trước ⚡9) nên ⚡ của Đỏ nâng lên 12.
     const state = bm(
       [
         pc('meo', 'o', 4, 4), pc('cho', 'o', 0, 10),
         pc('voi', 'm', 4, 2), pc('chuot', 'm', 7, 8),
       ],
-      { turn: 'o', energy: { m: 0, o: 9 } },
+      { turn: 'o', energy: { m: 0, o: 12 } },
     );
     // Nước thường của Mèo không ăn được Voi ở (4,2) — chỉ biến hình Xe mới ăn được.
     expect(

@@ -224,17 +224,21 @@ export interface BoardView {
       rooted?: boolean;
       /** v0.2: hình biến hình quân đang mang (huy hiệu + nhãn trên token). */
       form?: string;
-      /** v0.2: quân đang có BẢO HỘ PHƯỢNG (khiên vàng trên token). */
+      /** v0.2: quân đang có BẢO HỘ PHƯỢNG (khiên vàng trên token — v0.3: khiên TO + vòng sáng). */
       guarded?: boolean;
+      /** v0.3: quân đang trong HÀO QUANG RÙA phe mình (vòng sáng dưới token). */
+      auraProtected?: boolean;
     }[],
   ) => void;
   /**
    * GĐ3: đồng bộ hiệu ứng mặt đất từ engine — ô đang cháy (phủ cam–đỏ + số lượt còn)
    * và ô nước dâng (texture nước). Gọi sau syncPieces/setRiverFrozen.
+   * v0.3: thêm `aura` — các ô thuộc hào quang bảo vệ của Rùa (quầng sáng theo phe).
    */
   syncFieldEffects: (effects: {
     burning: readonly { c: number; r: number; turnsLeft: number }[];
     flooded: readonly { c: number; r: number }[];
+    aura?: readonly { c: number; r: number; side: Side }[];
   }) => void;
   /** GĐ3: tô sáng một tập ô tùy ý (chọn ô xuất hiện / ô đích kỹ năng). gold = viền vàng kim. */
   highlightCells: (cells: readonly { c: number; r: number }[], gold?: boolean) => void;
@@ -394,6 +398,7 @@ export function buildBoard(board: HTMLElement): BoardView {
       frozen?: boolean;
       rooted?: boolean;
       guarded?: boolean;
+      auraProtected?: boolean;
     }[],
   ): void {
     for (const row of cells) {
@@ -406,13 +411,23 @@ export function buildBoard(board: HTMLElement): BoardView {
       const cell = cells[p.r]![p.c]!;
       cell.classList.add('occ');
       const tok = buildPiece(p.slug, p.side);
+      if (p.auraProtected) {
+        // v0.3: vòng sáng dưới token — quân đang được HÀO QUANG RÙA bảo vệ tuyệt đối
+        tok.classList.add('aura-prot');
+        const ring = document.createElement('span');
+        ring.className = 'auraring';
+        ring.title = 'Đang được Rùa cổ đại bảo vệ — không thể bị tiêu diệt';
+        tok.appendChild(ring);
+      }
       if (p.guarded) {
-        // v0.2: khiên vàng — quân đang có BẢO HỘ PHƯỢNG (bất khả xâm phạm)
+        // v0.2: khiên vàng — quân đang có BẢO HỘ PHƯỢNG (bất khả xâm phạm);
+        // v0.3: khiên TO và nổi hơn hẳn (class 'guarded' + svg lớn) để nhận ra từ xa.
+        tok.classList.add('guarded');
         const g = document.createElement('span');
         g.className = 'grd';
         g.innerHTML =
-          '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>';
-        g.title = 'Đang có bảo hộ Phượng — không thể bị tiêu diệt';
+          '<svg viewBox="0 0 24 24" width="17" height="17" fill="rgba(255,215,106,.28)" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>';
+        g.title = 'Đang có bảo hộ Phượng — không thể bị tiêu diệt chừng nào Phượng còn trên bàn';
         tok.appendChild(g);
       }
       if (p.exhausted) {
@@ -444,20 +459,46 @@ export function buildBoard(board: HTMLElement): BoardView {
     }
   }
 
-  // Đồng bộ hiệu ứng mặt đất (GĐ3): ô cháy + ô nước dâng từ state engine
+  // v0.3: tập ô đang cháy theo lần syncFieldEffects gần nhất — dùng để gắn
+  // cảnh báo 'burnwarn' lên các Ô ĐÍCH đang sáng mà lại là ô cháy.
+  let burningKeys = new Set<string>();
+
+  /** Gắn class cho 1 ô đích: 'move' (+ biến thể) và 'burnwarn' nếu ô đang cháy. */
+  function markTargetCell(cell: HTMLElement, c: number, r: number): void {
+    cell.classList.add('move');
+    if (burningKeys.has(posKey(c, r))) cell.classList.add('burnwarn');
+  }
+
+  // Đồng bộ hiệu ứng mặt đất (GĐ3): ô cháy + ô nước dâng từ state engine;
+  // v0.3: ô cháy có biểu tượng lửa + lớp 'weak' khi sắp tắt, thêm quầng sáng Rùa.
   function syncFieldEffectsImpl(effects: {
     burning: readonly { c: number; r: number; turnsLeft: number }[];
     flooded: readonly { c: number; r: number }[];
+    aura?: readonly { c: number; r: number; side: Side }[];
   }): void {
-    board.querySelectorAll('.fireov,.floodov').forEach((el) => el.remove());
+    board.querySelectorAll('.fireov,.floodov,.auraov').forEach((el) => el.remove());
+    burningKeys = new Set(effects.burning.map((b) => posKey(b.c, b.r)));
+    for (const a of effects.aura ?? []) {
+      const cell = cells[a.r]?.[a.c];
+      if (!cell) continue;
+      const ov = document.createElement('div');
+      ov.className = `auraov ${a.side}`;
+      ov.title = 'Hào quang Rùa cổ đại — quân đồng minh trong vùng được bảo vệ tuyệt đối';
+      cell.appendChild(ov);
+    }
     for (const b of effects.burning) {
       const cell = cells[b.r]?.[b.c];
       if (!cell) continue;
       const ov = document.createElement('div');
-      ov.className = 'fireov';
+      ov.className = 'fireov' + (b.turnsLeft <= 1 ? ' weak' : '');
+      const fl = document.createElement('span');
+      fl.className = 'flame';
+      fl.textContent = '🔥';
+      fl.title = 'Ô đang cháy — quân bước vào sẽ bị tiêu diệt ngay';
+      ov.appendChild(fl);
       const n = document.createElement('span');
       n.textContent = String(b.turnsLeft);
-      n.title = 'Số lượt của đối thủ còn cháy';
+      n.title = 'Số lượt lửa còn cháy';
       ov.appendChild(n);
       cell.appendChild(ov);
     }
@@ -477,13 +518,15 @@ export function buildBoard(board: HTMLElement): BoardView {
     for (const { c, r } of list) {
       const cell = cells[r]?.[c];
       if (!cell) continue;
-      cell.classList.add('move');
+      markTargetCell(cell, c, r);
       if (gold) cell.classList.add('tgt');
     }
   }
 
   function clearHighlightsImpl(): void {
-    board.querySelectorAll('.cell.move.tgt').forEach((x) => x.classList.remove('move', 'tgt'));
+    board
+      .querySelectorAll('.cell.move.tgt')
+      .forEach((x) => x.classList.remove('move', 'tgt', 'burnwarn'));
   }
 
   // Quân xếp theo thế khai cuộc startPosition_CONFIRM trong rules.json
@@ -526,7 +569,9 @@ export function buildBoard(board: HTMLElement): BoardView {
     targetKeys.clear();
     tfForm = null;
     tfTargetKeys.clear();
-    board.querySelectorAll('.cell.move').forEach((x) => x.classList.remove('move', 'tf'));
+    board
+      .querySelectorAll('.cell.move')
+      .forEach((x) => x.classList.remove('move', 'tf', 'burnwarn'));
     if (hadSelection) gameHooks?.onSelectionChange?.(null);
   }
 
@@ -534,7 +579,9 @@ export function buildBoard(board: HTMLElement): BoardView {
   function clearTargetMarks(): void {
     targetKeys.clear();
     tfTargetKeys.clear();
-    board.querySelectorAll('.cell.move').forEach((x) => x.classList.remove('move', 'tf'));
+    board
+      .querySelectorAll('.cell.move')
+      .forEach((x) => x.classList.remove('move', 'tf', 'burnwarn'));
   }
 
   /** Hiện ô đi thường cho quân đang chọn (dùng khi hủy chế độ biến hình). */
@@ -544,7 +591,7 @@ export function buildBoard(board: HTMLElement): BoardView {
     tfForm = null;
     for (const t of gameHooks.targetsFor(selPos.c, selPos.r)) {
       targetKeys.add(posKey(t.c, t.r));
-      cells[t.r]![t.c]!.classList.add('move');
+      markTargetCell(cells[t.r]![t.c]!, t.c, t.r);
     }
   }
 
@@ -558,7 +605,9 @@ export function buildBoard(board: HTMLElement): BoardView {
     tfForm = form;
     for (const t of gameHooks.transformTargetsFor?.(selPos.c, selPos.r, form) ?? []) {
       tfTargetKeys.add(posKey(t.c, t.r));
-      cells[t.r]![t.c]!.classList.add('move', 'tf');
+      const cell = cells[t.r]![t.c]!;
+      markTargetCell(cell, t.c, t.r);
+      cell.classList.add('tf');
     }
   }
 
@@ -602,7 +651,7 @@ export function buildBoard(board: HTMLElement): BoardView {
         gameHooks.onSelectionChange?.({ c, r, slug, side });
         for (const t of gameHooks.targetsFor(c, r)) {
           targetKeys.add(posKey(t.c, t.r));
-          cells[t.r]![t.c]!.classList.add('move');
+          markTargetCell(cells[t.r]![t.c]!, t.c, t.r);
         }
         // v0.2: quân chọn được nhưng không có nước đi nào → báo lý do qua toast
         if (targetKeys.size === 0) gameHooks.onPieceBlocked?.(c, r, slug, side);

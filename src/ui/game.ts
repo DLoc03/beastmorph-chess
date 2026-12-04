@@ -21,6 +21,7 @@
 import {
   applyAction,
   createInitialState,
+  isAbsolutelyProtected,
   isAuraFrozen,
   isPhoenixGuarded,
   isProtectedByAura,
@@ -73,6 +74,19 @@ const REASON_LABEL: Record<WinReason, string> = {
   'no-pieces': 'Đối phương hết quân thường',
   'no-moves': 'Đối phương không còn nước đi hợp lệ',
   'turn-limit': 'Hết giới hạn lượt — tính tổng cấp quân còn lại',
+  'pass-draw': 'Hai bên cùng bí nước — hòa sau 6 lượt bỏ qua liên tiếp',
+};
+
+/** v0.3 (mục G): nhãn NGẮN của từng hình trên dải gợi ý biến hình. */
+const TF_STRIP_LABELS: Record<string, string> = {
+  'tot-vua': 'Tốt vua',
+  tot: 'Tốt tướng',
+  kim: 'Kim Tướng',
+  dam: 'Đam',
+  'ma-co-vua': 'Mã',
+  tuong_CONFIRM: 'Tượng',
+  xe: 'Xe',
+  phao: 'Pháo',
 };
 
 /** Nhãn kỹ năng thần thú còn lại ở v0.2. */
@@ -149,6 +163,8 @@ export function createGame(view: BoardView): GameController {
   const tfHintsEl = $('tfHints');
   const tfHintList = $('tfHintList');
   const tfHintSide = $('tfHintSide');
+  const trackerEl = $('legendTracker');
+  const trackerList = $('legendTrackerList');
   const tfbEl = $('tfbanner');
   const tfbText = $('tfbText');
 
@@ -241,6 +257,32 @@ export function createGame(view: BoardView): GameController {
    * (chưa chọn chế độ thì chỉ hiện nút "Phun lửa"); null = chưa mở lựa chọn.
    */
   let fireChoice: Pos | null = null;
+  /**
+   * v0.3: khóa XÁC NHẬN Ô CHÁY đang "gài" — người chơi đã bấm 1 lần vào ô đích
+   * đang cháy (đã nhận toast cảnh báo) và phải bấm LẦN 2 đúng ô đó mới đi vào
+   * thật. Khóa dạng "move:c,r>c,r" / "tf:form:c,r>c,r" / "cell:c,r".
+   */
+  let burnArm: string | null = null;
+
+  /** Ô (c, r) có đang cháy trong state hiện tại không (lửa Rồng kéo dài, v0.3). */
+  function isBurningCell(c: number, r: number): boolean {
+    return state.burning.some((b) => b.c === c && b.r === r);
+  }
+
+  /**
+   * Cổng xác nhận ô cháy (v0.3): trả true = cứ đi tiếp; false = vừa cảnh báo
+   * xong, chặn nước đi lần này. Quân được BẢO VỆ TUYỆT ĐỐI bước vào ô cháy vô
+   * sự nên nơi gọi tự bỏ qua cổng khi quân được bảo vệ.
+   */
+  function burnConfirm(key: string): boolean {
+    if (burnArm === key) {
+      burnArm = null;
+      return true;
+    }
+    burnArm = key;
+    showToast('Ô đang cháy — quân bước vào sẽ bị tiêu diệt ngay! Bấm lại vào ô đó để xác nhận.');
+    return false;
+  }
   /**
    * v0.2.2: mốc thời gian (Date.now) mà các cú click vào thẻ thần thú bị NUỐT —
    * đặt khi NHẤN GIỮ thẻ thần thú trên mobile vừa mở drawer thông tin, để cú
@@ -749,15 +791,18 @@ export function createGame(view: BoardView): GameController {
     renderLegendBar();
     renderSkillbar();
     renderTfHints();
+    renderLegendTracker();
   }
 
   /**
-   * v0.2.1 — DẢI GỢI Ý BIẾN HÌNH: liệt kê các quân của phe đang tới lượt có ít
-   * nhất một nước biến hình hợp lệ (đủ ⚡ + có ô đích, lấy thẳng từ
-   * legalActions), mỗi mục "Tên quân → các hình đủ ⚡" xếp theo giá ⚡ tăng
-   * dần. Bấm một mục → chọn quân đó trên bàn và mở menu Biến hình.
-   * Chế độ Cổ điển: ẩn toàn bộ dải. Không quân nào biến hình được: hiện dòng
-   * mờ "Chưa có quân nào đủ ⚡ để biến hình".
+   * v0.3 (mục G VIẾT LẠI) — DẢI GỢI Ý BIẾN HÌNH: chỉ liệt kê TÊN CÁC HÌNH
+   * BIẾN HÌNH dùng được NGAY ở lượt này — hình được hiện khi giá của nó ≤ ⚡
+   * hiện tại của phe đang đi VÀ có ít nhất một quân của phe đó biến được
+   * thành hình đó ngay (giao hai điều kiện, lấy từ legalActions), xếp theo
+   * giá ⚡ tăng dần. KHÔNG liệt kê quân, không liệt kê cặp quân → hình.
+   * Bấm một hình → chọn quân ĐẦU TIÊN biến được thành hình đó và mở menu
+   * Biến hình cho quân đó. Không hình nào → dòng mờ "Chưa đủ ⚡ để biến
+   * hình". Chế độ Cổ điển: ẩn toàn bộ dải.
    */
   function renderTfHints(): void {
     if (!tfHintsEl || !tfHintList) return;
@@ -767,42 +812,47 @@ export function createGame(view: BoardView): GameController {
     }
     tfHintsEl.hidden = false;
     if (tfHintSide) tfHintSide.textContent = SIDE_LABEL[state.turn].toUpperCase();
-    const byPiece = new Map<string, { piece: PieceState; forms: string[] }>();
+    const energy = state.energy[state.turn];
+    // Hình → quân đầu tiên biến được thành hình đó (theo thứ tự legalActions)
+    const firstPieceByForm = new Map<string, PieceState>();
     for (const a of legalActions(state)) {
       if (a.type !== 'transform') continue;
+      if (firstPieceByForm.has(a.form)) continue;
       const p = pieceAt(state, a.from.c, a.from.r);
-      if (!p) continue;
-      const entry = byPiece.get(p.id) ?? { piece: p, forms: [] };
-      if (!entry.forms.includes(a.form)) entry.forms.push(a.form);
-      byPiece.set(p.id, entry);
+      if (p) firstPieceByForm.set(a.form, p);
     }
-    tfHintList.innerHTML = '';
-    const entries = [...byPiece.values()];
-    if (entries.length === 0) {
-      const d = document.createElement('div');
-      d.className = 'tfh-none';
-      d.textContent = 'Chưa có quân nào đủ ⚡ để biến hình';
-      tfHintList.appendChild(d);
-      return;
-    }
-    for (const { piece, forms } of entries) {
-      forms.sort(
+    const forms = [...firstPieceByForm.keys()]
+      .filter((f) => (rules.transform.tiers[f]?.cost ?? Infinity) <= energy)
+      .sort(
         (x, y) =>
           (rules.transform.tiers[x]?.cost ?? 99) - (rules.transform.tiers[y]?.cost ?? 99),
       );
+    tfHintList.innerHTML = '';
+    if (forms.length === 0) {
+      const d = document.createElement('div');
+      d.className = 'tfh-none';
+      d.textContent = 'Chưa đủ ⚡ để biến hình';
+      tfHintList.appendChild(d);
+      return;
+    }
+    for (const form of forms) {
+      const piece = firstPieceByForm.get(form)!;
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'tfh-item';
+      b.dataset.form = form;
       b.dataset.c = String(piece.c);
       b.dataset.r = String(piece.r);
-      const name = document.createElement('b');
-      name.textContent = pieceName(piece.slug);
-      const arr = document.createElement('span');
-      arr.textContent = ` → ${forms.map(formShortName).join(', ')}`;
-      b.append(name, arr);
+      b.textContent = TF_STRIP_LABELS[form] ?? formShortName(form);
+      b.title = `Có quân biến được thành ${rules.transform.tiers[form]?.name ?? form} (⚡${rules.transform.tiers[form]?.cost ?? '?'}) — bấm để chọn quân`;
       b.addEventListener('click', () => {
         if (animating || state.winner) return;
-        const tok = view.cells[piece.r]?.[piece.c]?.querySelector('.tok') as
+        // Tìm lại quân đầu tiên biến được thành hình này ở state HIỆN TẠI
+        const act = legalActions(state).find(
+          (a) => a.type === 'transform' && a.form === form,
+        );
+        if (!act || act.type !== 'transform') return;
+        const tok = view.cells[act.from.r]?.[act.from.c]?.querySelector('.tok') as
           | HTMLElement
           | null;
         if (!tok) return;
@@ -810,6 +860,49 @@ export function createGame(view: BoardView): GameController {
         openTfMenu();
       });
       tfHintList.appendChild(b);
+    }
+  }
+
+  /**
+   * v0.3 (mục F) — PANEL ĐẾM NGƯỢC THẦN THÚ TRÊN BÀN: liệt kê MỌI thần thú
+   * đang sống của CẢ HAI phe — ảnh thu nhỏ, viền/nền theo màu phe, tên, badge
+   * số lượt còn lại (cập nhật qua renderHud sau mỗi nước đi). Chưa có thần
+   * thú nào (hoặc mode Cổ điển) → ẩn hẳn panel cho gọn. Bấm một mục = bấm
+   * vào chính thần thú đó trên bàn (chọn quân / mở drawer như thường).
+   */
+  function renderLegendTracker(): void {
+    if (!trackerEl || !trackerList) return;
+    const legends = state.pieces.filter((p) => p.kind === 'legend');
+    trackerEl.hidden = state.mode !== 'beastmorph' || legends.length === 0;
+    if (trackerEl.hidden) return;
+    trackerList.innerHTML = '';
+    for (const p of legends) {
+      const def = rules.legends[p.slug];
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = `lgtrk-item ${p.side}`;
+      item.dataset.c = String(p.c);
+      item.dataset.r = String(p.r);
+      item.dataset.species = p.slug;
+      const img = document.createElement('img');
+      img.src = `assets/legends/${p.slug}_${p.side === 'o' ? 'front' : 'back'}_${p.side}.png?v=4`;
+      img.alt = def?.name ?? p.slug;
+      const nm = document.createElement('span');
+      nm.className = 'nm';
+      nm.textContent = def?.name ?? p.slug;
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = `⏳ ${p.lifetimeLeft ?? 0}`;
+      badge.title = 'Số lượt tồn tại còn lại';
+      item.append(img, nm, badge);
+      item.addEventListener('click', () => {
+        if (animating) return;
+        const tok = view.cells[p.r]?.[p.c]?.querySelector('.tok') as
+          | HTMLElement
+          | null;
+        tok?.click(); // = bấm vào thần thú trên bàn (chọn / mở drawer)
+      });
+      trackerList.appendChild(item);
     }
   }
 
@@ -857,18 +950,39 @@ export function createGame(view: BoardView): GameController {
         frozen: (state.frozenTurns[p.id] ?? 0) > 0,
         rooted: state.rooted.includes(p.id),
         guarded: isPhoenixGuarded(state, p),
+        auraProtected: isProtectedByAura(state, p),
       })),
     );
     view.setRiverFrozen('L', state.frozen.L);
     view.setRiverFrozen('R', state.frozen.R);
+    // v0.3: quầng sáng hào quang Rùa — mọi ô trong vùng 1 ô quanh mỗi Rùa
+    // đang trên bàn, nhuộm theo phe của Rùa đó.
+    const auraCells: { c: number; r: number; side: Side }[] = [];
+    const auraSeen = new Set<string>();
+    for (const t of state.pieces) {
+      if (t.kind !== 'legend' || t.slug !== 'rua-co-dai') continue;
+      for (let dc = -1; dc <= 1; dc++) {
+        for (let dr = -1; dr <= 1; dr++) {
+          const c = t.c + dc;
+          const r = t.r + dr;
+          if (c < 0 || c >= rules.board.cols || r < 0 || r >= rules.board.rows) continue;
+          const k = `${c},${r}:${t.side}`;
+          if (auraSeen.has(k)) continue;
+          auraSeen.add(k);
+          auraCells.push({ c, r, side: t.side });
+        }
+      }
+    }
     view.syncFieldEffects({
-      burning: [],
+      // v0.3: ô cháy kéo dài của lửa Rồng — nay đồng bộ thật từ state
+      burning: state.burning.map((b) => ({ c: b.c, r: b.r, turnsLeft: b.turnsLeft })),
       flooded: state.floods.flatMap((f) =>
         f.cells.map((k) => {
           const [c, r] = k.split(',').map(Number) as [number, number];
           return { c, r };
         }),
       ),
+      aura: auraCells,
     });
   }
 
@@ -989,6 +1103,7 @@ export function createGame(view: BoardView): GameController {
     targeting = null;
     summonFlow = null;
     fireChoice = null;
+    burnArm = null;
     if (summonbar) summonbar.hidden = true;
     selected = null;
     tfForm = null;
@@ -1046,6 +1161,7 @@ export function createGame(view: BoardView): GameController {
         o: [...(s.lostPieces?.o ?? [])],
       },
       burning: s.burning ?? [],
+      consecutivePasses: s.consecutivePasses ?? 0,
       floods: s.floods ?? [],
       frozenBy: { ...base.frozenBy, ...(s.frozenBy ?? {}) },
       frozenTurns: { ...(s.frozenTurns ?? {}) },
@@ -1137,7 +1253,7 @@ export function createGame(view: BoardView): GameController {
     animating = false;
     renderHud();
     renderBanner();
-    if (recordHistory) maybeBotTurn();
+    if (recordHistory) advanceGame();
   }
 
   async function doTransform(from: Pos, to: Pos, form: string, recordHistory = true): Promise<void> {
@@ -1174,7 +1290,7 @@ export function createGame(view: BoardView): GameController {
     animating = false;
     renderHud();
     renderBanner();
-    if (recordHistory) maybeBotTurn();
+    if (recordHistory) advanceGame();
   }
 
   async function doSummon(action: SummonAction, recordHistory = true): Promise<void> {
@@ -1208,7 +1324,7 @@ export function createGame(view: BoardView): GameController {
     animating = false;
     renderHud();
     renderBanner();
-    if (recordHistory) maybeBotTurn();
+    if (recordHistory) advanceGame();
   }
 
   async function doSkill(action: SkillAction, recordHistory = true): Promise<void> {
@@ -1253,7 +1369,7 @@ export function createGame(view: BoardView): GameController {
     animating = false;
     renderHud();
     renderBanner();
-    if (recordHistory) maybeBotTurn();
+    if (recordHistory) advanceGame();
   }
 
   async function doSacrifice(at?: Pos, recordHistory = true): Promise<void> {
@@ -1281,10 +1397,34 @@ export function createGame(view: BoardView): GameController {
     animating = false;
     renderHud();
     renderBanner();
-    if (recordHistory) maybeBotTurn();
+    if (recordHistory) advanceGame();
   }
 
   // ——— Lượt của máy (GĐ4) ———
+
+  /**
+   * v0.3 — TỰ ĐỘNG BỎ QUA LƯỢT khi bí nước: sau mỗi hành động, nếu phe đang
+   * tới lượt có 0 hành động hợp lệ mà ván chưa kết thúc thì TỰ ĐỘNG pass
+   * (engine vẫn chạy đủ xử lý cuối lượt), ghi nhật ký + toast, lặp tới khi có
+   * phe đi được hoặc ván hòa vì 6 pass liên tiếp. Xong mới tới lượt máy (nếu có).
+   */
+  function advanceGame(): void {
+    while (!state.winner && legalActions(state).length === 0) {
+      const side = state.turn;
+      pushHistory();
+      try {
+        state = applyAction(state, { type: 'pass' });
+      } catch {
+        break; // engine từ chối pass (không nên xảy ra) — dừng để không treo vòng lặp
+      }
+      logLine(`${SIDE_LABEL[side]} không có nước đi khả dụng — bỏ qua lượt`);
+      showToast(`${SIDE_LABEL[side]} không có nước đi khả dụng — bỏ qua lượt`);
+      syncBoard();
+      renderHud();
+      renderBanner();
+    }
+    maybeBotTurn();
+  }
 
   /**
    * Nếu đang ở chế độ Người vs Máy và tới lượt Đỏ: khóa thao tác, xin bot chọn
@@ -1336,10 +1476,22 @@ export function createGame(view: BoardView): GameController {
     else if (a.type === 'summon') await doSummon(a, false);
     else if (a.type === 'skill') await doSkill(a, false);
     else if (a.type === 'sacrifice') await doSacrifice(a.at, false);
+    else if (a.type === 'pass') {
+      // v0.3: bot bí nước → pass như người (lịch sử đã push ở đầu applyBotPlan)
+      try {
+        state = applyAction(state, a);
+        logLine(`${SIDE_LABEL[botSide]} không có nước đi khả dụng — bỏ qua lượt`);
+      } catch {
+        /* ván đã đổi trong lúc máy nghĩ — bỏ qua */
+      }
+      syncBoard();
+    }
     if (gen !== botGen) return;
     botThinking = false;
     renderHud();
     renderBanner();
+    // Sau lượt máy, nếu NGƯỜI bị bí nước thì cũng tự động pass luôn (v0.3)
+    advanceGame();
   }
 
   function doConvert(): void {
@@ -1445,13 +1597,38 @@ export function createGame(view: BoardView): GameController {
           a.to.r === to.r,
       );
       cands.sort((a, b) => (b.path?.length ?? 0) - (a.path?.length ?? 0));
-      void doMove(from, to, true, cands[0]);
+      // v0.3 — CẢNH BÁO Ô CHÁY: ô đích (hoặc bất kỳ ô đáp nào trong chuỗi ăn
+      // T-Rex) đang cháy và quân đi KHÔNG được bảo vệ tuyệt đối → toast cảnh
+      // báo ở lần bấm 1, bấm LẦN 2 mới đi thật. Sau cảnh báo, chọn lại quân
+      // để người chơi bấm tiếp (bàn đã bỏ chọn khi gọi hook này).
+      const chosen = cands[0];
+      const mover = pieceAt(state, from.c, from.r);
+      if (chosen && mover && !isAbsolutelyProtected(state, mover)) {
+        const cells = chosen.path && chosen.path.length > 0 ? chosen.path : [chosen.to];
+        if (cells.some((p) => isBurningCell(p.c, p.r))) {
+          const key = `move:${from.c},${from.r}>${to.c},${to.r}`;
+          if (!burnConfirm(key)) {
+            const tok = view.cells[from.r]?.[from.c]?.querySelector('.tok') as
+              | HTMLElement
+              | null;
+            tok?.click();
+            burnArm = key; // chọn lại quân đã kích onSelectionChange (tự xóa gài) — gài lại
+            return;
+          }
+        }
+      }
+      void doMove(from, to, true, chosen);
     },
     onSelectionChange: (sel) => {
       selected = sel;
       // Đổi/bỏ lựa chọn quân → hủy chế độ chọn hình (bàn đã tự khôi phục ô đi thường)
       tfForm = null;
       fireChoice = null;
+      // v0.3: CHỌN MỘT QUÂN (sel khác null) thì hủy gài xác nhận ô cháy; còn
+      // BỎ chọn (sel = null) thì GIỮ gài — vì bàn luôn bỏ chọn ngay trước khi
+      // gọi onMove/onTransform, nếu xóa ở đây thì lần bấm 2 không bao giờ qua
+      // được cổng cảnh báo.
+      if (sel) burnArm = null;
       closeTfMenu();
       refreshTfBtn();
       refreshInfoBtn();
@@ -1465,6 +1642,23 @@ export function createGame(view: BoardView): GameController {
         )
         .map((a) => a.to),
     onTransform: (from, to, form) => {
+      // v0.3 — cảnh báo ô cháy như onMove (biến hình đáp vào ô cháy cũng bị thiêu)
+      const mover = pieceAt(state, from.c, from.r);
+      if (mover && !isAbsolutelyProtected(state, mover) && isBurningCell(to.c, to.r)) {
+        const key = `tf:${form}:${from.c},${from.r}>${to.c},${to.r}`;
+        if (!burnConfirm(key)) {
+          const tok = view.cells[from.r]?.[from.c]?.querySelector('.tok') as
+            | HTMLElement
+            | null;
+          tok?.click();
+          burnArm = key; // chọn lại quân đã kích onSelectionChange (tự xóa gài) — gài lại
+          // Mở lại chế độ biến hình cho quân vừa chọn lại để bấm tiếp ô đích
+          view.showTransformTargets(form);
+          tfForm = form;
+          refreshTfBtn();
+          return;
+        }
+      }
       void doTransform(from, to, form);
     },
     onCellAction: (c, r) => {
@@ -1473,6 +1667,16 @@ export function createGame(view: BoardView): GameController {
       if (!entry) {
         cancelTargeting();
         return false;
+      }
+      // v0.3 — cảnh báo ô cháy cho ô XUẤT HIỆN của triệu hồi (thần thú đáp
+      // xuống ô cháy cũng bị thiêu): bấm lần 1 chỉ cảnh báo và GIỮ chế độ
+      // chọn đích, bấm lần 2 mới triệu hồi. (Ô đặt quân hồi sinh của Phượng
+      // không qua cổng này — quân hồi sinh có bảo hộ Phượng, đứng lửa vô sự.)
+      const isSpawnPick =
+        typeof entry === 'function' ||
+        (entry.type === 'summon' && entry.at.c === c && entry.at.r === r);
+      if (isSpawnPick && isBurningCell(c, r)) {
+        if (!burnConfirm(`cell:${c},${r}`)) return true;
       }
       targeting = null;
       view.clearHighlights();

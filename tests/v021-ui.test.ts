@@ -79,7 +79,7 @@ describe('mục 4 — huy hiệu biến hình chỉ thoáng qua (v0.2.1)', () =>
           ['cho', 'm', 0, 8],
           ['meo', 'o', 0, 2],
         ],
-        6,
+        8, // v0.3: Mã giá ⚡8 (trước ⚡6)
       ),
     );
     await tick();
@@ -113,8 +113,12 @@ describe('mục 4 — huy hiệu biến hình chỉ thoáng qua (v0.2.1)', () =>
   });
 });
 
-describe('mục 5 — dải gợi ý biến hình (v0.2.1)', () => {
-  it('liệt kê quân có nước biến hình hợp lệ; bấm mục → chọn quân + mở menu biến hình', async () => {
+// v0.3 (mục G VIẾT LẠI): dải gợi ý KHÔNG còn liệt kê quân → hình như v0.2.1;
+// nay chỉ liệt kê TÊN CÁC HÌNH dùng được ngay (giá ≤ ⚡ hiện tại VÀ có quân
+// biến được thành hình đó), xếp theo giá tăng dần. Test dưới đây thay cho 2
+// test mục 5 của v0.2.1.
+describe('mục 5 — dải gợi ý biến hình (v0.2.1 → viết lại ở v0.3 theo spec G mới)', () => {
+  it('liệt kê TÊN HÌNH đủ khả năng dùng ngay theo giá tăng dần; bấm hình → chọn quân đầu tiên biến được + mở menu', async () => {
     const { view, game } = buildFreshGame();
     game.loadState(
       bmState(
@@ -124,25 +128,35 @@ describe('mục 5 — dải gợi ý biến hình (v0.2.1)', () => {
           ['voi', 'o', 8, 0],
           ['meo', 'o', 0, 2],
         ],
-        9,
+        9, // ⚡9: đủ tot-vua/tot (5), kim/dam (6), ma (8); Xe/Tượng/Pháo ⚡12 chưa đủ
       ),
     );
     await tick();
     const strip = $('tfHints')!;
     expect(strip.hidden).toBe(false);
     const items = [...document.querySelectorAll('#tfHintList .tfh-item')];
-    const meoItem = items.find((b) => b.textContent?.startsWith('Mèo'));
-    expect(meoItem).toBeDefined();
-    expect(meoItem!.textContent).toContain('Xe'); // ⚡9 → đủ cả Xe
-    expect(meoItem!.textContent).toContain('Tốt'); // …và Tốt ⚡4
-    (meoItem as HTMLButtonElement).click();
+    expect(items.map((b) => b.textContent)).toEqual([
+      'Tốt vua',
+      'Tốt tướng',
+      'Kim Tướng',
+      'Đam',
+      'Mã',
+    ]);
+    expect(items.map((b) => (b as HTMLElement).dataset.form)).toEqual([
+      'tot-vua',
+      'tot',
+      'kim',
+      'dam',
+      'ma-co-vua',
+    ]);
+    // Bấm hình "Mã" → chọn quân đầu tiên biến được thành Mã (Mèo ở (4,8)) + mở menu
+    (items.find((b) => b.textContent === 'Mã') as HTMLButtonElement).click();
     await tick();
-    // Menu biến hình mở cho Mèo vừa được chọn
     expect(($('tfmenu') as HTMLElement).hidden).toBe(false);
     expect(tokAt(view, 8, 4).classList.contains('sel')).toBe(true);
   });
 
-  it('không đủ ⚡ cho bất kỳ quân nào → dòng mờ "Chưa có quân nào…"; Cổ điển → ẩn toàn bộ dải', async () => {
+  it('không hình nào dùng được → dòng mờ "Chưa đủ ⚡ để biến hình"; Cổ điển → ẩn toàn bộ dải', async () => {
     const { game } = buildFreshGame();
     game.loadState(
       bmState(
@@ -150,12 +164,12 @@ describe('mục 5 — dải gợi ý biến hình (v0.2.1)', () => {
           ['meo', 'm', 4, 8],
           ['voi', 'o', 8, 0],
         ],
-        3, // < ⚡4 (hình rẻ nhất) → không biến hình được
+        3, // < ⚡5 (hình rẻ nhất ở v0.3) → không hình nào dùng được
       ),
     );
     await tick();
     expect($('tfHints')!.hidden).toBe(false);
-    expect($('tfHintList')!.textContent).toContain('Chưa có quân nào đủ ⚡ để biến hình');
+    expect($('tfHintList')!.textContent).toContain('Chưa đủ ⚡ để biến hình');
     // Chế độ Cổ điển: ẩn toàn bộ dải
     const classic = createInitialState('classic');
     game.loadState(classic);

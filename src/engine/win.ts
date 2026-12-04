@@ -1,9 +1,10 @@
-// Kiểm tra thắng/thua theo GDD §8. Thứ tự: vào hang địch → hết quân → hết lượt (tính điểm)
-// → phe tới lượt không còn hành động hợp lệ.
+// Kiểm tra thắng/thua theo GDD §8. Thứ tự: vào hang địch → hết quân → hết lượt (tính điểm).
+// v0.3: BỎ điều kiện "phe tới lượt không còn hành động hợp lệ thì thua" — phe bí
+// nước nay được BỎ QUA LƯỢT (hành động 'pass' ở apply.ts); hai bên cùng bí kéo
+// dài tới PASS_DRAW_LIMIT pass liên tiếp thì hòa ('pass-draw', chốt ở applyPass).
 
 import { TURN_LIMIT_PER_SIDE, denOwnerAt, pieceDef } from './rules';
-import { legalActions } from './moves';
-import { otherSide, type GameState, type Side, type WinnerInfo } from './state';
+import { type GameState, type Side, type WinnerInfo } from './state';
 
 function rankSum(state: GameState, side: Side): number {
   return state.pieces
@@ -40,10 +41,6 @@ export function getWinner(state: GameState): WinnerInfo | null {
     return { winner: sm > so ? 'm' : 'o', reason: 'turn-limit' };
   }
 
-  // 4. Phe đang tới lượt không còn hành động hợp lệ thì thua.
-  if (legalActions(state).length === 0) {
-    return { winner: otherSide(state.turn), reason: 'no-moves' };
-  }
-
+  // (v0.3: không còn điều kiện hết-nước-đi-thua — xem ghi chú đầu file.)
   return null;
 }

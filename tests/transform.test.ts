@@ -1,5 +1,5 @@
 // Test engine GĐ2 — Năng lượng ⚡ + Biến hình (GDD §4): từng hình dạng, từng ràng buộc,
-// trần năng lượng, kiệt sức. Mọi số (mốc 6/9, trần +3, trần thanh 9) đọc từ rules.json.
+// trần năng lượng, kiệt sức. Mọi số (mốc 6/9, trần +3, trần thanh 12) đọc từ rules.json.
 // v0.2: roster 7 hình (bỏ Mã cờ tướng; thêm Tốt ⚡4, Kim ⚡5, Đam ⚡5) + rào cản
 // môi trường nước/đất A2 (Pháo là ngoại lệ duy nhất bay qua sông) + bỏ núi.
 import { describe, expect, it } from 'vitest';
@@ -108,17 +108,19 @@ describe('năng lượng — nguồn và trần (GDD §4.1)', () => {
     expect(s2.energy.m).toBe(1); // Xanh mất Mèo: đền +1
   });
 
-  it('trần thanh 9: đầy rồi thì không tràn; 8 + ăn Voi cũng chỉ lên 9', () => {
+  // v0.3: trần thanh năng lượng nâng 9 → 12 để các hình giá ⚡12 (Tượng/Xe/
+  // Pháo) tới được — trần cũ giữ nguyên số 9 sẽ khóa chết 3 hình đó.
+  it('trần thanh 12 (v0.3): đầy rồi thì không tràn; 11 + ăn Voi cũng chỉ lên 12', () => {
     const full = tstate(
       [
         ['ho', 'm', 1, 10],
         ['meo', 'o', 0, 0],
       ],
       'm',
-      ENER(9),
+      ENER(12),
     );
     const s2 = applyAction(full, { type: 'move', from: { c: 1, r: 10 }, to: { c: 1, r: 9 } });
-    expect(s2.energy.m).toBe(9);
+    expect(s2.energy.m).toBe(12);
     expect(s2.energyGainedThisTurn).toBe(0);
     const almost = tstate(
       [
@@ -126,10 +128,10 @@ describe('năng lượng — nguồn và trần (GDD §4.1)', () => {
         ['voi', 'o', 4, 2],
       ],
       'm',
-      ENER(8),
+      ENER(11),
     );
     const s3 = applyAction(almost, { type: 'move', from: { c: 4, r: 3 }, to: { c: 4, r: 2 } });
-    expect(s3.energy.m).toBe(9);
+    expect(s3.energy.m).toBe(12);
   });
 
   it('mode Cổ điển: không tích năng lượng, không có hành động biến hình kể cả khi ép ⚡9', () => {
@@ -160,8 +162,8 @@ describe('biến hình — điều kiện năng lượng theo mốc (GDD §4.2)'
       ENER(energy),
     );
 
-  it('⚡3: chưa có hình nào (hình rẻ nhất là Tốt ⚡4); gọi biến hình thì applyAction ném lỗi', () => {
-    const s = setup(3);
+  it('⚡4: chưa có hình nào (v0.3: hình rẻ nhất là Tốt vua / Tốt tướng ⚡5); gọi biến hình thì applyAction ném lỗi', () => {
+    const s = setup(4);
     expect(tfActionsFrom(s, 4, 8)).toHaveLength(0);
     expect(() =>
       applyAction(s, {
@@ -173,27 +175,30 @@ describe('biến hình — điều kiện năng lượng theo mốc (GDD §4.2)'
     ).toThrow();
   });
 
-  it('⚡4: chỉ có Tốt; ⚡5: thêm Kim Tướng + Đam', () => {
-    expect(new Set(tfActionsFrom(setup(4), 4, 8).map((a) => a.form))).toEqual(
-      new Set(['tot']),
-    );
+  // v0.3 — bảng giá MỚI: tot-vua 5 · tot 5 · kim 6 · dam 6 · ma-vua 8 ·
+  // tuong 12 · xe 12 · phao 12 (không còn hình nào giá 4).
+  it('⚡5: có Tốt vua + Tốt tướng; ⚡6: thêm Kim Tướng + Đam', () => {
     expect(new Set(tfActionsFrom(setup(5), 4, 8).map((a) => a.form))).toEqual(
-      new Set(['tot', 'kim', 'dam']),
+      new Set(['tot-vua', 'tot']),
+    );
+    expect(new Set(tfActionsFrom(setup(6), 4, 8).map((a) => a.form))).toEqual(
+      new Set(['tot-vua', 'tot', 'kim', 'dam']),
     );
   });
 
-  it('⚡6: thêm Mã cờ vua + Tượng — chưa có Xe, Pháo; KHÔNG còn Mã cờ tướng', () => {
-    const forms = new Set(tfActionsFrom(setup(6), 4, 8).map((a) => a.form));
+  it('⚡8: thêm Mã cờ vua — chưa có Tượng/Xe/Pháo (⚡12); KHÔNG còn Mã cờ tướng', () => {
+    const forms = new Set(tfActionsFrom(setup(8), 4, 8).map((a) => a.form));
     expect(forms).toEqual(
-      new Set(['tot', 'kim', 'dam', 'ma-co-vua', 'tuong_CONFIRM']),
+      new Set(['tot-vua', 'tot', 'kim', 'dam', 'ma-co-vua']),
     );
     expect(forms.has('ma-co-tuong')).toBe(false);
+    expect(forms.has('tuong_CONFIRM')).toBe(false);
   });
 
-  it('⚡9: đủ cả 7 hình dạng', () => {
-    const forms = new Set(tfActionsFrom(setup(9), 4, 8).map((a) => a.form));
+  it('⚡12: đủ cả 8 hình dạng (v0.3 thêm Tốt vua)', () => {
+    const forms = new Set(tfActionsFrom(setup(12), 4, 8).map((a) => a.form));
     expect(forms).toEqual(
-      new Set(['tot', 'kim', 'dam', 'ma-co-vua', 'tuong_CONFIRM', 'xe', 'phao']),
+      new Set(['tot-vua', 'tot', 'kim', 'dam', 'ma-co-vua', 'tuong_CONFIRM', 'xe', 'phao']),
     );
   });
 
@@ -420,7 +425,7 @@ describe('Xe (trượt thẳng)', () => {
         ['chuot', 'o', 2, 5],
       ],
       'm',
-      ENER(9),
+      ENER(12),
     );
     const s2 = applyAction(s, {
       type: 'transform',
@@ -443,7 +448,7 @@ describe('Pháo (đi như Xe, ăn qua đúng 1 ngòi)', () => {
         ...extra,
       ],
       'm',
-      ENER(9),
+      ENER(12),
     );
 
   it('không có ngòi thì KHÔNG ăn được quân địch trên đường thẳng', () => {
@@ -533,7 +538,7 @@ describe('A2 — rào cản môi trường nước/đất (v0.2)', () => {
         ['voi', 'o', 0, 5], // Voi ở bờ bên kia
       ],
       'm',
-      ENER(9),
+      ENER(12),
     );
     const t = tfTargets(s, 3, 5, 'phao');
     expect(t).toContain('0,5'); // ăn Voi qua ngòi, bay qua ô nước (1,5)
@@ -555,7 +560,7 @@ describe('A2 — rào cản môi trường nước/đất (v0.2)', () => {
         ['meo', 'o', 8, 0],
       ],
       'm',
-      ENER(9),
+      ENER(12),
     );
     const t = tfTargets(s, 3, 5, 'phao');
     expect(t).toContain('2,5'); // ô nước — Pháo trượt vào được khi không ăn
@@ -571,7 +576,7 @@ describe('A2 — rào cản môi trường nước/đất (v0.2)', () => {
   });
 });
 
-describe('Tốt (cờ tướng) ⚡4 — v0.2', () => {
+describe('Tốt (cờ tướng) ⚡5 — v0.2, giá v0.3', () => {
   it('ở nửa bàn mình: chỉ đi 1 ô thẳng về phía địch; không đi ngang, không lùi, không ăn chéo', () => {
     const s = tstate(
       [
@@ -768,7 +773,7 @@ describe('kiệt sức (GDD §4.2)', () => {
         ['meo', 'o', 0, 2],
       ],
       'm',
-      ENER(6),
+      ENER(8),
     );
     const hoId = piece(s, 4, 8).id;
     s = applyAction(s, {

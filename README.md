@@ -24,18 +24,25 @@ Chơi được trên cả máy tính và điện thoại (giao diện mobile đ�
 - **Luật Cờ Thú cổ điển:** đi 1 ô ngang/dọc, ăn quân cấp ≤ mình; Chuột ăn Voi
   (Voi không ăn Chuột), Chuột bơi được, Sư tử/Hổ nhảy qua sông (bị Chuột nằm
   trên đường chặn), quân địch đứng trên bẫy của mình bị tính cấp 0. **Thắng**
-  khi đưa quân thường vào hang đối phương, hoặc đối phương hết quân thường,
-  hoặc đối phương không còn nước đi hợp lệ; hết 100 lượt mỗi bên thì so tổng
-  cấp quân thường còn lại (bằng nhau thì hòa).
+  khi đưa quân thường vào hang đối phương hoặc đối phương hết quân thường;
+  hết 100 lượt mỗi bên thì so tổng cấp quân thường còn lại (bằng nhau thì
+  hòa). **Bí nước không còn là thua (v0.3):** phe tới lượt mà không có bất kỳ
+  hành động hợp lệ nào thì lượt **tự động bỏ qua** (vẫn chạy đủ xử lý cuối
+  lượt, có ghi nhật ký + thông báo); **6 lượt bỏ qua liên tiếp → hòa** vì
+  "hai bên cùng bí nước".
 - **Năng lượng ⚡ → Biến hình** (chế độ Beastmorph): tích ⚡ qua từng nước (đi
-  thường +1, ăn quân +⌈cấp quân bị ăn/2⌉, mất quân +1; tối đa 9, trần +3 trong
-  một lượt của mình). 7 hình biến hình: **Tốt ⚡4, Kim Tướng ⚡5, Đam ⚡5**
-  (ăn bằng nhảy qua đầu), **Mã cờ vua ⚡6, Tượng ⚡6, Xe ⚡9, Pháo ⚡9** — ăn bỏ
-  qua cấp nhưng không ăn được thần thú, không vào hang đối phương. **Sông là
-  rào cản tuyệt đối cho biến hình cả hai chiều — chỉ Pháo bay qua được.**
-  Mỗi lần biến hình có **thông báo trên màn hình** và quân mang **huy hiệu +
-  nhãn hình** trên token; dùng xong ⚡ về 0 và quân đó **kiệt sức** ở lượt kế
-  tiếp của mình.
+  thường +1, ăn quân +⌈cấp quân bị ăn/2⌉, mất quân +1; tối đa **12** kể từ
+  v0.3, trần +3 trong một lượt của mình). 8 hình biến hình: **Tốt vua ⚡5**
+  (mới ở v0.3 — đi thẳng vào ô trống, ăn chéo trước, không phong cấp),
+  **Tốt tướng ⚡5, Kim Tướng ⚡6, Đam ⚡6** (ăn bằng nhảy qua đầu), **Mã cờ
+  vua ⚡8, Tượng ⚡12, Xe ⚡12, Pháo ⚡12** — ăn bỏ qua cấp nhưng không ăn
+  được thần thú, không vào hang đối phương. **Sông là rào cản tuyệt đối cho
+  biến hình cả hai chiều — chỉ Pháo bay qua được.** Mỗi lần biến hình có
+  **thông báo trên màn hình** và quân mang **huy hiệu + nhãn hình** thoáng
+  qua trên token; dùng xong ⚡ về 0 và quân đó **kiệt sức** ở lượt kế tiếp
+  của mình. Dải **Gợi ý biến hình** (v0.3 rút gọn) chỉ liệt kê **tên các
+  hình dùng được ngay** (đủ ⚡ và có quân biến được), bấm vào tên hình để
+  chọn quân và mở menu biến hình.
 - **Linh khí 🔮 → Triệu hồi 6 thần thú:** tích 🔮 (tối đa 30) bằng cách ăn quân
   thường cấp ≥ 5 (+3), **hiến tế** quân của mình đang đứng trên tế đàn (+ bằng
   cấp quân đó), khi đối thủ triệu hồi (+3), đổi 2⚡ → 1🔮 (không tốn lượt) và
@@ -45,13 +52,24 @@ Chơi được trên cả máy tính và điện thoại (giao diện mobile đ�
   lần/người, mỗi phe tối đa 1 thần thú trên bàn. Từ v0.2, thần thú **không
   phân cấp, không Uy lực, không vòng khắc chế hệ** (hệ chỉ là nhãn): trong tầm
   tấn công ăn được mọi quân, năng lực riêng có thể hại cả quân mình. Tồn tại:
-  Rùa 8, Ma Mút 6, Thương Long 6, Phượng 5, T-Rex 5, Rồng 5 lượt. Năng lực:
+  Rùa 8, Ma Mút 6, Thương Long 6, Phượng 5, T-Rex 5, Rồng 5 lượt. Panel
+  **THẦN THÚ TRÊN BÀN** (v0.3) liệt kê mọi thần thú đang sống của cả hai phe
+  kèm số lượt tồn tại còn lại, bấm vào một mục để chọn thần thú đó. Năng lực:
   Rồng **phun lửa** (1 lần, 2 chế độ: thiêu 8 ô xung quanh, hoặc thiêu 4 ô
-  liên tiếp theo một hướng thẳng); Phượng **hồi sinh** 1 quân đã mất khi
-  triệu hồi (quân hồi sinh được bảo hộ chừng nào Phượng còn trên bàn); Thương Long **vùng diệt** cả
-  nhánh sông + **dâng nước**; Ma Mút **đóng băng sông** diệt quân trên sông +
-  hào quang băng kề bên; Rùa **đẩy lùi dây chuyền** khi xuất hiện + hào quang
-  bảo vệ; T-Rex **ăn chuỗi** liên tiếp trong 1 hành động.
+  liên tiếp theo một hướng thẳng) — từ v0.3 các ô đất trúng lửa **tiếp tục
+  cháy 2 lượt**: quân nào bước vào ô đang cháy bị tiêu diệt ngay (ô đích
+  đang cháy hiện cảnh báo và phải bấm 2 lần mới đi vào; nước dâng của Thương
+  Long dập tắt được ô cháy); Phượng **hồi sinh** 1 quân đã mất khi triệu hồi
+  (quân hồi sinh mang **bảo vệ tuyệt đối** chừng nào Phượng còn trên bàn);
+  Thương Long **vùng diệt** cả nhánh sông + **dâng nước**; Ma Mút **đóng
+  băng sông** diệt quân trên sông + hào quang băng kề bên; Rùa **đẩy lùi dây
+  chuyền** khi xuất hiện (từ v0.3 **chỉ đẩy quân địch**) + **hào quang bảo
+  vệ TUYỆT ĐỐI**: mọi quân đồng minh (thường + thần thú, trừ chính Rùa)
+  trong 8 ô quanh Rùa **không thể bị tiêu diệt bởi bất cứ thứ gì** — ăn
+  trực tiếp, lửa Rồng và ô cháy, đóng băng sông, vùng diệt/dâng nước, tan
+  băng, nước rút — và không bị hào quang băng của Ma Mút giữ chân (chuẩn
+  bảo vệ này cũng áp dụng cho quân được Phượng hồi sinh); T-Rex **ăn
+  chuỗi** liên tiếp trong 1 hành động.
 
 Luật đầy đủ: [`docs/GDD.md`](docs/GDD.md) · Đặc tả giao diện:
 [`docs/UI_SPEC.md`](docs/UI_SPEC.md) · Mọi con số cân bằng nằm ở

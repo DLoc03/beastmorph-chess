@@ -44,15 +44,16 @@ export function isFloodedCell(state: GameState, c: number, r: number): boolean {
 }
 
 /**
- * Hào quang Rùa cổ đại (GDD §6.5): quân THƯỜNG này có đang đứng trong 8 ô kề
- * một Rùa cổ đại phe mình không — nếu có thì không bị ĂN trực tiếp (đi thường /
- * biến hình / thần thú ăn / ăn chuỗi / nhảy Đam). Hào quang KHÔNG chống tiêu
- * diệt diện rộng (lửa Rồng, dâng nước, đóng băng sông, vùng Thương Long).
+ * Hào quang Rùa cổ đại (v0.3 — THIẾT KẾ LẠI): quân ĐỒNG MINH này (thường +
+ * thần thú, TRỪ chính con Rùa) có đang đứng trong 8 ô quanh một Rùa cổ đại
+ * phe mình không. Từ v0.3 hào quang là BẢO VỆ TUYỆT ĐỐI — xem
+ * isAbsolutelyProtected. Tính theo vị trí hiện tại: rời vùng hoặc Rùa rời
+ * bàn là mất bảo vệ ngay.
  */
 export function isProtectedByAura(state: GameState, piece: PieceState): boolean {
-  if (piece.kind !== 'normal') return false;
   return state.pieces.some(
     (p) =>
+      p.id !== piece.id &&
       p.kind === 'legend' &&
       p.slug === 'rua-co-dai' &&
       p.side === piece.side &&
@@ -61,10 +62,11 @@ export function isProtectedByAura(state: GameState, piece: PieceState): boolean 
 }
 
 /**
- * Bảo hộ Phượng (v0.2.1): quân này có đang được Phượng hoàng bảo hộ không —
- * không thể bị ăn và miễn nhiễm tiêu diệt diện rộng. Bảo hộ KHÔNG tính theo
- * thời gian: còn hiệu lực chừng nào chính con Phượng đã hồi sinh quân này
- * (piece.guardedById) còn trên bàn; Phượng rời bàn là mất ngay.
+ * Bảo hộ Phượng (v0.2.1): quân này có đang được Phượng hoàng bảo hộ không.
+ * Bảo hộ KHÔNG tính theo thời gian: còn hiệu lực chừng nào chính con Phượng
+ * đã hồi sinh quân này (piece.guardedById) còn trên bàn; Phượng rời bàn là
+ * mất ngay. Từ v0.3 bảo hộ Phượng hưởng CHUẨN TUYỆT ĐỐI — xem
+ * isAbsolutelyProtected.
  */
 export function isPhoenixGuarded(state: GameState, piece: PieceState): boolean {
   if (piece.guardedById === undefined) return false;
@@ -72,10 +74,24 @@ export function isPhoenixGuarded(state: GameState, piece: PieceState): boolean {
 }
 
 /**
+ * CHUẨN BẢO VỆ TUYỆT ĐỐI (v0.3): quân được bảo vệ bởi hào quang Rùa phe mình
+ * HOẶC bảo hộ Phượng thì KHÔNG THỂ BỊ TIÊU DIỆT bởi bất cứ thứ gì — ăn trực
+ * tiếp (thường + thần thú), lửa Rồng (kể cả ô cháy kéo dài), đóng băng sông
+ * Ma Mút, vùng diệt + dâng nước Thương Long, tan băng, nước rút, ô cháy —
+ * và miễn nhiễm cả aura đóng băng giữ chân của Ma Mút. Mọi điểm xét tiêu
+ * diệt trong engine đều phải đi qua hàm này (hoặc bản trên-draft ở apply.ts).
+ */
+export function isAbsolutelyProtected(state: GameState, piece: PieceState): boolean {
+  return isPhoenixGuarded(state, piece) || isProtectedByAura(state, piece);
+}
+
+/**
  * Aura băng của Ma Mút (v0.2): quân này có đang đứng kề (8 ô) một Ma Mút ĐỊCH
  * không — nếu có, nó bị đóng băng theo VỊ TRÍ HIỆN TẠI (hết kề là hết băng).
+ * v0.3: quân được BẢO VỆ TUYỆT ĐỐI (hào quang Rùa / bảo hộ Phượng) miễn nhiễm.
  */
 export function isAuraFrozen(state: GameState, piece: PieceState): boolean {
+  if (isAbsolutelyProtected(state, piece)) return false;
   return state.pieces.some(
     (p) =>
       p.kind === 'legend' &&
@@ -98,10 +114,8 @@ export function canCapture(state: GameState, attacker: PieceState, defender: Pie
   if (defender.side === attacker.side) return false;
   // Quân thường TUYỆT ĐỐI không ăn được bá chủ (GDD §6.2); bá chủ đi theo luật riêng ở legends.ts.
   if (attacker.kind !== 'normal' || defender.kind !== 'normal') return false;
-  // Hào quang Rùa: quân được bảo vệ thì không ai ăn được (GDD §6.5).
-  if (isProtectedByAura(state, defender)) return false;
-  // Bảo hộ Phượng: quân đang được bảo hộ thì không ai ăn được (v0.2).
-  if (isPhoenixGuarded(state, defender)) return false;
+  // Bảo vệ tuyệt đối (hào quang Rùa / bảo hộ Phượng): không ai ăn được (v0.3).
+  if (isAbsolutelyProtected(state, defender)) return false;
   // Luật nước/bờ: một quân dưới nước và một quân trên bờ không ăn được nhau (GDD §3.4).
   const atkWater = isWaterCell(state, attacker.c, attacker.r);
   const defWater = isWaterCell(state, defender.c, defender.r);
@@ -197,7 +211,8 @@ export function isImmobilized(state: GameState, piece: PieceState): boolean {
 }
 
 // ============================================================
-// Biến hình (GDD §4.2 + v0.2) — cách đi của 7 hình dạng trong transform.tiers.
+// Biến hình (GDD §4.2 + v0.2 + v0.3) — cách đi của 8 hình dạng trong transform.tiers
+// (v0.3 thêm Tốt vua 'tot-vua').
 // Ràng buộc chung: bỏ qua cấp (ăn mọi quân thường địch); KHÔNG ăn thần thú
 // (transform.canCaptureLegends = false); KHÔNG vào hang (cả hai hang đều cấm);
 // hào quang Rùa + bảo hộ Phượng chặn ăn như luật thường.
@@ -237,8 +252,7 @@ function transformLand(
   if (!occ) return 'empty';
   if (occ.side === piece.side) return null;
   if (occ.kind !== 'normal') return null; // không ăn được thần thú
-  if (isProtectedByAura(state, occ)) return null; // hào quang Rùa chặn cả ăn bằng biến hình
-  if (isPhoenixGuarded(state, occ)) return null; // bảo hộ Phượng chặn ăn
+  if (isAbsolutelyProtected(state, occ)) return null; // bảo vệ tuyệt đối chặn cả ăn bằng biến hình
   return 'capture';
 }
 
@@ -383,12 +397,36 @@ function damTargets(state: GameState, piece: PieceState): Pos[] {
       mid &&
       mid.side !== piece.side &&
       mid.kind === 'normal' &&
-      !isProtectedByAura(state, mid) &&
-      !isPhoenixGuarded(state, mid)
+      !isAbsolutelyProtected(state, mid)
     ) {
       const c2 = piece.c + dc * 2;
       const r2 = piece.r + dr * 2;
       if (transformLand(state, piece, 'dam', c2, r2) === 'empty') out.push({ c: c2, r: r2 });
+    }
+  }
+  return out;
+}
+
+/**
+ * Tốt vua (cờ vua — v0.3): đi THẲNG về phía địch 1 ô vào ô TRỐNG (không ăn
+ * thẳng); ĂN CHÉO về phía trước 1 ô. Không đi 2 ô, không bắt qua đường,
+ * không phong cấp. Hướng tiến theo phe (Xanh tiến về hàng nhỏ, Đỏ tiến xuống).
+ */
+function chessPawnTargets(state: GameState, piece: PieceState): Pos[] {
+  const out: Pos[] = [];
+  const fwd = piece.side === 'm' ? -1 : 1;
+  // Đi thẳng: chỉ vào ô trống
+  if (
+    transformLand(state, piece, 'tot-vua', piece.c, piece.r + fwd) === 'empty'
+  ) {
+    out.push({ c: piece.c, r: piece.r + fwd });
+  }
+  // Ăn chéo trước: chỉ khi ô đích là nước ăn
+  for (const dc of [-1, 1]) {
+    const c = piece.c + dc;
+    const r = piece.r + fwd;
+    if (transformLand(state, piece, 'tot-vua', c, r) === 'capture') {
+      out.push({ c, r });
     }
   }
   return out;
@@ -402,6 +440,8 @@ export function transformMovesForPiece(
 ): Pos[] {
   if (!transformTier(form)) return [];
   switch (form) {
+    case 'tot-vua':
+      return chessPawnTargets(state, piece);
     case 'ma-co-vua':
       return knightTargets(state, piece);
     case 'tuong_CONFIRM':

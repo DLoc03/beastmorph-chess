@@ -2,6 +2,54 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.3.0] — 2026-12-04
+
+Bản cân bằng lớn theo phản hồi chơi thử của chủ dự án (engine + UI):
+
+1. **Rùa cổ đại thiết kế lại:** (a) đẩy khi triệu hồi **chỉ đẩy quân địch**
+   (quân mình đứng yên và chặn chuỗi đẩy); (b) hào quang thành **BẢO VỆ
+   TUYỆT ĐỐI** — mọi quân đồng minh (thường + thần thú, trừ chính Rùa)
+   trong 8 ô quanh Rùa không thể bị tiêu diệt bởi bất cứ thứ gì (ăn trực
+   tiếp, lửa Rồng + ô cháy, đóng băng sông, vùng diệt + dâng nước Thương
+   Long, tan băng, nước rút) và miễn nhiễm hào quang băng của Ma Mút; rời
+   vùng hoặc Rùa rời bàn là mất ngay. Quân được Phượng hồi sinh hưởng
+   **cùng chuẩn tuyệt đối** này (bổ sung miễn nhiễm aura băng). Các ô hào
+   quang hiện quầng sáng theo màu phe; quân được bảo vệ có vòng sáng dưới
+   token; khiên bảo hộ Phượng to và rõ hơn.
+2. **Bỏ qua lượt khi bí nước:** phe tới lượt có 0 hành động hợp lệ thì
+   **tự động bỏ qua lượt** (vẫn chạy đủ xử lý cuối lượt), ghi nhật ký +
+   toast; luật cũ "bí nước = thua" bị gỡ. Đếm pass liên tiếp trong state —
+   **6 pass liên tiếp → hòa** ("hai bên cùng bí nước"). Áp cho cả người và
+   bot.
+3. **Hình biến hình mới TỐT VUA (cờ vua)** ⚡5: đi thẳng 1 ô vào ô trống,
+   ăn chéo trước 1 ô; không đi 2 ô, không bắt qua đường, không phong cấp.
+   **Bảng giá mới:** Tốt vua 5 · Tốt tướng 5 · Kim 6 · Đam 6 · Mã 8 ·
+   Tượng 12 · Xe 12 · Pháo 12 (không còn hình giá 4). Trần thanh năng
+   lượng nâng **9 → 12** để các hình ⚡12 tới được.
+4. **Lửa Rồng kéo dài:** ô đất trúng lửa **tiếp tục cháy 2 ply** (đếm
+   ngược cuối mỗi lượt đi) — quân bước vào ô đang cháy (đi thường, biến
+   hình, bay/nhảy đáp, bị đẩy vào, vừa triệu hồi) bị tiêu diệt ngay, trừ
+   quân được bảo vệ tuyệt đối; thần thú cũng bị thiêu. Nước dâng của
+   Thương Long **dập tắt** ô cháy trong phạm vi dâng. UI: ô cháy có hiệu
+   ứng lửa (yếu dần khi sắp tắt); ô đích đang cháy hiện cảnh báo 🔥 và
+   phải **bấm 2 lần** mới đi vào (lần 1 toast cảnh báo). Bot không bao giờ
+   tự đi vào ô cháy (trừ quân bot được bảo vệ tuyệt đối).
+5. **Panel THẦN THÚ TRÊN BÀN:** liệt kê mọi thần thú đang sống của cả hai
+   phe — ảnh thu nhỏ, viền/nền theo màu phe, badge ⏳ đếm ngược lượt tồn
+   tại (cập nhật sau mỗi nước đi); desktop ở cột trái (dưới dải gợi ý,
+   trên nhật ký), mobile là hàng cuộn ngang ngay dưới thanh thần thú;
+   chưa có thần thú nào thì ẩn panel. Bấm một mục = chọn thần thú đó trên
+   bàn.
+6. **Dải gợi ý biến hình rút gọn (viết lại):** chỉ liệt kê **tên các hình
+   dùng được ngay** (giá ≤ ⚡ hiện tại VÀ có quân biến được thành hình đó),
+   xếp theo giá tăng dần — không còn liệt kê quân/cặp quân → hình. Bấm một
+   hình → chọn quân đầu tiên biến được thành hình đó + mở menu biến hình.
+   Không hình nào → dòng mờ "Chưa đủ ⚡ để biến hình".
+7. Test: 235/235 PASS (208 test cũ — một số viết lại có ghi rõ lý do khi
+   luật đổi: giá biến hình, Rùa, lửa kéo dài, bỏ thua-bí-nước, dải gợi ý —
+   + 27 test mới cho các mục A–G ở `tests/v030.test.ts`). Build PASS.
+   Selfplay 40 ván Khó vs Dễ: xem báo cáo phát hành.
+
 ## [0.2.2] — 2026-12-04
 
 Bản vá thao tác chạm trên mobile (chủ dự án báo sau khi chơi thử v0.2.1

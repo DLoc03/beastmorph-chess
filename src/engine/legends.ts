@@ -39,9 +39,8 @@ import {
   type SkillAction,
 } from './state';
 import {
+  isAbsolutelyProtected,
   isImmobilized,
-  isPhoenixGuarded,
-  isProtectedByAura,
   isWaterCell,
 } from './moves';
 
@@ -69,10 +68,11 @@ export function legendOnBoard(state: GameState, side: Side): PieceState | undefi
 }
 
 /**
- * Thần thú `legend` có ăn được quân `target` không (v0.2):
+ * Thần thú `legend` có ăn được quân `target` không (v0.2 + v0.3):
  * - target là THẦN THÚ địch: ăn được (đáp lên là hạ, không phân cấp).
- * - target là quân THƯỜNG địch: ăn bất kể cấp, trừ khi target được hào quang Rùa
- *   bảo vệ hoặc đang có bảo hộ Phượng.
+ * - target là quân THƯỜNG địch: ăn bất kể cấp.
+ * - NGOẠI LỆ CHUNG (v0.3): target đang được BẢO VỆ TUYỆT ĐỐI (hào quang Rùa
+ *   của chính phe nó / bảo hộ Phượng) thì KHÔNG ăn được — áp cho cả 2 loại.
  */
 export function canLegendCapture(
   state: GameState,
@@ -80,9 +80,7 @@ export function canLegendCapture(
   target: PieceState,
 ): boolean {
   if (target.side === legend.side) return false;
-  if (target.kind === 'legend') return true;
-  if (isProtectedByAura(state, target)) return false;
-  if (isPhoenixGuarded(state, target)) return false;
+  if (isAbsolutelyProtected(state, target)) return false;
   return true;
 }
 

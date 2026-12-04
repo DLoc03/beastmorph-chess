@@ -257,3 +257,36 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
       ảnh kiểm chứng v022-mobile-tap / v022-mobile-info / v022-desktop.
 - [x] VERSION/package/lock/rules.json → 0.2.2; CHANGELOG [0.2.2].
 - [x] Push GitHub + phát hành v0.2.2 — XONG 2026-12-04: commit bad74df, CI #13 + Deploy #9 success, trang live đã kiểm chứng (dòng hướng dẫn nhấn giữ/nút Thông tin đã hiện), Release https://github.com/DLoc03/beastmorph-chess/releases/tag/v0.2.2. Nhạc nền background.mp3 do chủ dự án gửi, tải lên qua web UI ở commit c0dba29 (đúng thư mục audio/), đã kiểm chứng phát được trên trang live (2:43).
+
+## v0.3.0 — Bản cân bằng theo phản hồi chơi thử (Rùa tuyệt đối, pass khi bí nước, Tốt vua + giá mới, lửa kéo dài, tracker thần thú, dải gợi ý rút gọn) — XONG LOCAL 2026-12-04, CHỜ DUYỆT PUSH
+
+- [x] A. Rùa: đẩy khi triệu hồi CHỈ đẩy quân địch (đồng minh đứng yên +
+      chặn chuỗi); hào quang BẢO VỆ TUYỆT ĐỐI cho mọi đồng minh (thường +
+      thần thú, trừ chính Rùa) — chặn mọi nguồn tiêu diệt + miễn nhiễm
+      aura băng Ma Mút; bảo hộ Phượng thống nhất cùng chuẩn tuyệt đối.
+- [x] B. Bí nước → TỰ ĐỘNG PASS (chạy đủ xử lý cuối lượt, log + toast);
+      gỡ luật thua "no-moves"; đếm pass liên tiếp trong state, 6 pass
+      liên tiếp → hòa 'pass-draw'; bot cũng pass khi bí.
+- [x] C. Hình mới TỐT VUA ⚡5 (thẳng vào ô trống, ăn chéo trước; không
+      2 ô / bắt qua đường / phong cấp). Bảng giá mới: tot-vua 5 · tot 5 ·
+      kim 6 · dam 6 · ma-vua 8 · tuong 12 · xe 12 · phao 12; trần ⚡
+      9 → 12 để hình ⚡12 tới được; bot đọc giá từ rules.json.
+- [x] D. Lửa Rồng để lại Ô CHÁY 2 ply trên ô đất: bước vào (mọi cách) bị
+      thiêu ngay trừ bảo vệ tuyệt đối; Thương Long dâng nước dập lửa;
+      UI cảnh báo ô đích cháy + bấm 2 lần mới vào; bot không tự vào ô cháy.
+- [x] E. Hiệu ứng: quầng sáng ô hào quang Rùa theo phe + vòng sáng dưới
+      token quân được bảo vệ; khiên Phượng to/rõ hơn; ô cháy có lửa +
+      biểu tượng, lửa yếu khi còn 1 ply.
+- [x] F. Panel THẦN THÚ TRÊN BÀN: cả 2 phe, màu theo phe, badge ⏳ đếm
+      ngược cập nhật mỗi nước; desktop cột trái, mobile hàng cuộn ngang
+      dưới thanh thần thú; ẩn khi chưa có thần thú; bấm mục = chọn quân.
+- [x] G. Dải gợi ý biến hình VIẾT LẠI: chỉ liệt kê TÊN HÌNH dùng được
+      ngay (giá ≤ ⚡ hiện tại + có quân biến được), xếp theo giá tăng dần;
+      bấm hình → chọn quân đầu tiên biến được + mở menu; trống → "Chưa đủ
+      ⚡ để biến hình"; Cổ điển → ẩn.
+- [x] Test 235/235 PASS (27 test mới tests/v030.test.ts; một số test cũ
+      viết lại có ghi lý do khi luật đổi); build PASS; selfplay 40 ván.
+- [x] VERSION/package/lock/rules.json → 0.3.0; CHANGELOG [0.3.0]; README
+      cập nhật luật mới; ảnh v030-turtle-aura / v030-burning /
+      v030-legend-tracker / v030-mobile.
+- [ ] Push GitHub + phát hành v0.3.0 — CHỜ chủ dự án duyệt.

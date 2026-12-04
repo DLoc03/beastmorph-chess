@@ -88,6 +88,8 @@ interface EngineConfig {
   legendDetails_CONFIRM: Record<string, LegendDetails>;
   winConditions: {
     turnLimit_CONFIRM: { turnsPerSide: number };
+    /** v0.3: số lượt pass liên tiếp tối đa trước khi hòa (bí nước hai bên). */
+    passDrawLimit: number;
   };
 }
 
@@ -100,6 +102,9 @@ export const FIRST_PLAYER: Side = cfg.firstPlayer;
 
 /** Giới hạn lượt mỗi bên trước khi tính điểm (GDD §8 [MẶC ĐỊNH], đọc từ winConditions). */
 export const TURN_LIMIT_PER_SIDE = cfg.winConditions.turnLimit_CONFIRM.turnsPerSide;
+
+/** v0.3: đạt chừng này lượt BỎ QUA (pass) LIÊN TIẾP thì ván hòa — hai bên cùng bí nước. */
+export const PASS_DRAW_LIMIT = cfg.winConditions.passDrawLimit;
 
 /**
  * Cặp loài của luật đặc biệt GDD §3.3: Chuột ăn được Voi, Voi không ăn được Chuột.

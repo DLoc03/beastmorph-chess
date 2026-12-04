@@ -166,7 +166,7 @@ describe('luồng triệu hồi qua click (GĐ3)', () => {
 });
 
 describe('thanh kỹ năng + hiến tế + đổi (GĐ3)', () => {
-  it('chọn thần thú → nút kỹ năng hiện; bấm Phun lửa → CHỌN CHẾ ĐỘ (v0.2.1) → Vây quanh diệt NGAY quân kề, KHÔNG còn ô cháy', async () => {
+  it('chọn thần thú → nút kỹ năng hiện; bấm Phun lửa → CHỌN CHẾ ĐỘ (v0.2.1) → Vây quanh diệt NGAY quân kề + ô cháy KÉO DÀI (v0.3)', async () => {
     const { view, game } = buildFreshGame();
     // Hổ Đỏ đứng kề Rồng tại (5,5) — trong 8 ô xung quanh Rồng (4,5)
     game.loadState(bmState([...SPARE, ['ho', 'o', 5, 5]], [['rong', 'm', 4, 5]]));
@@ -187,11 +187,15 @@ describe('thanh kỹ năng + hiến tế + đổi (GĐ3)', () => {
     (bar.querySelector('button[data-fire-mode="vung-quanh"]') as HTMLButtonElement).click();
     await tick();
     const s = game.getState();
-    // Phun lửa thiêu diệt ngay lập tức — Hổ kề bên biến mất, không để lại ô cháy
+    // Phun lửa thiêu diệt ngay lập tức — Hổ kề bên biến mất…
     expect(s.pieces.some((p) => p.slug === 'ho' && p.side === 'o')).toBe(false);
     expect(s.pieces.some((p) => p.slug === 'rong')).toBe(true);
-    expect(s.burning).toHaveLength(0);
-    expect(view.element.querySelector('.fireov')).toBeNull();
+    // …nhưng v0.3 (mục D): các ô đất trúng lửa TIẾP TỤC CHÁY 2 ply và hiện
+    // lớp lửa .fireov trên bàn (v0.2 khẳng định burning rỗng + không .fireov).
+    expect(s.burning).toHaveLength(8);
+    expect(s.burning.every((b) => b.turnsLeft === 2)).toBe(true);
+    expect(view.element.querySelector('.fireov')).not.toBeNull();
+    expect(view.element.querySelector('.fireov .flame')).not.toBeNull();
     expect(s.turn).toBe('o');
     const log = document.getElementById('movelog')!.textContent;
     expect(log).toContain('Phun lửa');

@@ -56,6 +56,7 @@ describe('linh khí — nguồn từ ăn quân (GDD §5.1)', () => {
   });
 
   it('biến hình ăn quân cấp ≥ 5 vẫn +3🔮 (dù không cộng ⚡)', () => {
+    // v0.3: Xe giá ⚡12 (trước ⚡9) nên ⚡ khởi điểm nâng lên 12.
     const s = tstate(
       [
         ['cho', 'm', 4, 4],
@@ -63,7 +64,7 @@ describe('linh khí — nguồn từ ăn quân (GDD §5.1)', () => {
         ['meo', 'o', 0, 0],
       ],
       'm',
-      { energy: { m: 9, o: 0 } },
+      { energy: { m: 12, o: 0 } },
     );
     // Chó biến hình Xe trượt thẳng lên ăn Báo
     const s2 = applyAction(s, {

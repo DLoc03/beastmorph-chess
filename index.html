@@ -56,10 +56,17 @@
   <button id="scanBtn" type="button" aria-pressed="true" title="Bật/tắt quét sáng hologram của địa hình">Quét sáng: bật</button>
   <button id="glowBtn" type="button" aria-pressed="false" title="Bật/tắt phát sáng quanh hình thú">Phát sáng thú: tắt</button>
 </div>
-<!-- Dải gợi ý biến hình (v0.2.1): quân của phe tới lượt biến hình được -->
+<!-- Dải gợi ý biến hình (v0.2.1; v0.3 viết lại: chỉ liệt kê TÊN HÌNH dùng được ngay) -->
 <div id="tfHints" hidden>
 <div class="tfh-title">GỢI Ý BIẾN HÌNH — LƯỢT <span id="tfHintSide">XANH</span></div>
 <div id="tfHintList"></div>
+</div>
+<!-- Panel đếm ngược thần thú trên bàn (v0.3): cả 2 phe, màu theo phe, badge ⏳.
+     Desktop: trong cột trái (dưới gợi ý, trên nhật ký). Mobile: hàng cuộn ngang
+     ngay dưới thanh thần thú (thứ tự do CSS order điều khiển). -->
+<div id="legendTracker" hidden>
+<div class="lgt-title">THẦN THÚ TRÊN BÀN</div>
+<div id="legendTrackerList"></div>
 </div>
 <div id="logpanel"><button id="logToggle" aria-expanded="true">Nhật ký nước đi</button><ol id="movelog"></ol></div>
 </aside>
@@ -108,7 +115,8 @@
   <h3>Cách chơi nhanh</h3>
   <ul>
     <li>Đi quân như cờ thú: cấp cao ăn cấp thấp, Chuột ăn được Voi; vào hang địch là thắng.</li>
-    <li>Mỗi nước đi +1⚡ (ăn quân cộng ⚡ theo cấp) — đủ ⚡ thì BIẾN HÌNH quân thành Tốt, Kim, Đam, Mã, Tượng, Xe, Pháo.</li>
+    <li>Mỗi nước đi +1⚡ (ăn quân cộng ⚡ theo cấp) — đủ ⚡ thì BIẾN HÌNH quân thành Tốt vua, Tốt tướng, Kim, Đam, Mã, Tượng, Xe, Pháo.</li>
+    <li>Lửa Rồng để lại Ô CHÁY 2 lượt — quân bước vào ô cháy bị tiêu diệt ngay (ô đích cháy hiện cảnh báo đỏ, phải bấm 2 lần). Rùa cổ đại bảo vệ TUYỆT ĐỐI đồng minh quanh nó. Bí nước thì lượt tự bỏ qua.</li>
     <li>Ăn quân cấp ≥5 và hiến tế tích 🔮 — đủ 🔮 thì TRIỆU HỒI thần thú tại Tế Đàn.</li>
     <li>Đi quân bằng bấm–bấm hoặc kéo–thả. Xem thông tin quân: bấm vào quân (máy tính) — trên điện thoại NHẤN GIỮ quân, hoặc chọn quân rồi bấm nút "Thông tin".</li>
   </ul>

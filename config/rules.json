@@ -1,6 +1,6 @@
 {
  "_ghi_chu": "Mọi con số cân bằng nằm ở đây. Engine KHÔNG được code cứng các số này. Khóa có hậu tố _CONFIRM là giá trị mặc định tạm, chờ anh Hùng xác nhận.",
- "version": "0.2.2",
+ "version": "0.3.0",
  "board": {
   "cols": 9,
   "rows": 11,
@@ -135,7 +135,8 @@
  "firstPlayer": "m",
  "energy": {
   "_ten": "Năng lượng ⚡ — dùng cho biến hình",
-  "max": 9,
+  "_v03": "v0.3: trần thanh nâng 9 → 12 để các hình giá ⚡12 (Tượng/Xe/Pháo) với tới được sau khi tăng giá chống câu giờ.",
+  "max": 12,
   "resetOnUse": true,
   "gain": {
    "normalMove": 1,
@@ -146,35 +147,40 @@
   "transformMoveGivesEnergy": false
  },
  "transform": {
-  "_v02": "v0.2: bỏ Mã cờ tướng (dư thừa); thêm Tốt ⚡4, Kim Tướng ⚡5, Đam ⚡5. Sông là rào cản tuyệt đối cho biến hình: ô đích phải CÙNG môi trường (nước/đất) với ô xuất phát, đường trượt không băng qua ô khác môi trường — NGOẠI LỆ DUY NHẤT: Pháo bay được qua sông.",
+  "_v02": "v0.2: bỏ Mã cờ tướng (dư thừa); thêm Tốt, Kim Tướng, Đam. Sông là rào cản tuyệt đối cho biến hình: ô đích phải CÙNG môi trường (nước/đất) với ô xuất phát, đường trượt không băng qua ô khác môi trường — NGOẠI LỆ DUY NHẤT: Pháo bay được qua sông.",
+  "_v03": "v0.3: thêm Tốt vua (cờ vua) + TÁI CÂN BẰNG GIÁ chống câu giờ tích ⚡: hình trượt không giới hạn (Tượng/Xe/Pháo) lên ⚡12, Mã lên ⚡8, Kim/Đam lên ⚡6, hai hình Tốt ⚡5 (không còn hình giá 4). Trần thanh ⚡ đồng thời nâng lên 12 (xem energy.max).",
   "tiers": {
+   "tot-vua": {
+    "name": "Tốt (cờ vua)",
+    "cost": 5
+   },
    "tot": {
     "name": "Tốt (cờ tướng)",
-    "cost": 4
+    "cost": 5
    },
    "kim": {
     "name": "Kim Tướng (Shogi)",
-    "cost": 5
+    "cost": 6
    },
    "dam": {
     "name": "Đam (cờ đam)",
-    "cost": 5
+    "cost": 6
    },
    "ma-co-vua": {
     "name": "Mã (cờ vua)",
-    "cost": 6
+    "cost": 8
    },
    "tuong_CONFIRM": {
     "name": "Tượng (cờ vua — đi chéo không giới hạn)",
-    "cost": 6
+    "cost": 12
    },
    "xe": {
     "name": "Xe",
-    "cost": 9
+    "cost": 12
    },
    "phao": {
     "name": "Pháo (cờ tướng)",
-    "cost": 9
+    "cost": 12
    }
   },
   "ignoresRank": true,
@@ -289,9 +295,11 @@
    "fireBreath": {
     "uses": 1,
     "shape": "2 chế độ: Vây quanh — 8 ô xung quanh Rồng; Đường thẳng — 4 ô liên tiếp theo 1 trong 4 hướng ngang/dọc, bắt đầu từ ô kề Rồng (ra ngoài bàn thì cắt ngắn)",
-    "effect": "TIÊU DIỆT ngay mọi quân trên các ô bị thiêu (thường + thần thú, cả hai phe, trừ chính Rồng; trừ quân đang được bảo hộ Phượng)",
+    "effect": "TIÊU DIỆT ngay mọi quân trên các ô bị thiêu (thường + thần thú, cả hai phe, trừ chính Rồng; trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Rùa phe mình)",
     "breaksIce": true,
-    "lineRange": 4
+    "lineRange": 4,
+    "burnTurns": 2,
+    "_v03_burn": "v0.3: các ô ĐẤT trúng lửa tiếp tục CHÁY trong burnTurns lượt (đếm theo ply, giảm ở cuối mỗi lượt đi, ô mới cháy không bị trừ ngay trong lượt phun). Quân BƯỚC VÀO ô đang cháy bị tiêu diệt ngay khi vào (trừ quân được bảo vệ tuyệt đối và trừ chính ngọn lửa không hại quân đã đứng sẵn khi lửa tắt). Ô nước/sông không cháy. Vùng dâng nước của Thương Long DẬP TẮT mọi ô cháy trong phạm vi dâng."
    }
   },
   "phuong-hoang": {
@@ -306,7 +314,7 @@
    "summonRevive": {
     "target": "1 quân thường đã mất của phe mình (tùy chọn khi triệu hồi)",
     "spawn": "bất kỳ ô trống thuộc nửa bàn phe mình, trừ ô sông",
-    "guard": "quân hồi sinh bất khả xâm phạm (không bị ăn, không bị tiêu diệt diện rộng) chừng nào Phượng hoàng còn trên bàn — Phượng rời bàn là bảo hộ mất ngay"
+    "guard": "quân hồi sinh được BẢO VỆ TUYỆT ĐỐI (cùng chuẩn với hào quang Rùa v0.3: không bị ăn, không bị tiêu diệt bởi bất kỳ hiệu ứng nào — lửa Rồng, đóng băng sông, vùng diệt/dâng nước Thương Long, tan băng, nước rút, ô cháy — và không bị aura đóng băng của Ma Mút giữ chân) chừng nào Phượng hoàng còn trên bàn — Phượng rời bàn là bảo hộ mất ngay"
    }
   },
   "t-rex": {
@@ -330,19 +338,19 @@
    "spawn": "tế đàn phe mình HOẶC ô trống kề hang phe mình",
    "summonPush": {
     "radius": 1,
-    "effect": "khi xuất hiện: mọi quân (thường + thần thú, cả hai phe) trong 8 ô xung quanh bị đẩy ra xa Rùa 1 ô, đẩy dây chuyền; ô đích không hợp lệ (ngoài bàn / sông với quân không biết bơi / hang) thì quân đó đứng yên và chuỗi sau nó dừng"
+    "effect": "v0.3: khi xuất hiện CHỈ đẩy quân ĐỊCH trong 8 ô xung quanh ra xa Rùa 1 ô, đẩy dây chuyền (quân mình đứng yên và là vật cản chặn chuỗi đẩy); ô đích không hợp lệ (ngoài bàn / sông với quân không biết bơi / hang) thì quân đó đứng yên và chuỗi sau nó dừng"
    },
-   "aura": "quân thường phe mình ở 8 ô kề Rùa không bị ĂN trực tiếp (đi thường / biến hình / thần thú ăn / ăn chuỗi / nhảy Đam) — không chống tiêu diệt diện rộng"
+   "aura": "v0.3 — BẢO VỆ TUYỆT ĐỐI: mọi quân ĐỒNG MINH (thường + thần thú, trừ chính con Rùa) đứng trong 8 ô quanh Rùa thì KHÔNG THỂ BỊ TIÊU DIỆT bởi bất cứ thứ gì — ăn trực tiếp (thường + thần thú), lửa Rồng (cả ô cháy kéo dài), đóng băng sông Ma Mút, vùng diệt + dâng nước Thương Long, tan băng, nước rút, ô cháy — và KHÔNG bị aura đóng băng giữ chân của Ma Mút. Quân rời vùng hoặc Rùa rời bàn thì mất bảo vệ ngay."
   },
   "thuong-long": {
    "move": {
     "type": "immobile"
    },
    "spawn": "ô giữa (hàng 5) của một nhánh sông chưa đóng băng, ô trống",
-   "killZone": "mọi quân KHÁC (thường + thần thú, cả hai phe, không ngoại lệ trừ bảo hộ Phượng) đứng trên bất kỳ ô nào của NHÁNH SÔNG nó đang ở đều bị tiêu diệt — kiểm tra khi nó xuất hiện và sau mọi hành động",
+   "killZone": "mọi quân KHÁC (thường + thần thú, cả hai phe, không ngoại lệ trừ BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng / hào quang Rùa) đứng trên bất kỳ ô nào của NHÁNH SÔNG nó đang ở đều bị tiêu diệt — kiểm tra khi nó xuất hiện và sau mọi hành động",
    "flood": {
     "uses": 1,
-    "effect": "các ô ĐẤT kề (8 hướng) với các ô sông của nhánh nó ở thành nước tới khi nó rời bàn; các ô đó thuộc vùng diệt của nó"
+    "effect": "các ô ĐẤT kề (8 hướng) với các ô sông của nhánh nó ở thành nước tới khi nó rời bàn; các ô đó thuộc vùng diệt của nó. v0.3: vùng dâng nước DẬP TẮT mọi ô cháy trong phạm vi dâng (quân trên ô bị ngập vẫn bị vùng nước diệt như thường, trừ bảo vệ tuyệt đối)"
    },
    "diesIfBranchFrozen": true
   },
@@ -359,19 +367,21 @@
    "freezeRiver": {
     "uses": 1,
     "target": "1 nhánh sông L hoặc R",
-    "effect": "TIÊU DIỆT mọi quân đang trên các ô sông của nhánh (cả hai phe, gồm thần thú và Chuột — trừ bảo hộ Phượng); nhánh thành băng tới khi Ma Mút rời bàn hoặc bị lửa phá",
+    "effect": "TIÊU DIỆT mọi quân đang trên các ô sông của nhánh (cả hai phe, gồm thần thú và Chuột — trừ BẢO VỆ TUYỆT ĐỐI: bảo hộ Phượng / hào quang Rùa); nhánh thành băng tới khi Ma Mút rời bàn hoặc bị lửa phá",
     "onMelt": "quân không biết bơi đang đứng trên băng bị loại"
    },
    "freezeAura": {
     "radius": 1,
-    "effect": "quân ĐỊCH đứng kề (8 ô) Ma Mút bị đóng băng: không có nước đi chừng nào còn kề (trạng thái theo vị trí hiện tại)"
+    "effect": "quân ĐỊCH đứng kề (8 ô) Ma Mút bị đóng băng: không có nước đi chừng nào còn kề (trạng thái theo vị trí hiện tại). v0.3: quân được BẢO VỆ TUYỆT ĐỐI (hào quang Rùa / bảo hộ Phượng) MIỄN NHIỄM aura này"
    }
   }
  },
  "winConditions": {
   "normalPieceEntersEnemyDen": true,
   "opponentHasNoNormalPieces": true,
-  "opponentHasNoLegalAction": true,
+  "_v03_pass": "v0.3: BỎ luật 'hết nước đi là thua'. Phe tới lượt mà có 0 hành động hợp lệ thì TỰ ĐỘNG BỎ QUA LƯỢT (hành động 'pass' — vẫn chạy đủ xử lý cuối lượt); đếm pass liên tiếp trong state, đạt passDrawLimit lượt pass liên tiếp thì ván HÒA (hai bên cùng bí nước).",
+  "opponentHasNoLegalAction": false,
+  "passDrawLimit": 6,
   "turnLimit_CONFIRM": {
    "turnsPerSide": 100,
    "score": "tổng cấp quân thường còn lại",

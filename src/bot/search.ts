@@ -18,11 +18,13 @@
 import {
   applyAction,
   denOwnerAt,
+  isAbsolutelyProtected,
   legendDef,
   legalActions,
   otherSide,
   pieceAt,
   pieceDef,
+  posKey,
   CONVERT_ENERGY_COST,
   SPIRIT_MAX,
   type Action,
@@ -128,6 +130,46 @@ function orderActions(state: GameState, actions: Action[]): Action[] {
     .map((x) => x.a);
 }
 
+/**
+ * Ô CHÁY (v0.3): hành động này có đưa quân của phe đang đi vào ô đang cháy
+ * (tự sát — quân bị thiêu ngay khi vào) không. Quân được BẢO VỆ TUYỆT ĐỐI
+ * (hào quang Rùa / bảo hộ Phượng) đứng trên ô cháy vô sự nên không tính.
+ * Kỹ năng/hiến tế không di chuyển quân nên không xét.
+ */
+function isBurnSuicidal(state: GameState, a: Action): boolean {
+  if (state.burning.length === 0) return false;
+  const burn = new Set(state.burning.map((b) => posKey(b.c, b.r)));
+  const hitsBurn = (c: number, r: number): boolean => burn.has(posKey(c, r));
+  switch (a.type) {
+    case 'move': {
+      const mover = pieceAt(state, a.from.c, a.from.r);
+      if (!mover || isAbsolutelyProtected(state, mover)) return false;
+      const cells = a.path && a.path.length > 0 ? a.path : [a.to];
+      return cells.some((p) => hitsBurn(p.c, p.r));
+    }
+    case 'transform': {
+      const mover = pieceAt(state, a.from.c, a.from.r);
+      if (!mover || isAbsolutelyProtected(state, mover)) return false;
+      return hitsBurn(a.to.c, a.to.r);
+    }
+    case 'summon':
+      // Thần thú xuất hiện trên ô cháy cũng bị thiêu (nó không tự bảo vệ mình).
+      return hitsBurn(a.at.c, a.at.r);
+    default:
+      return false;
+  }
+}
+
+/**
+ * Loại các nước TỰ ĐI VÀO Ô CHÁY khỏi danh sách ứng viên của bot (v0.3) —
+ * bot không bao giờ tự bước vào lửa, trừ khi MỌI nước đều là nước cháy
+ * (khi đó giữ nguyên danh sách để bot vẫn có nước đi).
+ */
+function burnSafeActions(state: GameState, actions: Action[]): Action[] {
+  const safe = actions.filter((a) => !isBurnSuicidal(state, a));
+  return safe.length > 0 ? safe : actions;
+}
+
 /** Negamax + alpha-beta. Trả điểm cho phe đang tới lượt ở `state`. Ném TIMEOUT khi hết giờ. */
 function negamax(
   state: GameState,
@@ -141,7 +183,11 @@ function negamax(
   ctx.nodes += 1;
   if ((ctx.nodes & 1023) === 0 && Date.now() > ctx.deadline) throw TIMEOUT;
   const actions = legalActions(state);
-  if (actions.length === 0) return -(WIN_SCORE - state.ply); // hết nước đi = thua (GDD §8)
+  if (actions.length === 0) {
+    // v0.3: bí nước KHÔNG còn là thua — phe đó BỎ QUA LƯỢT (pass), ván chạy
+    // tiếp (hòa nếu pass liên tiếp đạt giới hạn — engine tự chốt winner).
+    return -negamax(applyAction(state, { type: 'pass' }), depth - 1, -beta, -alpha, ctx);
+  }
   let best = -Infinity;
   for (const a of orderActions(state, actions)) {
     const v = -negamax(applyAction(state, a), depth - 1, -beta, -alpha, ctx);
@@ -198,7 +244,8 @@ function shallowRoot(state: GameState, actions: Action[]): RootResult {
 
 /** Đào sâu lặp 1→maxDepth; giữ kết quả của độ sâu HOÀN THÀNH gần nhất khi hết giờ. */
 function rootSearch(state: GameState, maxDepth: number, ctx: SearchCtx): RootResult {
-  const actions = legalActions(state);
+  // Nút gốc là nước THẬT của bot: loại nước tự đi vào ô cháy (v0.3).
+  const actions = burnSafeActions(state, legalActions(state));
   let completed: RootResult | null = null;
   for (let d = 1; d <= maxDepth; d++) {
     try {
@@ -248,7 +295,8 @@ function applyConverts(state: GameState, k: number): GameState {
 /**
  * Chọn nước đi cho phe đang tới lượt trong `state` theo mức `levelKey`.
  * Trả BotTurnPlan (đổi ⚡ trước nếu có + hành động chính), hoặc null nếu ván đã
- * kết thúc / không còn hành động hợp lệ.
+ * kết thúc. v0.3: phe bí nước (0 hành động hợp lệ) nhận kế hoạch PASS thay vì
+ * null — ván không bao giờ treo vì bot bí nước.
  */
 export function chooseBotTurn(
   state: GameState,
@@ -263,11 +311,15 @@ export function chooseBotTurn(
   const maxThinkMs = opts.maxThinkMs ?? BOT_MAX_THINK_MS;
 
   const actions = legalActions(state);
-  if (actions.length === 0) return null;
+  if (actions.length === 0) {
+    return { converts: 0, action: { type: 'pass' }, value: 0, depth: 0, nodes: 0 };
+  }
 
-  // Nhánh ngẫu nhiên theo mức: chọn một hành động hợp lệ bất kỳ (không kèm đổi ⚡).
+  // Nhánh ngẫu nhiên theo mức: chọn một hành động hợp lệ bất kỳ (không kèm đổi
+  // ⚡) — vẫn tránh nước tự đi vào ô cháy như nhánh tìm kiếm (v0.3).
   if (randomness > 0 && rng() < randomness) {
-    const a = actions[Math.floor(rng() * actions.length)]!;
+    const pool = burnSafeActions(state, actions);
+    const a = pool[Math.floor(rng() * pool.length)]!;
     return { converts: 0, action: a, value: 0, depth: 0, nodes: 0 };
   }
 

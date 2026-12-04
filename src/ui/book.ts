@@ -103,7 +103,7 @@ export function createBook(): BookModal {
       <div class="book-head">
         <i data-lucide="book-open" class="bk-ic"></i>
         <h3>CẨM NANG QUÂN CỜ</h3>
-        <span class="book-sub">Luật &amp; năng lực đầy đủ — bản v0.2</span>
+        <span class="book-sub">Luật &amp; năng lực đầy đủ — bản v0.3</span>
         <button class="icon-btn book-close" type="button" aria-label="Đóng cẩm nang"><i data-lucide="x"></i></button>
       </div>
       <div class="book-tabs" role="tablist">

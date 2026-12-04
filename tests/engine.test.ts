@@ -289,7 +289,10 @@ describe('thắng / thua (GDD §8)', () => {
     expect(s2.winner).toEqual({ winner: 'm', reason: 'no-pieces' });
   });
 
-  it('phe tới lượt không còn nước đi hợp lệ thì thua (no-moves)', () => {
+  // v0.3 (mục B): bí nước KHÔNG còn là thua — luật cũ "no-moves" bị gỡ khỏi
+  // win.ts; phe bí nước TỰ ĐỘNG BỎ QUA LƯỢT (hành động 'pass' trong apply,
+  // test đầy đủ ở tests/v030.test.ts), 6 pass liên tiếp mới hòa.
+  it('phe tới lượt không còn nước đi hợp lệ thì CHƯA thua (v0.3: pass thay cho thua no-moves)', () => {
     // Chuột Xanh ở góc (0,10) bị Sư tử Đỏ (1,10) và Hổ Đỏ (0,9) vây — không đi đâu được
     const s = stateWith(
       [
@@ -300,7 +303,8 @@ describe('thắng / thua (GDD §8)', () => {
       'm',
     );
     expect(legalActions(s)).toHaveLength(0);
-    expect(getWinner(s)).toEqual({ winner: 'o', reason: 'no-moves' });
+    expect(getWinner(s)).toBeNull();
+    expect(s.winner).toBeNull();
   });
 
   it('hết 100 lượt mỗi bên thì tính tổng cấp: cao hơn thắng, bằng nhau hòa', () => {

@@ -7,10 +7,15 @@
 // chuyền khi xuất hiện; Rồng phun lửa thiêu diệt 8 ô. Mọi hệ quả dây chuyền
 // (vùng diệt, tan băng, nước rút…) xử lý trên một BẢN NHÁP (draft) nội bộ rồi
 // chốt thành state mới ở transition().
+// v0.3: CHUẨN BẢO VỆ TUYỆT ĐỐI thống nhất (protectedInDraft = bảo hộ Phượng ∨
+// hào quang Rùa) cho MỌI hiệu ứng tiêu diệt; Rùa chỉ đẩy quân địch; Ô CHÁY kéo
+// dài của lửa Rồng (burning + burnEntryCheck + dập lửa bằng dâng nước); hành
+// động 'pass' khi bí nước + hòa sau PASS_DRAW_LIMIT pass liên tiếp.
 
 import {
   isImmobilized,
   isWaterCell,
+  legalActions,
   movesForPiece,
   transformMovesForPiece,
 } from './moves';
@@ -30,6 +35,7 @@ import {
   ENERGY_MAX,
   ENERGY_MAX_GAIN_PER_TURN,
   FLYER_LEGENDS,
+  PASS_DRAW_LIMIT,
   SPIRIT_CAPTURE_BONUS,
   SPIRIT_CAPTURE_MIN_RANK,
   SPIRIT_MAX,
@@ -95,6 +101,11 @@ interface Draft {
   /** Năng lượng phe hành động đã thực cộng từ nguồn bị trần +3/lượt (đi/ăn). */
   gained: number;
   cappedGainUsed: number;
+  /**
+   * v0.3: khóa "c,r" các ô VỪA cháy trong hành động này (lửa Rồng) — các ô này
+   * KHÔNG bị trừ lượt cháy ở transition() của chính hành động tạo ra chúng.
+   */
+  freshBurn: Set<string>;
 }
 
 function makeDraft(state: GameState): Draft {
@@ -126,6 +137,7 @@ function makeDraft(state: GameState): Draft {
     })),
     gained: 0,
     cappedGainUsed: 0,
+    freshBurn: new Set<string>(),
   };
 }
 
@@ -163,6 +175,42 @@ function guardedInDraft(d: Draft, piece: PieceState): boolean {
     piece.guardedById !== undefined &&
     d.pieces.some((p) => p.id === piece.guardedById)
   );
+}
+
+/** Hào quang Rùa xét TRÊN DRAFT (v0.3): có Rùa cổ đại ĐỒNG MINH (khác chính quân này) trong 8 ô quanh không. */
+function auraProtectedInDraft(d: Draft, piece: PieceState): boolean {
+  return d.pieces.some(
+    (p) =>
+      p.id !== piece.id &&
+      p.kind === 'legend' &&
+      p.slug === 'rua-co-dai' &&
+      p.side === piece.side &&
+      Math.max(Math.abs(p.c - piece.c), Math.abs(p.r - piece.r)) <= 1,
+  );
+}
+
+/**
+ * CHUẨN BẢO VỆ TUYỆT ĐỐI trên draft (v0.3) — bản trên-draft của
+ * moves.isAbsolutelyProtected: bảo hộ Phượng HOẶC hào quang Rùa. Mọi hiệu ứng
+ * tiêu diệt trong apply.ts (lửa, vùng diệt, dâng nước, đóng băng sông, tan
+ * băng, nước rút, ô cháy) đều phải miễn trừ quân qua hàm này.
+ */
+function protectedInDraft(d: Draft, piece: PieceState): boolean {
+  return guardedInDraft(d, piece) || auraProtectedInDraft(d, piece);
+}
+
+/**
+ * Ô CHÁY (v0.3): một quân VỪA THAY ĐỔI VỊ TRÍ tới ô đang cháy (đi thường, biến
+ * hình, bay/nhảy đáp, bị đẩy vào, xuất hiện…) thì bị tiêu diệt NGAY khi vào —
+ * trừ quân được BẢO VỆ TUYỆT ĐỐI (đứng trên ô cháy vô sự). Gọi sau MỌI thay
+ * đổi vị trí trong draft; quân bị diệt ở đây vào lostPieces như tiêu diệt
+ * diện rộng (không đền ⚡, không cộng tài nguyên cho ai).
+ */
+function burnEntryCheck(d: Draft, piece: PieceState): void {
+  if (!d.pieces.some((p) => p.id === piece.id)) return;
+  if (!d.burning.some((b) => b.c === piece.c && b.r === piece.r)) return;
+  if (protectedInDraft(d, piece)) return;
+  destroyPiece(d, piece);
 }
 
 /** Cộng năng lượng thuộc diện trần +3/lượt của phe hành động (đi thường / ăn quân). */
@@ -209,7 +257,7 @@ function meltBranch(d: Draft, branch: RiverBranch): void {
   for (const p of [...d.pieces]) {
     if (!cells.some(({ c, r }) => c === p.c && r === p.r)) continue;
     if (canSurviveWater(p)) continue;
-    if (guardedInDraft(d, p)) continue; // bảo hộ Phượng chống cả hệ quả tan băng
+    if (protectedInDraft(d, p)) continue; // bảo vệ tuyệt đối chống cả hệ quả tan băng
     destroyPiece(d, p);
   }
 }
@@ -226,9 +274,11 @@ function legendLeave(d: Draft, legend: PieceState): void {
       .filter((f) => f.legendId === legend.id)
       .flatMap((f) => [...f.cells]);
     d.floods = d.floods.filter((f) => f.legendId !== legend.id);
-    // Thương long khác đang bơi trong vùng nước vừa rút thì bị mắc cạn.
+    // Thương long khác đang bơi trong vùng nước vừa rút thì bị mắc cạn
+    // (trừ khi được bảo vệ tuyệt đối — nước rút cũng không diệt được nó).
     for (const p of [...d.pieces]) {
       if (p.kind !== 'legend' || p.slug !== 'thuong-long') continue;
+      if (protectedInDraft(d, p)) continue;
       if (!removedCells.includes(posKey(p.c, p.r))) continue;
       const stillWater = d.floods.some((f) => f.cells.includes(posKey(p.c, p.r)));
       if (!stillWater && terrainAt(p.c, p.r) !== 'song') {
@@ -287,7 +337,7 @@ function applyMosasaurZones(state: GameState, d: Draft): void {
   if (zones.length === 0) return;
   const victims = d.pieces.filter(
     (p) =>
-      !guardedInDraft(d, p) &&
+      !protectedInDraft(d, p) &&
       zones.some((z) => z.ownerId !== p.id && z.cells.has(posKey(p.c, p.r))),
   );
   for (const v of victims) {
@@ -334,6 +384,16 @@ function transition(
     }
   }
 
+  // Ô cháy (v0.3): cuối mỗi lượt đi, mọi ô cháy TỪ TRƯỚC giảm 1 ply, về 0 thì
+  // tắt; ô VỪA cháy trong chính hành động này (freshBurn) chưa bị trừ.
+  const burning = d.burning
+    .map((b) =>
+      d.freshBurn.has(posKey(b.c, b.r))
+        ? b
+        : { ...b, turnsLeft: b.turnsLeft - 1 },
+    )
+    .filter((b) => b.turnsLeft > 0);
+
   // Kiệt sức: giữ quân của đối thủ + quân không còn trên bàn bị loại; cộng quân vừa biến hình.
   const exhausted = state.exhausted.filter((id) => {
     const p = d.pieces.find((x) => x.id === id);
@@ -356,7 +416,10 @@ function transition(
     pieces: d.pieces,
     energy: d.energy,
     spirit: d.spirit,
-    burning: d.burning,
+    burning,
+    // Mọi hành động THẬT đều reset bộ đếm pass liên tiếp; riêng 'pass' được
+    // applyPass ghi đè tăng dần sau khi transition trả về.
+    consecutivePasses: 0,
     floods: d.floods,
     frozen: d.frozen,
     frozenBy: d.frozenBy,
@@ -440,6 +503,9 @@ function applyMove(state: GameState, action: MoveAction): GameState {
         }
         dp.c = cell.c;
         dp.r = cell.r;
+        // Ô cháy: đáp vào ô đang cháy giữa chuỗi → T-Rex bị thiêu, chuỗi dừng.
+        burnEntryCheck(d, dp);
+        if (!d.pieces.some((p) => p.id === dp.id)) break;
       }
       afterLegendArrives(d, dp);
       return transition(state, d);
@@ -458,11 +524,13 @@ function applyMove(state: GameState, action: MoveAction): GameState {
       }
       dp.c = action.to.c;
       dp.r = action.to.r;
+      burnEntryCheck(d, dp); // ô cháy: đáp vào ô đang cháy thì bị thiêu ngay
       afterLegendArrives(d, dp);
       return transition(state, d);
     }
     dp.c = action.to.c;
     dp.r = action.to.r;
+    burnEntryCheck(d, dp); // ô cháy: đáp vào ô đang cháy thì bị thiêu ngay
     afterLegendArrives(d, dp);
     return transition(state, d);
   }
@@ -475,6 +543,7 @@ function applyMove(state: GameState, action: MoveAction): GameState {
   }
   dp.c = action.to.c;
   dp.r = action.to.r;
+  burnEntryCheck(d, dp); // ô cháy: bước vào ô đang cháy thì bị thiêu ngay
   return transition(state, d);
 }
 
@@ -530,6 +599,7 @@ function applyTransform(state: GameState, action: TransformAction): GameState {
   if (target) captureNormal(d, target, false);
   dp.c = action.to.c;
   dp.r = action.to.r;
+  burnEntryCheck(d, dp); // ô cháy: biến hình đáp vào ô đang cháy thì bị thiêu ngay
   return transition(state, d, piece.id);
 }
 
@@ -548,9 +618,12 @@ function canBePushedInto(state: GameState, d: Draft, piece: PieceState, c: numbe
 }
 
 /**
- * Đẩy lùi dây chuyền khi Rùa xuất hiện (v0.2): theo từng hướng trong 8 hướng,
- * dãy quân LIỀN KỀ từ ô kề Rùa trở ra bị đẩy ra xa 1 ô; xử lý từ ngoài vào trong —
- * quân nào có ô đích không hợp lệ thì đứng yên và chuỗi phía sau nó dừng lại.
+ * Đẩy lùi dây chuyền khi Rùa xuất hiện (v0.2; v0.3 CHỈ ĐẨY QUÂN ĐỊCH): theo
+ * từng hướng trong 8 hướng, dãy quân ĐỊCH LIỀN KỀ từ ô kề Rùa trở ra bị đẩy ra
+ * xa 1 ô; quân ĐỒNG MINH đứng yên và đóng vai VẬT CẢN — chuỗi đẩy dừng trước
+ * nó. Xử lý từ ngoài vào trong — quân nào có ô đích không hợp lệ thì đứng yên
+ * và chuỗi phía sau nó dừng lại. Quân địch bị đẩy vào ô đang cháy thì bị
+ * thiêu ngay (trừ bảo vệ tuyệt đối của chính phe nó).
  */
 function turtleSummonPush(state: GameState, d: Draft, turtle: PieceState): void {
   const DIRS8: readonly (readonly [number, number])[] = [
@@ -564,6 +637,7 @@ function turtleSummonPush(state: GameState, d: Draft, turtle: PieceState): void 
     while (inBounds(c, r)) {
       const p = draftPieceAt(d, c, r);
       if (!p) break;
+      if (p.side === turtle.side) break; // v0.3: quân mình không bị đẩy — vật cản
       ray.push(p);
       c += dc;
       r += dr;
@@ -573,6 +647,7 @@ function turtleSummonPush(state: GameState, d: Draft, turtle: PieceState): void 
       if (!canBePushedInto(state, d, p, p.c + dc, p.r + dr)) break;
       p.c += dc;
       p.r += dr;
+      burnEntryCheck(d, p); // bị đẩy vào ô đang cháy → thiêu ngay (trừ bảo vệ tuyệt đối)
     }
   }
 }
@@ -632,10 +707,15 @@ function applySummon(state: GameState, action: SummonAction): GameState {
   };
   d.pieces.push(legend);
 
-  // Rùa cổ đại: đẩy lùi dây chuyền mọi quân trong 8 ô xung quanh ngay khi xuất hiện.
+  // Rùa cổ đại: đẩy lùi dây chuyền các quân ĐỊCH trong 8 ô xung quanh ngay khi xuất hiện.
   if (action.species === 'rua-co-dai') {
     turtleSummonPush(state, d, legend);
   }
+
+  // Thần thú xuất hiện ngay trên ô đang cháy (vd tế đàn bị lửa Rồng đốt trước
+  // đó) thì bị thiêu ngay như mọi quân bước vào — Rùa tự bảo vệ đồng minh chứ
+  // không tự bảo vệ mình nên cũng không ngoại lệ.
+  burnEntryCheck(d, legend);
 
   // Phượng hoàng: hồi sinh quân đã chọn — nhận bảo hộ Phượng GẮN VỚI CHÍNH
   // con Phượng này (v0.2.1): bảo hộ còn chừng nào Phượng còn trên bàn.
@@ -649,7 +729,7 @@ function applySummon(state: GameState, action: SummonAction): GameState {
       n += 1;
       id = `${side}:${slug}:hs${n}`;
     }
-    d.pieces.push({
+    const revived: PieceState = {
       id,
       slug,
       side,
@@ -657,7 +737,11 @@ function applySummon(state: GameState, action: SummonAction): GameState {
       c: action.revive.at.c,
       r: action.revive.at.r,
       guardedById: legend.id,
-    });
+    };
+    d.pieces.push(revived);
+    // Quân hồi sinh mang bảo hộ Phượng (bảo vệ tuyệt đối) nên đứng trên ô
+    // cháy cũng vô sự — vẫn qua kiểm tra chung cho thống nhất.
+    burnEntryCheck(d, revived);
   }
   return transition(state, d);
 }
@@ -767,10 +851,10 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       }
       // Thiêu diệt TỨC THÌ mọi quân trên các ô bị thiêu (thường + thần thú, cả
       // hai phe, trừ chính Rồng — ô của Rồng không bao giờ nằm trong vùng lửa —
-      // và trừ quân đang được bảo hộ Phượng).
+      // và trừ quân được BẢO VỆ TUYỆT ĐỐI: bảo hộ Phượng / hào quang Rùa).
       for (const { c, r } of fireCells) {
         const occ = draftPieceAt(d, c, r);
-        if (occ && !guardedInDraft(d, occ)) destroyPiece(d, occ);
+        if (occ && !protectedInDraft(d, occ)) destroyPiece(d, occ);
       }
       // Lửa vẫn phá băng: có ô sông đóng băng trong vùng lửa → tan băng cả
       // nhánh đó (kèm hệ quả tan băng: quân không biết bơi đứng trên băng bị loại).
@@ -782,6 +866,22 @@ function applySkill(state: GameState, action: SkillAction): GameState {
           melted.add(branch);
           meltBranch(d, branch);
         }
+      }
+      // v0.3 — Ô CHÁY KÉO DÀI: các ô ĐẤT trúng lửa tiếp tục cháy
+      // fireBreath.burnTurns ply (xem transition để biết cách đếm ngược).
+      // Ô sông/ô nước không cháy (nước dập ngay); quân được bảo vệ tuyệt đối
+      // đang đứng trên ô vẫn vô sự — ô cháy chỉ diệt quân BƯỚC VÀO sau này.
+      const burnTurns = legendDetailNumber('rong', 'fireBreath', 'burnTurns') ?? 2;
+      const stNow = draftAsState(state, d);
+      for (const { c, r } of fireCells) {
+        if (terrainAt(c, r) === 'song') continue;
+        if (isWaterCell(stNow, c, r)) continue;
+        const key = posKey(c, r);
+        d.burning = [
+          ...d.burning.filter((b) => posKey(b.c, b.r) !== key),
+          { c, r, owner: legend.side, turnsLeft: burnTurns },
+        ];
+        d.freshBurn.add(key);
       }
       break;
     }
@@ -804,12 +904,14 @@ function applySkill(state: GameState, action: SkillAction): GameState {
         }
       }
       // Mọi quân đang đứng trên các ô bị dâng bị tiêu diệt ngay (không ngoại lệ
-      // trừ bảo hộ Phượng) — sau đó vùng diệt ở transition() giữ các ô này "nóng".
+      // trừ BẢO VỆ TUYỆT ĐỐI) — sau đó vùng diệt ở transition() giữ các ô này "nóng".
       for (const key of cellKeys) {
         const [c, r] = key.split(',').map(Number) as [number, number];
         const occ = draftPieceAt(d, c, r);
-        if (occ && !guardedInDraft(d, occ)) destroyPiece(d, occ);
+        if (occ && !protectedInDraft(d, occ)) destroyPiece(d, occ);
       }
+      // v0.3: nước dâng DẬP TẮT mọi ô cháy trong phạm vi dâng.
+      d.burning = d.burning.filter((b) => !cellKeys.has(posKey(b.c, b.r)));
       d.floods = [...d.floods, { legendId: legend.id, cells: [...cellKeys] }];
       break;
     }
@@ -817,11 +919,11 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       useSkill('dong-bang-song');
       const branch = action.branch!;
       // TIÊU DIỆT mọi quân đang trên các ô sông của nhánh (cả hai phe, gồm thần
-      // thú và Chuột — không ngoại lệ trừ bảo hộ Phượng), rồi nhánh thành băng.
+      // thú và Chuột — không ngoại lệ trừ BẢO VỆ TUYỆT ĐỐI), rồi nhánh thành băng.
       const cells = riverCells(branch);
       for (const p of [...d.pieces]) {
         if (!cells.some(({ c, r }) => c === p.c && r === p.r)) continue;
-        if (guardedInDraft(d, p)) continue;
+        if (protectedInDraft(d, p)) continue;
         destroyPiece(d, p);
       }
       d.frozen[branch] = true;
@@ -835,10 +937,32 @@ function applySkill(state: GameState, action: SkillAction): GameState {
 }
 
 /**
+ * BỎ QUA LƯỢT (v0.3): chỉ hợp lệ khi phe đang tới lượt có 0 hành động hợp lệ.
+ * Chạy qua transition() như một hành động thật — trừ tồn tại thần thú của phe
+ * vừa "đi", đếm ngược ô cháy, vùng diệt Thương Long, linh khí thụ động cho phe
+ * kế… đều chạy đủ — rồi tăng bộ đếm pass liên tiếp; đạt PASS_DRAW_LIMIT thì
+ * ván HÒA với lý do 'pass-draw' (hai bên cùng bí nước).
+ */
+function applyPass(state: GameState): GameState {
+  if (legalActions(state).length > 0) {
+    throw new Error('Chỉ bỏ qua lượt được khi không còn nước đi hợp lệ nào.');
+  }
+  const d = makeDraft(state);
+  const next = transition(state, d);
+  const passes = state.consecutivePasses + 1;
+  const withPasses: GameState = { ...next, consecutivePasses: passes };
+  if (passes >= PASS_DRAW_LIMIT && !withPasses.winner) {
+    return { ...withPasses, winner: { winner: 'draw', reason: 'pass-draw' } };
+  }
+  return withPasses;
+}
+
+/**
  * Áp dụng một hành động. Ném Error nếu hành động không hợp lệ
  * (ván đã kết thúc, không có quân ở ô đi, chưa tới lượt, ô đích không đi được,
  * quân bị đứng im, thiếu năng lượng/linh khí, hình dạng/loài/kỹ năng sai…).
  * Riêng 'convert' là thao tác miễn phí: không đổi lượt, gọi nhiều lần được.
+ * 'pass' (v0.3) chỉ hợp lệ khi phe tới lượt không còn hành động hợp lệ nào.
  */
 export function applyAction(state: GameState, action: Action): GameState {
   if (state.winner) throw new Error('Ván đã kết thúc, không đi thêm được.');
@@ -855,5 +979,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       return applySkill(state, action);
     case 'convert':
       return applyConvert(state, action);
+    case 'pass':
+      return applyPass(state);
   }
 }

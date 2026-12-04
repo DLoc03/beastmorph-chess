@@ -21,7 +21,14 @@ export const posKey = (c: number, r: number): string => `${c},${r}`;
 /** Chế độ luật: 'classic' = chỉ Cờ Thú gốc (GĐ1); 'beastmorph' = đầy đủ (GĐ2+). */
 export type GameMode = 'classic' | 'beastmorph';
 
-export type WinReason = 'den' | 'no-pieces' | 'no-moves' | 'turn-limit';
+export type WinReason =
+  | 'den'
+  | 'no-pieces'
+  /** @deprecated v0.2 trở về trước: hết nước đi là thua. v0.3 thay bằng pass + hòa (xem 'pass-draw'). */
+  | 'no-moves'
+  | 'turn-limit'
+  /** v0.3: hai bên cùng bí nước — đạt giới hạn lượt pass liên tiếp (winConditions.passDrawLimit). */
+  | 'pass-draw';
 
 export interface WinnerInfo {
   winner: Side | 'draw';
@@ -46,9 +53,10 @@ export interface PieceState {
   /**
    * Chỉ quân thường được Phượng hoàng hồi sinh: id của con Phượng hoàng đã hồi
    * sinh quân này (v0.2.1 — thay cơ chế đếm ply của v0.2). Quân được BẢO HỘ
-   * PHƯỢNG — không thể bị ăn và miễn nhiễm tiêu diệt diện rộng — CHỪNG NÀO con
-   * Phượng đó còn trên bàn; Phượng rời bàn (hết tồn tại / bị tiêu diệt) là bảo
-   * hộ mất ngay (xem moves.isPhoenixGuarded).
+   * PHƯỢNG — CHUẨN BẢO VỆ TUYỆT ĐỐI (v0.3 thống nhất với hào quang Rùa, xem
+   * moves.isAbsolutelyProtected): không thể bị tiêu diệt bởi bất cứ thứ gì và
+   * miễn nhiễm aura đóng băng của Ma Mút — CHỪNG NÀO con Phượng đó còn trên
+   * bàn; Phượng rời bàn (hết tồn tại / bị tiêu diệt) là bảo hộ mất ngay.
    */
   guardedById?: string;
   /** Chỉ bá chủ: số lần đã dùng từng kỹ năng, theo khóa kỹ năng (vd 'phun-lua'). */
@@ -61,16 +69,19 @@ export interface PieceState {
 }
 
 /**
- * @deprecated v0.1 — v0.2 đã XÓA cơ chế ô cháy theo thời gian (Rồng phun lửa nay
- * thiêu diệt tức thì 8 ô xung quanh). GameState.burning luôn rỗng ở v0.2; giữ
- * interface + field để UI (đợt 2 sẽ dọn) vẫn biên dịch.
+ * Ô CHÁY (v0.3 — khôi phục và định nghĩa lại từ cơ chế đã bỏ ở v0.2): các ô ĐẤT
+ * trúng lửa Rồng tiếp tục cháy `fireBreath.burnTurns` lượt; đếm theo PLY, giảm ở
+ * cuối mỗi lượt đi (ô vừa cháy trong hành động hiện tại chưa bị trừ ngay).
+ * Quân BƯỚC VÀO ô đang cháy bị tiêu diệt ngay khi vào — trừ quân được BẢO VỆ
+ * TUYỆT ĐỐI (hào quang Rùa / bảo hộ Phượng). Vùng dâng nước của Thương Long
+ * dập tắt ô cháy trong phạm vi dâng.
  */
 export interface BurningCell {
   c: number;
   r: number;
   /** Phe sở hữu ngọn lửa (phe của Rồng đã phun). */
   owner: Side;
-  /** Số lượt CỦA ĐỐI THỦ còn lại trước khi lửa tắt (đếm ngược cuối mỗi lượt đối thủ). */
+  /** Số ply nữa lửa còn cháy (đếm ngược ở cuối mỗi lượt đi). */
   turnsLeft: number;
 }
 
@@ -138,8 +149,13 @@ export interface GameState {
    * nguồn cho kỹ năng Hồi sinh của Phượng hoàng.
    */
   lostPieces: Readonly<Record<Side, readonly string[]>>;
-  /** @deprecated v0.1 — v0.2 luôn rỗng (bỏ ô cháy); giữ để UI biên dịch. */
+  /** Các ô ĐẤT đang cháy vì lửa Rồng (v0.3) — xem BurningCell. */
   burning: readonly BurningCell[];
+  /**
+   * v0.3: số lượt BỎ QUA (pass) LIÊN TIẾP tính tới hiện tại — reset về 0 khi có
+   * bất kỳ hành động thật nào; đạt PASS_DRAW_LIMIT thì ván hòa ('pass-draw').
+   */
+  consecutivePasses: number;
   /** Các vùng nước dâng đang hoạt động (Thương long) — xem FloodState. */
   floods: readonly FloodState[];
   /**
@@ -245,8 +261,18 @@ export interface ConvertAction {
 }
 
 /**
+ * BỎ QUA LƯỢT (v0.3): chỉ hợp lệ khi phe đang tới lượt có 0 hành động hợp lệ
+ * (legalActions rỗng). Vẫn chạy đầy đủ xử lý cuối lượt như một hành động thật
+ * (trừ tồn tại thần thú, đếm ngược ô cháy, vùng diệt Thương Long…) và tăng
+ * bộ đếm pass liên tiếp; KHÔNG xuất hiện trong legalActions.
+ */
+export interface PassAction {
+  type: 'pass';
+}
+
+/**
  * Union hành động của engine. GĐ1 có 'move'; GĐ2 thêm 'transform';
- * GĐ3 thêm 'summon' | 'sacrifice' | 'skill' | 'convert' — API không đổi.
+ * GĐ3 thêm 'summon' | 'sacrifice' | 'skill' | 'convert'; v0.3 thêm 'pass'.
  */
 export type Action =
   | MoveAction
@@ -254,7 +280,8 @@ export type Action =
   | SummonAction
   | SacrificeAction
   | SkillAction
-  | ConvertAction;
+  | ConvertAction
+  | PassAction;
 
 export function otherSide(side: Side): Side {
   return side === 'm' ? 'o' : 'm';
@@ -294,6 +321,7 @@ export function createInitialState(mode: GameMode = 'classic'): GameState {
     summonedSpecies: { m: [], o: [] },
     lostPieces: { m: [], o: [] },
     burning: [],
+    consecutivePasses: 0,
     floods: [],
     frozenBy: { L: null, R: null },
     frozenTurns: {},

@@ -23,13 +23,14 @@ export const DESCRIPTIONS: Record<string, string> = {
 export const LEGEND_SKILLS: Record<string, string[]> = {
   rong: [
     'Bay thẳng tối đa 3 ô, bay qua mọi vật cản; chỉ đáp xuống ô đất (không đáp sông, không vào hang).',
-    'Phun lửa (1 lần, chọn 1 trong 2 chế độ): VÂY QUANH — thiêu diệt NGAY mọi quân trong 8 ô xung quanh; ĐƯỜNG THẲNG — thiêu 4 ô liên tiếp theo 1 trong 4 hướng ngang/dọc, bắt đầu từ ô kề Rồng. Quân thường lẫn thần thú, của CẢ HAI PHE (trừ quân đang có bảo hộ Phượng).',
+    'Phun lửa (1 lần, chọn 1 trong 2 chế độ): VÂY QUANH — thiêu diệt NGAY mọi quân trong 8 ô xung quanh; ĐƯỜNG THẲNG — thiêu 4 ô liên tiếp theo 1 trong 4 hướng ngang/dọc, bắt đầu từ ô kề Rồng. Quân thường lẫn thần thú, của CẢ HAI PHE (trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Rùa của phe nó).',
+    'Ô CHÁY KÉO DÀI (v0.3): các ô đất trúng lửa tiếp tục cháy 2 lượt — quân nào BƯỚC VÀO ô đang cháy bị tiêu diệt ngay khi vào (trừ quân được bảo vệ tuyệt đối). Nước dâng của Thương Long dập tắt được ô cháy.',
     'Lửa phun trúng nhánh sông đang đóng băng sẽ phá băng cả nhánh.',
   ],
   'phuong-hoang': [
     'Bay thẳng tối đa 3 ô, bay qua mọi vật cản; chỉ đáp xuống ô đất.',
     'Triệu hồi kèm hồi sinh (tùy chọn): chọn 1 quân thường đã mất của mình, đặt vào bất kỳ ô trống thuộc nửa bàn phe mình, trừ ô sông.',
-    'Quân hồi sinh nhận BẢO HỘ PHƯỢNG: không thể bị ăn và miễn nhiễm tiêu diệt diện rộng CHỪNG NÀO Phượng hoàng còn trên bàn — Phượng rời bàn (hết tồn tại hoặc bị tiêu diệt) là bảo hộ mất ngay.',
+    'Quân hồi sinh nhận BẢO HỘ PHƯỢNG — chuẩn BẢO VỆ TUYỆT ĐỐI như hào quang Rùa: không thể bị tiêu diệt bởi bất cứ thứ gì (ăn trực tiếp, lửa Rồng, đóng băng sông, vùng diệt/dâng nước Thương Long, tan băng, nước rút, ô cháy) và không bị aura đóng băng của Ma Mút giữ chân — CHỪNG NÀO Phượng hoàng còn trên bàn; Phượng rời bàn là bảo hộ mất ngay.',
   ],
   't-rex': [
     'Trượt tối đa 2 ô theo cả 8 hướng (ngang, dọc và chéo), bị chặn bởi quân trên đường.',
@@ -38,24 +39,25 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
   'rua-co-dai': [
     'Không di chuyển — thuần phòng thủ.',
     'Xuất hiện ở tế đàn mình hoặc ô trống kề hang mình.',
-    'ĐẨY LÙI DÂY CHUYỀN khi xuất hiện: mọi quân (cả hai phe, kể cả thần thú) trong 8 ô xung quanh bị đẩy ra xa Rùa 1 ô; ô đích không hợp lệ (ngoài bàn, sông với quân không biết bơi, hang) thì quân đó đứng yên và chuỗi phía sau dừng.',
-    'Hào quang: quân thường phe mình ở 8 ô kề Rùa không bị ĂN trực tiếp (đi thường, biến hình, thần thú ăn, ăn chuỗi, nhảy Đam) — nhưng không chống được tiêu diệt diện rộng (phun lửa, dâng nước, đóng băng sông).',
+    'ĐẨY LÙI DÂY CHUYỀN khi xuất hiện: CHỈ đẩy quân ĐỊCH trong 8 ô xung quanh ra xa Rùa 1 ô (quân mình đứng yên và chặn chuỗi đẩy); ô đích không hợp lệ (ngoài bàn, sông với quân không biết bơi, hang) thì quân đó đứng yên và chuỗi phía sau dừng.',
+    'HÀO QUANG BẢO VỆ TUYỆT ĐỐI (v0.3): mọi quân ĐỒNG MINH (thường + thần thú, trừ chính Rùa) đứng trong 8 ô quanh Rùa thì KHÔNG THỂ BỊ TIÊU DIỆT bởi bất cứ thứ gì — ăn trực tiếp, lửa Rồng và ô cháy, đóng băng sông Ma Mút, vùng diệt + dâng nước Thương Long, tan băng, nước rút — và không bị aura đóng băng của Ma Mút giữ chân. Rời vùng hoặc Rùa rời bàn là mất bảo vệ ngay.',
   ],
   'thuong-long': [
     'Không di chuyển. Xuất hiện ở ô giữa (hàng 5) của một nhánh sông chưa đóng băng.',
-    'VÙNG DIỆT: mọi quân KHÁC (quân thường lẫn thần thú, cả hai phe, không ngoại lệ trừ bảo hộ Phượng) đứng trên bất kỳ ô nào của nhánh sông nó đang ở đều bị tiêu diệt — kiểm tra ngay khi nó xuất hiện và sau mọi hành động.',
-    'Dâng nước (1 lần): các ô đất kề (8 hướng) với các ô sông của nhánh nó ở trở thành nước thuộc vùng diệt, tới khi nó rời bàn.',
+    'VÙNG DIỆT: mọi quân KHÁC (quân thường lẫn thần thú, cả hai phe, không ngoại lệ trừ BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng / hào quang Rùa) đứng trên bất kỳ ô nào của nhánh sông nó đang ở đều bị tiêu diệt — kiểm tra ngay khi nó xuất hiện và sau mọi hành động.',
+    'Dâng nước (1 lần): các ô đất kề (8 hướng) với các ô sông của nhánh nó ở trở thành nước thuộc vùng diệt, tới khi nó rời bàn. Nước dâng DẬP TẮT mọi ô cháy trong phạm vi dâng.',
     'Nếu nhánh sông của nó bị đóng băng (Ma mút) thì nó cũng bị tiêu diệt như mọi quân trên sông.',
   ],
   'ma-mut-bang': [
     'Trượt thẳng (ngang/dọc) tối đa 2 ô; đi được trên sông đã đóng băng; không xuống sông chưa đóng băng, không vào hang.',
-    'Đóng băng sông (1 lần): TIÊU DIỆT mọi quân đang trên các ô sông của nhánh được chọn (cả hai phe, gồm thần thú và Chuột), rồi nhánh đó thành băng tới khi Ma mút rời bàn hoặc bị lửa phá. Khi băng tan, quân không biết bơi đang đứng trên băng bị loại.',
-    'AURA BĂNG: quân địch đứng kề (8 ô) Ma mút bị đóng băng — không có nước đi chừng nào còn đứng kề nó.',
+    'Đóng băng sông (1 lần): TIÊU DIỆT mọi quân đang trên các ô sông của nhánh được chọn (cả hai phe, gồm thần thú và Chuột — trừ quân được BẢO VỆ TUYỆT ĐỐI), rồi nhánh đó thành băng tới khi Ma mút rời bàn hoặc bị lửa phá. Khi băng tan, quân không biết bơi đang đứng trên băng bị loại (trừ bảo vệ tuyệt đối).',
+    'AURA BĂNG: quân địch đứng kề (8 ô) Ma Mút bị đóng băng — không có nước đi chừng nào còn đứng kề nó. Quân được BẢO VỆ TUYỆT ĐỐI (hào quang Rùa / bảo hộ Phượng) miễn nhiễm aura này.',
   ],
 };
 
 /** Tên ngắn của từng hình dạng biến hình (tên đầy đủ + mốc ⚡ lấy từ rules.json). */
 export const TRANSFORM_SHORT_NAMES: Record<string, string> = {
+  'tot-vua': 'Tốt vua (cờ vua)',
   tot: 'Tốt (cờ tướng)',
   kim: 'Kim Tướng (Shogi)',
   dam: 'Đam (cờ đam)',
@@ -67,6 +69,7 @@ export const TRANSFORM_SHORT_NAMES: Record<string, string> = {
 
 /** Ký hiệu (glyph) của từng hình biến hình — dùng cho huy hiệu trên token + Cẩm nang. */
 export const TRANSFORM_GLYPHS: Record<string, string> = {
+  'tot-vua': '♟',
   tot: '兵',
   kim: '金',
   dam: '⛂',
@@ -76,8 +79,10 @@ export const TRANSFORM_GLYPHS: Record<string, string> = {
   phao: '炮',
 };
 
-/** Cách đi của từng hình dạng biến hình, theo luật v0.2. */
+/** Cách đi của từng hình dạng biến hình, theo luật v0.2 + v0.3. */
 export const TRANSFORM_MOVES: Record<string, string> = {
+  'tot-vua':
+    'Đi THẲNG về phía địch 1 ô vào ô TRỐNG (không ăn thẳng); ĂN CHÉO về phía trước 1 ô. Không đi 2 ô, không bắt qua đường, không phong cấp.',
   tot: 'Tiến thẳng 1 ô về phía địch; khi quân đã sang nửa bàn địch thì đi thêm được 1 ô ngang.',
   kim: 'Bước 1 ô theo 6 hướng: tiến thẳng, 2 chéo trước, 2 ngang, lùi thẳng (không đi 2 chéo sau).',
   dam: 'Đi thường: bước chéo 1 ô tới ô trống. Ăn: nhảy qua đầu quân địch ở ô chéo kề, đáp xuống ô trống ngay phía sau nó.',

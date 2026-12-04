@@ -430,7 +430,11 @@ describe('D1 — Rồng', () => {
     expect(s2.pieces.some((p) => p.slug === 'ho')).toBe(true); // ngoài vùng lửa
     expect(s2.lostPieces.o).toEqual(expect.arrayContaining(['voi', 'cho']));
     expect(s2.lostPieces.m).toContain('meo');
-    expect(s2.burning).toEqual([]); // v0.2: không còn ô cháy theo thời gian
+    // v0.3 (mục D): các ô ĐẤT trúng lửa TIẾP TỤC CHÁY 2 ply — 8 ô quanh (4,5)
+    // đều là đất nên cả 8 ô cháy với turnsLeft = 2 (v0.2 khẳng định burning rỗng).
+    expect(s2.burning).toHaveLength(8);
+    expect(s2.burning.every((b) => b.turnsLeft === 2)).toBe(true);
+    expect(s2.burning.some((b) => b.c === 4 && b.r === 4)).toBe(true);
   });
 
   it('phun lửa phá băng: ô sông đóng băng trong 8 ô → tan cả nhánh, quân không bơi trên băng bị loại', () => {
@@ -1016,14 +1020,18 @@ describe('D5 — Rùa Cổ Đại', () => {
     expect(targets(s, 4, 9)).toEqual([]);
   });
 
-  it('xuất hiện: đẩy mọi quân trong 8 ô xung quanh ra xa 1 ô, đẩy DÂY CHUYỀN', () => {
+  // v0.3 (mục A1): đẩy khi triệu hồi CHỈ đẩy quân ĐỊCH — quân mình đứng yên.
+  // (Bản v0.2 đẩy cả quân mình: Sói Xanh ở (2,8) bị đẩy ra (3,7); nay Sói là
+  // quân ĐỊCH mới bị đẩy, còn Báo Xanh kề Rùa phải đứng yên tại chỗ.)
+  it('xuất hiện: đẩy CHỈ quân địch trong 8 ô xung quanh ra xa 1 ô, đẩy DÂY CHUYỀN; quân mình đứng yên', () => {
     const s = lstate(
       [
         ['voi', 'm', 8, 10],
         ['voi', 'o', 8, 0],
         ['cho', 'o', 2, 9], // kề phải — bị đẩy sang (3,9)…
         ['meo', 'o', 3, 9], // …và Mèo bị đẩy tiếp sang (4,9) theo dây chuyền
-        ['soi', 'm', 2, 8], // kề chéo — bị đẩy ra (3,7)
+        ['soi', 'o', 2, 8], // địch kề chéo — bị đẩy ra (3,7)
+        ['bao', 'm', 1, 8], // quân MÌNH ngay trên tế đàn — v0.3: KHÔNG bị đẩy
       ],
       [],
       'm',
@@ -1034,6 +1042,7 @@ describe('D5 — Rùa Cổ Đại', () => {
     expect(piece(s2, 3, 9).slug).toBe('cho');
     expect(piece(s2, 4, 9).slug).toBe('meo');
     expect(piece(s2, 3, 7).slug).toBe('soi');
+    expect(piece(s2, 1, 8).slug).toBe('bao'); // đồng minh đứng yên
   });
 
   it('đẩy: ô đích không hợp lệ (ngoài bàn) → quân đứng yên; thần thú cũng bị đẩy', () => {
@@ -1071,7 +1080,10 @@ describe('D5 — Rùa Cổ Đại', () => {
     expect(piece(s2, 1, 8).slug).toBe('ho');
   });
 
-  it('hào quang: quân mình kề Rùa không bị ĂN trực tiếp (thường/biến hình/thần thú/ăn chuỗi/nhảy Đam) nhưng vẫn bị diện rộng', () => {
+  // v0.3 (mục A2): hào quang nâng thành BẢO VỆ TUYỆT ĐỐI — chặn cả ăn trực
+  // tiếp LẪN tiêu diệt diện rộng (bản v0.2 chỉ chặn ăn trực tiếp, lửa Rồng
+  // vẫn thiêu được Chó kề Rùa; nay Chó SỐNG qua lửa).
+  it('hào quang BẢO VỆ TUYỆT ĐỐI: quân mình kề Rùa không bị ăn trực tiếp VÀ không bị diện rộng thiêu', () => {
     const s = lstate(
       [
         ...SPARE,
@@ -1117,7 +1129,8 @@ describe('D5 — Rùa Cổ Đại', () => {
         (p) => `${p.c},${p.r}`,
       ),
     ).not.toContain('4,8');
-    // Diện rộng thì KHÔNG bảo vệ: Rồng Đỏ phun lửa thiêu cả Chó đang kề Rùa
+    // v0.3: diện rộng CŨNG bị chặn — Rồng Đỏ phun lửa, Chó kề Rùa vẫn SỐNG
+    // (ô (4,8) vẫn bốc cháy kéo dài nhưng Chó đứng trên đó vô sự).
     const fireState = lstate(
       [...SPARE, ['cho', 'm', 4, 8]],
       [
@@ -1132,7 +1145,8 @@ describe('D5 — Rùa Cổ Đại', () => {
       skill: 'phun-lua',
       mode: 'vung-quanh',
     });
-    expect(burned.pieces.some((p) => p.slug === 'cho')).toBe(false);
+    expect(burned.pieces.some((p) => p.slug === 'cho')).toBe(true);
+    expect(burned.burning.some((b) => b.c === 4 && b.r === 8)).toBe(true);
   });
 });
 
@@ -1209,15 +1223,17 @@ describe('D6 — T-Rex', () => {
   });
 
   it('ăn chuỗi cả thần thú địch ở mắt xích sau', () => {
-    // Mắt xích 1 phải là THẦN THÚ (Ma Mút): nếu là quân thường thì nó sẽ được
-    // hào quang của Rùa (mắt xích 2, đứng kề ô đáp) bảo vệ — hào quang chỉ bảo
-    // vệ quân thường, không bảo vệ thần thú.
+    // v0.3: hào quang Rùa nay bảo vệ TUYỆT ĐỐI cả THẦN THÚ đồng minh — nếu
+    // mắt xích 2 là Rùa địch đứng kề ô đáp 1 thì Ma Mút (mắt xích 1) được bảo
+    // vệ tuyệt đối và chuỗi gãy ngay từ đầu. Vì vậy mắt xích 2 đổi thành
+    // PHƯỢNG HOÀNG (không có hào quang) để giữ nguyên ý đồ test: T-Rex ăn
+    // chuỗi 2 thần thú địch liên tiếp.
     const s = lstate(
       SPARE,
       [
         ['t-rex', 'm', 4, 8],
         ['ma-mut-bang', 'o', 4, 6], // mắt xích 1 (trượt thẳng 2 ô)
-        ['rua-co-dai', 'o', 5, 5], // mắt xích 2 (chéo kề ô đáp 1)
+        ['phuong-hoang', 'o', 5, 5], // mắt xích 2 (chéo kề ô đáp 1)
       ],
       'm',
     );
@@ -1227,7 +1243,7 @@ describe('D6 — T-Rex', () => {
     expect(chain).toBeDefined();
     const s2 = applyAction(s, chain!);
     expect(s2.pieces.some((p) => p.slug === 'ma-mut-bang')).toBe(false);
-    expect(s2.pieces.some((p) => p.slug === 'rua-co-dai')).toBe(false);
+    expect(s2.pieces.some((p) => p.slug === 'phuong-hoang')).toBe(false);
     expect(piece(s2, 5, 5).slug).toBe('t-rex');
   });
 });
