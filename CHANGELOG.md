@@ -2,6 +2,35 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.2.2] — 2026-12-04
+
+Bản vá thao tác chạm trên mobile (chủ dự án báo sau khi chơi thử v0.2.1
+trên điện thoại: mỗi lần chạm vào quân, drawer thông tin dạng bottom sheet
+hiện lên che bàn → không chọn quân để đi/biến hình được):
+
+1. **Mobile (≤820px): tap quân = thao tác chơi thuần** — chọn quân mình,
+   hiện nước đi, bấm ô đích đi/ăn, mở menu biến hình… — drawer KHÔNG còn
+   tự mở ở bất kỳ đường tap nào (chọn quân mình, bấm quân không thuộc
+   lượt, chế độ xem tĩnh). Nhận diện viewport bằng
+   `matchMedia('(max-width: 820px)')` — cùng ngưỡng với CSS.
+2. **Xem thông tin trên mobile bằng 2 đường mới:** (a) **NHẤN GIỮ ~450ms**
+   trên một quân bất kỳ → mở drawer của quân đó; hủy khi nhả sớm hoặc
+   ngón di chuyển quá 10px (bắt đầu kéo), và cú click theo sau bị nuốt
+   đúng 1 lần nên không chọn/đi quân ngoài ý muốn; (b) nút **"Thông tin"**
+   (icon info) trong thanh tác vụ — chỉ hiện trên mobile khi đang có quân
+   được chọn — mở drawer của quân đang chọn. Đóng drawer xong chơi tiếp
+   bình thường.
+3. **Thẻ thần thú:** tap của thẻ vốn không mở drawer (tap = bắt đầu luồng
+   triệu hồi / toast thiếu 🔮) nên giữ nguyên; bổ sung **nhấn giữ trên thẻ
+   khả dụng/thiếu 🔮** ở mobile để xem drawer thông tin thần thú (click
+   theo sau bị nuốt, không chạy nhầm luồng triệu hồi).
+4. **Desktop giữ nguyên 100%:** tap quân vẫn mở drawer song song với lựa
+   chọn đi như trước; nhấn giữ không tồn tại trên desktop.
+5. Chặn menu ngữ cảnh/bong bóng iOS khi nhấn giữ trong bàn cờ ở mobile;
+   dòng hướng dẫn ở màn hình mở đầu cập nhật theo hành vi mới.
+6. Test: +8 test (tests/v022-mobile.test.ts) — toàn bộ 208/208 PASS,
+   không sửa test cũ nào.
+
 ## [0.2.1] — 2026-12-04
 
 Bản vá theo phản hồi chơi thử sau v0.2.0 (engine + UI trong một đợt):

@@ -40,7 +40,7 @@ import {
   type WinReason,
 } from '../engine';
 import { BotClient, type BotLevelKey, type BotTurnPlan } from '../bot/client';
-import type { BoardView } from './board';
+import { isMobileViewport, type BoardView } from './board';
 import { elementName, pieceName, rules } from './rules';
 import { createSummonFx } from './summonfx';
 import { createCustomAudio } from './audio';
@@ -140,6 +140,7 @@ export function createGame(view: BoardView): GameController {
   const skillbar = $('skillbar');
   const summonbar = $('summonbar');
   const tfBtn = $('tfBtn') as HTMLButtonElement | null;
+  const infoBtn = $('infoBtn') as HTMLButtonElement | null;
   const tfmenu = $('tfmenu');
   const convertBtn = $('convertBtn') as HTMLButtonElement | null;
   const sndBtn = $('sndBtn') as HTMLButtonElement | null;
@@ -240,6 +241,12 @@ export function createGame(view: BoardView): GameController {
    * (chưa chọn chế độ thì chỉ hiện nút "Phun lửa"); null = chưa mở lựa chọn.
    */
   let fireChoice: Pos | null = null;
+  /**
+   * v0.2.2: mốc thời gian (Date.now) mà các cú click vào thẻ thần thú bị NUỐT —
+   * đặt khi NHẤN GIỮ thẻ thần thú trên mobile vừa mở drawer thông tin, để cú
+   * click theo sau pointerup không chạy tiếp luồng triệu hồi / toast.
+   */
+  let legendLpSwallowUntil = 0;
   /** Khóa ván đã phát tiếng thắng/thua (tránh phát lại mỗi lần render). */
   let endSoundKey: string | null = null;
 
@@ -342,6 +349,15 @@ export function createGame(view: BoardView): GameController {
           : 'Biến hình: đi 1 nước theo cách của hình đã chọn (⚡ về 0 sau khi dùng)';
   }
 
+  // ——— Nút "Thông tin" (v0.2.2): đường xem drawer THAY THẾ trên mobile ———
+  // Mobile tap quân không tự mở drawer nữa (bottom sheet che bàn); khi đang
+  // có quân được chọn thì hiện nút này trong thanh tác vụ để mở drawer của
+  // đúng quân đang chọn. Desktop drawer đã tự mở khi chọn quân nên nút ẩn.
+  function refreshInfoBtn(): void {
+    if (!infoBtn) return;
+    infoBtn.hidden = !(selected && isMobileViewport());
+  }
+
   function refreshConvertBtn(): void {
     if (!convertBtn) return;
     const cost = rules.spirit.gain.convertEnergyToSpirit.energy;
@@ -361,6 +377,46 @@ export function createGame(view: BoardView): GameController {
           : state.energy[state.turn] < cost
             ? `Cần ⚡${cost} để đổi 1 linh khí`
             : 'Đổi 2 năng lượng lấy 1 linh khí — thao tác miễn phí, không tốn lượt';
+  }
+
+  /**
+   * v0.2.2: nhấn giữ (~450ms) trên thẻ thần thú ở mobile → mở drawer thông
+   * tin thần thú đó. Tap thường của thẻ KHÔNG mở drawer (tap = bắt đầu luồng
+   * triệu hồi / toast thiếu 🔮 như cũ ở mọi viewport) nên chỉ cần thêm đường
+   * nhấn giữ này cho mobile; cú click theo sau khi nhấn giữ bị nuốt qua
+   * `legendLpSwallowUntil`. Hủy khi nhả sớm / di chuyển quá ngưỡng / rời thẻ.
+   */
+  function armLegendLongPress(
+    slot: HTMLButtonElement,
+    slug: string,
+    side: Side,
+  ): void {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let ox = 0;
+    let oy = 0;
+    const cancel = (): void => {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    };
+    slot.addEventListener('pointerdown', (e) => {
+      if (!isMobileViewport()) return;
+      ox = e.clientX;
+      oy = e.clientY;
+      cancel();
+      timer = setTimeout(() => {
+        timer = null;
+        legendLpSwallowUntil = Date.now() + 700;
+        view.drawer.open(slug, side);
+      }, 450);
+    });
+    slot.addEventListener('pointermove', (e) => {
+      if (timer !== null && Math.hypot(e.clientX - ox, e.clientY - oy) > 10) {
+        cancel();
+      }
+    });
+    slot.addEventListener('pointerup', cancel);
+    slot.addEventListener('pointercancel', cancel);
+    slot.addEventListener('pointerleave', cancel);
   }
 
   // ——— Thanh thần thú NGANG (v0.2): 6 ô theo phe đang tới lượt ———
@@ -411,7 +467,9 @@ export function createGame(view: BoardView): GameController {
         slot.classList.add('lack');
         st.textContent = `thiếu ${lack}🔮`;
         slot.disabled = !!state.winner || animating || botThinking;
+        armLegendLongPress(slot, slug, side);
         slot.addEventListener('click', () => {
+          if (Date.now() < legendLpSwallowUntil) return; // vừa nhấn giữ xem thông tin
           showToast(
             `Chưa đủ 🔮 để triệu hồi ${def.name} — còn thiếu ${lack}🔮 (đang có ${state.spirit[side]}🔮).`,
           );
@@ -420,7 +478,11 @@ export function createGame(view: BoardView): GameController {
         slot.classList.add('avail');
         st.textContent = 'khả dụng';
         slot.disabled = !!state.winner || animating || botThinking;
-        slot.addEventListener('click', () => startSummonTargeting(slug));
+        armLegendLongPress(slot, slug, side);
+        slot.addEventListener('click', () => {
+          if (Date.now() < legendLpSwallowUntil) return; // vừa nhấn giữ xem thông tin
+          startSummonTargeting(slug);
+        });
       }
       legendSlots.appendChild(slot);
     }
@@ -682,6 +744,7 @@ export function createGame(view: BoardView): GameController {
     renderTurn();
     renderEnergy();
     refreshTfBtn();
+    refreshInfoBtn();
     refreshConvertBtn();
     renderLegendBar();
     renderSkillbar();
@@ -1391,6 +1454,7 @@ export function createGame(view: BoardView): GameController {
       fireChoice = null;
       closeTfMenu();
       refreshTfBtn();
+      refreshInfoBtn();
       renderSkillbar();
     },
     transformTargetsFor: (c, r, form) =>
@@ -1522,6 +1586,18 @@ export function createGame(view: BoardView): GameController {
     }
     openTfMenu();
   });
+  // v0.2.2: nút Thông tin (mobile) — mở drawer của quân đang chọn
+  infoBtn?.addEventListener('click', () => {
+    if (selected) view.drawer.open(selected.slug, selected.side);
+  });
+  // Xoay máy / đổi kích thước qua ngưỡng 820px → tính lại nút Thông tin ngay
+  try {
+    window
+      .matchMedia('(max-width: 820px)')
+      .addEventListener('change', () => refreshInfoBtn());
+  } catch {
+    /* môi trường không hỗ trợ matchMedia.addEventListener — bỏ qua */
+  }
   convertBtn?.addEventListener('click', doConvert);
   $('skipBtn')?.addEventListener('click', () => fx.skip());
   const slowBtn = $('slowBtn') as HTMLButtonElement | null;

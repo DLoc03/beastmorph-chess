@@ -398,6 +398,8 @@ header{position:static}
   padding:10px;margin:2px auto 10px;max-width:calc(100vw - 24px);align-self:center;
   border:1px solid rgba(var(--h),.5);border-radius:10px;background:rgba(4,14,22,.75);box-shadow:0 0 16px rgba(var(--h),.25)}
 #boardbar .bb-sep{width:1px;align-self:stretch;background:rgba(var(--h),.35)}
+/* v0.2.2: nút Thông tin (chỉ hiện trên mobile khi đang chọn quân — game.ts lo ẩn/hiện) */
+#infoBtn svg{width:15px;height:15px;vertical-align:-2px;margin-right:2px}
 #logpanel{order:5;position:static;left:auto;top:auto;width:min(680px,94vw);margin:4px auto 20px}
 @media(max-width:1100px){#legendPanel{display:flex;flex-direction:column}#logpanel{display:block}}
 
@@ -516,6 +518,9 @@ header{position:static}
      bàn (rotateX + perspective làm mép gần phình ~6% so với bề rộng layout):
      công thức cũ chỉ tính layout nên bàn 360px bị cắt cả 2 bên ~11px. */
   :root{--cell:clamp(26px,calc((100vw - 64px)/9.6),64px)}
+  /* v0.2.2: nhấn giữ quân để xem thông tin — tắt bong bóng "lưu ảnh/copy"
+     của iOS khi giữ ngón trên hình thú */
+  #board{-webkit-touch-callout:none}
   #topbar{gap:8px;padding:8px 10px}
   #topbar .brand{font-size:15px}
   #topbar .chip{font-size:12.5px;padding:6px 10px}

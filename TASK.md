@@ -239,3 +239,22 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
 - [x] VERSION/package/lock/rules.json → 0.2.1; CHANGELOG [0.2.1]; README
       cập nhật 2 điểm luật (bảo hộ Phượng, lửa Rồng 2 chế độ).
 - [x] Push GitHub + phát hành v0.2.1 — XONG 2026-12-04: commit e1effed, CI #9 + Deploy #6 success, trang live đã kiểm chứng (hàng HUD chung + cột trái), Release https://github.com/DLoc03/beastmorph-chess/releases/tag/v0.2.1 (tag trỏ đúng e1effed).
+
+## v0.2.2 — Sửa thao tác chạm mobile (drawer che bàn) — XONG LOCAL 2026-12-04, CHỜ DUYỆT PUSH
+
+- [x] Mobile ≤820px: tap quân không còn tự mở drawer ở mọi đường (chọn
+      quân mình / quân không thuộc lượt / xem tĩnh) — nhận diện bằng
+      matchMedia('(max-width: 820px)') thống nhất với CSS.
+- [x] Nhấn giữ ~450ms trên quân bất kỳ → mở drawer; hủy khi nhả sớm /
+      di chuyển >10px; click theo sau bị nuốt 1 lần; hủy ứng viên kéo.
+- [x] Nút "Thông tin" (icon info) trong thanh tác vụ: hiện ở mobile khi
+      đang chọn quân → mở drawer của quân đang chọn; đóng xong chơi tiếp.
+- [x] Thẻ thần thú: tap giữ nguyên (triệu hồi/toast); thêm nhấn giữ ở
+      mobile trên thẻ khả dụng/thiếu 🔮 để xem thông tin, click sau bị nuốt.
+- [x] Desktop giữ nguyên hành vi (tap vẫn mở drawer); chặn context menu
+      mobile khi nhấn giữ; cập nhật dòng hướng dẫn ở màn hình mở đầu.
+- [x] Test +8 (tests/v022-mobile.test.ts) → 208/208 PASS, build PASS;
+      ảnh kiểm chứng v022-mobile-tap / v022-mobile-info / v022-desktop.
+- [x] VERSION/package/lock/rules.json → 0.2.2; CHANGELOG [0.2.2].
+- [ ] Push GitHub + phát hành v0.2.2 — CHỜ chủ dự án duyệt (đợt này chỉ
+      làm local, không push).

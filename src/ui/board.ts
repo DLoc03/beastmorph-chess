@@ -322,6 +322,20 @@ function prefersReduced(): boolean {
   }
 }
 
+/**
+ * v0.2.2: viewport mobile — CÙNG ngưỡng với CSS (@media(max-width:820px) trong
+ * board.css, nơi drawer biến thành bottom sheet). Trên mobile, tap quân =
+ * thao tác chơi thuần (drawer không tự mở — xem pick()); xem thông tin bằng
+ * nhấn giữ hoặc nút "Thông tin" của game.ts. Desktop giữ hành vi cũ.
+ */
+export function isMobileViewport(): boolean {
+  try {
+    return window.matchMedia('(max-width: 820px)').matches;
+  } catch {
+    return false;
+  }
+}
+
 let activeView: BoardView | null = null;
 
 /**
@@ -490,6 +504,10 @@ export function buildBoard(board: HTMLElement): BoardView {
   // Mặc định (GĐ0): chế độ xem tĩnh — bấm quân thì nâng lên + tô sáng ô kề + mở drawer.
   // Khi game.ts gắn hooks (GĐ1): ô đích lấy từ engine; bấm ô đích (hoặc quân địch trên
   // ô đích) thì đi quân thật qua hooks.onMove; bấm quân không thuộc lượt chỉ mở drawer.
+  // v0.2.2: riêng MOBILE (≤820px) bấm quân KHÔNG mở drawer ở mọi đường trên —
+  // drawer ở mobile là bottom sheet che bàn, chặn thao tác chơi. Xem thông tin
+  // trên mobile: NHẤN GIỮ quân (~450ms, khối riêng bên dưới) hoặc nút "Thông tin"
+  // trong thanh tác vụ (game.ts) khi đang có quân được chọn.
   let gameHooks: BoardGameHooks | null = null;
   let sel: HTMLElement | null = null;
   let selPos: { c: number; r: number } | null = null;
@@ -578,7 +596,9 @@ export function buildBoard(board: HTMLElement): BoardView {
         selPos = { c, r };
         selSide = side;
         tok.classList.add('sel');
-        drawer.open(slug, side);
+        // v0.2.2: mobile KHÔNG tự mở drawer khi chọn quân (bottom sheet che
+        // bàn → không đi/biến hình được). Xem thông tin: nhấn giữ / nút Thông tin.
+        if (!isMobileViewport()) drawer.open(slug, side);
         gameHooks.onSelectionChange?.({ c, r, slug, side });
         for (const t of gameHooks.targetsFor(c, r)) {
           targetKeys.add(posKey(t.c, t.r));
@@ -594,8 +614,9 @@ export function buildBoard(board: HTMLElement): BoardView {
       } else if (slug) {
         gameHooks.onPickDenied?.(slug, side, c, r);
       }
-      // Quân không thuộc lượt đi: chỉ mở drawer xem thông tin, giữ nguyên lựa chọn đi hiện tại
-      if (slug && (side === 'm' || side === 'o')) {
+      // Quân không thuộc lượt đi: desktop mở drawer xem thông tin, giữ nguyên
+      // lựa chọn đi hiện tại; mobile không mở (nhấn giữ để xem — v0.2.2).
+      if (slug && (side === 'm' || side === 'o') && !isMobileViewport()) {
         drawer.open(slug, side);
       }
       return;
@@ -610,7 +631,7 @@ export function buildBoard(board: HTMLElement): BoardView {
     }
     sel = tok;
     tok.classList.add('sel');
-    if (slug && (side === 'm' || side === 'o')) {
+    if (slug && (side === 'm' || side === 'o') && !isMobileViewport()) {
       drawer.open(slug, side);
     }
     for (const [dr, dc] of [
@@ -905,6 +926,64 @@ export function buildBoard(board: HTMLElement): BoardView {
     }
   });
   window.addEventListener('pointercancel', () => endDrag());
+
+  // ===== Nhấn giữ xem thông tin (v0.2.2 — CHỈ mobile ≤820px) =====
+  // Giữ ngón ~450ms trên MỘT QUÂN BẤT KỲ (quân mình / địch / thần thú) → mở
+  // drawer thông tin của quân đó. Hủy khi: nhả tay sớm, ngón di chuyển quá
+  // ngưỡng nhỏ (bắt đầu kéo/lướt), hoặc pointercancel. Khi đã kích hoạt:
+  // hủy ứng viên kéo (cử chỉ này là xem thông tin thuần, ngón di chuyển tiếp
+  // không biến thành kéo quân) và NUỐT cú click theo sau pointerup đúng 1 lần
+  // (suppressClick — cùng cơ chế với kéo–thả) để không chọn/đi quân.
+  const LP_MS = 450;
+  const LP_MOVE_TOLERANCE = 10;
+  let lpTimer: ReturnType<typeof setTimeout> | null = null;
+  let lpOrigin: { x: number; y: number } | null = null;
+
+  function cancelLongPress(): void {
+    if (lpTimer !== null) clearTimeout(lpTimer);
+    lpTimer = null;
+    lpOrigin = null;
+  }
+
+  board.addEventListener('pointerdown', (e) => {
+    if (!isMobileViewport()) return;
+    const tok =
+      tokenAtPoint(e.clientX, e.clientY) ??
+      ((e.target as HTMLElement).closest('.tok') as HTMLElement | null);
+    if (!tok) return;
+    const slug = tok.dataset.piece;
+    const side = tok.dataset.side as Side;
+    if (!slug || (side !== 'm' && side !== 'o')) return;
+    cancelLongPress();
+    lpOrigin = { x: e.clientX, y: e.clientY };
+    lpTimer = setTimeout(() => {
+      lpTimer = null;
+      lpOrigin = null;
+      endDrag();
+      suppressClick = true;
+      setTimeout(() => {
+        suppressClick = false;
+      }, 600);
+      drawer.open(slug, side);
+    }, LP_MS);
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (lpTimer === null || !lpOrigin) return;
+    if (
+      Math.hypot(e.clientX - lpOrigin.x, e.clientY - lpOrigin.y) >
+      LP_MOVE_TOLERANCE
+    ) {
+      cancelLongPress();
+    }
+  });
+  window.addEventListener('pointerup', cancelLongPress);
+  window.addEventListener('pointercancel', cancelLongPress);
+  // Nhấn giữ trên mobile có thể bật menu ngữ cảnh / bong bóng lưu ảnh (iOS) —
+  // chặn riêng trong bàn cờ ở mobile để cử chỉ xem thông tin không bị phá.
+  board.addEventListener('contextmenu', (e) => {
+    if (isMobileViewport()) e.preventDefault();
+  });
+
   // Rê chuột: mờ linh thú ở 2 hàng phía trước ô đang trỏ
   board.addEventListener('pointerover', (e) => {
     const x = (e.target as HTMLElement).closest('.cell') as HTMLElement | null;

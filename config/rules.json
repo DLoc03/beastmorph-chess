@@ -1,6 +1,6 @@
 {
  "_ghi_chu": "Mọi con số cân bằng nằm ở đây. Engine KHÔNG được code cứng các số này. Khóa có hậu tố _CONFIRM là giá trị mặc định tạm, chờ anh Hùng xác nhận.",
- "version": "0.2.1",
+ "version": "0.2.2",
  "board": {
   "cols": 9,
   "rows": 11,
