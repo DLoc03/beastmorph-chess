@@ -113,7 +113,7 @@ describe('chế độ Beastmorph (GĐ2)', () => {
     const menu = $('tfmenu') as HTMLElement;
     expect(menu.hidden).toBe(false);
     const opts = [...menu.querySelectorAll('button.tf-opt')];
-    expect(opts).toHaveLength(5);
+    expect(opts).toHaveLength(7); // v0.2: 7 hình (thêm Tốt/Kim/Đam, bỏ Mã cờ tướng)
     const byText = (t: string) => opts.find((b) => b.textContent?.includes(t))!;
     expect((byText('Mã (cờ vua)') as HTMLButtonElement).disabled).toBe(false);
     expect((byText('Xe') as HTMLButtonElement).disabled).toBe(true); // cần ⚡9

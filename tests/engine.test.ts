@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyAction,
+  BOARD_MAP,
   canCapture,
   createInitialState,
   getWinner,
@@ -47,15 +48,16 @@ function piece(state: GameState, c: number, r: number): PieceState {
 }
 
 describe('thế khai cuộc', () => {
-  it('đủ 16 quân, Xanh (m) đi trước, chưa có người thắng, có 28 nước hợp lệ', () => {
+  it('đủ 16 quân, Xanh (m) đi trước, chưa có người thắng, có 30 nước hợp lệ', () => {
     const s = createInitialState();
     expect(s.pieces).toHaveLength(16);
     expect(s.turn).toBe('m');
     expect(s.winner).toBeNull();
     expect(getWinner(s)).toBeNull();
     // Đếm tay theo startPosition_CONFIRM: Sư tử 3, Hổ 3, Chó 4, Mèo 4,
-    // Chuột 4, Báo 3 (bị núi chặn 1), Sói 3 (bị núi chặn 1), Voi 4 → 28.
-    expect(legalActions(s)).toHaveLength(28);
+    // Chuột 4, Báo 4, Sói 4, Voi 4 → 30. (v0.1 là 28 — Báo/Sói mỗi quân mất 1
+    // nước vì núi ở hàng 7; v0.2 bỏ núi nên mỗi quân thêm lại 1 nước.)
+    expect(legalActions(s)).toHaveLength(30);
   });
 
   it('đi chéo hoặc đi 2 ô đều bị cấm', () => {
@@ -152,11 +154,15 @@ describe('hang', () => {
   });
 });
 
-describe('núi', () => {
-  it('núi chặn: Báo khai cuộc không đi lên ô núi (5,7)', () => {
+describe('bỏ địa hình núi (v0.2 — mục C)', () => {
+  it('bản đồ trong rules.json không còn ô N nào', () => {
+    expect(BOARD_MAP.every((row) => !row.includes('N'))).toBe(true);
+  });
+
+  it('các ô từng là núi nay là đất thường: Báo/Sói khai cuộc đi lên được', () => {
     const s = createInitialState();
-    expect(targetsOf(s, 5, 8)).not.toContain('5,7');
-    expect(targetsOf(s, 3, 8)).not.toContain('3,7'); // Sói cũng bị núi ở (3,7) chặn
+    expect(targetsOf(s, 5, 8)).toContain('5,7'); // ô núi cũ
+    expect(targetsOf(s, 3, 8)).toContain('3,7'); // ô núi cũ
   });
 });
 

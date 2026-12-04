@@ -48,12 +48,13 @@ describe('drawer thông tin quân thường', () => {
     }
     expect(chips.some((t) => t.startsWith('Voi'))).toBe(false);
     expect(chips.some((t) => t.startsWith('Sư tử'))).toBe(false);
-    // Có mục mô tả và biến hình đủ 5 hình dạng
+    // Có mục mô tả và biến hình đủ 7 hình dạng (v0.2: bỏ Mã cờ tướng, thêm Tốt/Kim/Đam)
     expect(drawer.textContent).toContain('Mô tả');
     expect(drawer.textContent).toContain('Biến hình');
-    for (const f of ['Mã cờ vua', 'Mã cờ tướng', 'Tượng cờ vua', 'Xe', 'Pháo cờ tướng']) {
+    for (const f of ['Tốt (cờ tướng)', 'Kim Tướng (Shogi)', 'Đam (cờ đam)', 'Mã cờ vua', 'Tượng cờ vua', 'Xe', 'Pháo cờ tướng']) {
       expect(drawer.textContent).toContain(f);
     }
+    expect(drawer.textContent).not.toContain('Mã cờ tướng');
   });
 
   it('Chuột: danh sách ăn được có Voi (luật đặc biệt) và ghi chú nước/bờ', () => {
@@ -111,8 +112,8 @@ describe('drawer thông tin quân thường', () => {
   });
 });
 
-describe('drawer thông tin bá chủ', () => {
-  it('Rồng: có Uy lực 3, giá 🔮25, tồn tại 3, kỹ năng Phun lửa, khắc chế hệ Băng', () => {
+describe('drawer thông tin thần thú (v0.2)', () => {
+  it('Rồng: Hệ Lửa (nhãn), giá 🔮25, tồn tại 5, Phun lửa diệt 8 ô xung quanh — KHÔNG còn Uy lực/khắc chế', () => {
     const { view } = buildFreshBoard();
     const cell = view.cells[5]![4]!; // ô đất trống ở hàng giữa
     cell.classList.add('occ');
@@ -124,12 +125,15 @@ describe('drawer thông tin bá chủ', () => {
     expect(drawer.querySelector('h2')?.textContent).toBe('Rồng');
     expect(drawer.querySelector('.meta')?.textContent).toContain('Hệ Lửa');
     const stats = [...drawer.querySelectorAll('.stat b')].map((b) => b.textContent);
-    expect(stats).toContain('3'); // Uy lực 3
     expect(stats.some((t) => t?.includes('25'))).toBe(true); // Giá 🔮 25
-    expect(drawer.textContent).toContain('Kỹ năng đặc biệt');
+    expect(stats).toContain('5'); // Tồn tại 5 lượt (v0.2)
+    expect(stats).toContain('Lửa'); // Hệ chỉ còn là nhãn
+    expect(drawer.textContent).toContain('Cách đi & kỹ năng');
     expect(drawer.textContent).toContain('Phun lửa');
-    expect(drawer.textContent).toContain('Khắc chế');
-    expect(drawer.textContent).toContain('Băng');
+    expect(drawer.textContent).toContain('8 ô xung quanh');
+    // v0.2: bỏ hẳn Uy lực và vòng khắc chế hệ
+    expect(drawer.textContent).not.toContain('Uy lực');
+    expect(drawer.textContent).not.toContain('Khắc chế');
     const img = drawer.querySelector('.drawer-art') as HTMLImageElement;
     expect(img.getAttribute('src')).toContain('rong_back_m.png');
   });

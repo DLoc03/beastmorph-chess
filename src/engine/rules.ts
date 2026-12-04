@@ -21,11 +21,10 @@ export interface TransformTierDef {
 
 export interface LegendDef {
   name: string;
+  /** Hệ — v0.2 chỉ còn là NHÃN hiển thị (bỏ khắc chế/Uy lực/đấu). */
   element: string;
-  power: number;
   cost: number;
   lifetime: number;
-  maxCaptures: number;
 }
 
 /** Chi tiết kỹ năng của 1 bá chủ trong legendDetails_CONFIRM (dạng thô, đọc theo khóa). */
@@ -58,7 +57,8 @@ interface EngineConfig {
     ignoresRank: boolean;
     canCaptureLegends: boolean;
     canEnterEnemyDen: boolean;
-    slidersCrossRiverOrMountain: boolean;
+    sameEnvironmentRequired: boolean;
+    phaoFliesOverRiver: boolean;
     exhaustedOwnTurnsAfter: number;
   };
   spirit: {
@@ -81,12 +81,9 @@ interface EngineConfig {
   };
   legends: Record<string, LegendDef>;
   legendCommon: {
-    captureCostsLifetime: number;
     enemyTrapRootsTurns: number;
     flyers: string[];
     lifetimeStartsNextOwnTurn: boolean;
-    duelCountsAsCapture_CONFIRM: boolean;
-    lowerPowerAttackerDies_CONFIRM: boolean;
   };
   legendDetails_CONFIRM: Record<string, LegendDetails>;
   winConditions: {
@@ -180,6 +177,10 @@ export function transformTier(form: string): TransformTierDef | undefined {
 
 /** Biến hình có được ăn bá chủ không (transform.canCaptureLegends = false). */
 export const TRANSFORM_CAN_CAPTURE_LEGENDS = cfg.transform.canCaptureLegends;
+/** v0.2: nước biến hình phải cùng môi trường nước/đất với ô xuất phát (transform.sameEnvironmentRequired = true). */
+export const TRANSFORM_SAME_ENV_REQUIRED = cfg.transform.sameEnvironmentRequired;
+/** v0.2: ngoại lệ duy nhất của rào cản sông — Pháo bay được qua sông (transform.phaoFliesOverRiver = true). */
+export const PHAO_FLIES_OVER_RIVER = cfg.transform.phaoFliesOverRiver;
 /** Biến hình có được vào hang đối phương không (transform.canEnterEnemyDen = false). */
 export const TRANSFORM_CAN_ENTER_ENEMY_DEN = cfg.transform.canEnterEnemyDen;
 /** Số lượt của chủ quân mà quân vừa biến hình bị kiệt sức (transform.exhaustedOwnTurnsAfter = 1). */
@@ -233,31 +234,20 @@ export function legendDetailNumber(
   return typeof cur === 'number' ? cur : undefined;
 }
 
-/** Vòng khắc chế hệ: elements.cycle — hệ đứng sau khắc hệ đứng trước nó trong mảng. */
-export const ELEMENT_CYCLE: readonly string[] = cfg.elements.cycle;
-
+/** Tên hiển thị của một hệ (v0.2: hệ chỉ còn là nhãn, không còn khắc chế). */
 export function elementName(key: string): string {
   return cfg.elements.names[key] ?? key;
 }
 
-/** Hệ `a` có KHẮC hệ `b` không (a đứng ngay sau b trong vòng: Lửa→Băng→Nước→Đất→Lửa). */
-export function elementBeats(a: string, b: string): boolean {
-  const i = ELEMENT_CYCLE.indexOf(a);
-  const j = ELEMENT_CYCLE.indexOf(b);
-  if (i < 0 || j < 0) return false;
-  return (j - i + ELEMENT_CYCLE.length) % ELEMENT_CYCLE.length === 1;
-}
-
-/** Lượt tồn tại trừ thêm mỗi lần bá chủ ăn quân thường (legendCommon.captureCostsLifetime = 1). */
-export const CAPTURE_COSTS_LIFETIME = cfg.legendCommon.captureCostsLifetime;
 /** Số lượt của chủ mà bá chủ bị trói khi bước vào bẫy địch (legendCommon.enemyTrapRootsTurns = 1). */
 export const ENEMY_TRAP_ROOT_TURNS = cfg.legendCommon.enemyTrapRootsTurns;
 /** Các loài bá chủ bay qua được vật cản (legendCommon.flyers). */
 export const FLYER_LEGENDS: readonly string[] = cfg.legendCommon.flyers;
-/** Hạ bá chủ địch trong trận đấu có tính vào ăn tối đa không (duelCountsAsCapture_CONFIRM = false). */
-export const DUEL_COUNTS_AS_CAPTURE = cfg.legendCommon.duelCountsAsCapture_CONFIRM;
-/** Khi tấn công bá chủ có Uy lực cao hơn (không khắc chế): kẻ tấn công biến mất (lowerPowerAttackerDies_CONFIRM = true). */
-export const LOWER_POWER_ATTACKER_DIES = cfg.legendCommon.lowerPowerAttackerDies_CONFIRM;
+
+/** Hàng `r` có thuộc NỬA BÀN của phe `side` không (Đỏ: hàng 0–4; Xanh: hàng 6–10). */
+export function isOwnHalf(side: Side, r: number): boolean {
+  return rowSide(r) === side;
+}
 
 /** Nếu ô (c, r) là tế đàn: phe chủ tế đàn; ngược lại null. */
 export function altarOwnerAt(c: number, r: number): Side | null {
@@ -297,7 +287,7 @@ export function denAdjacentCells(side: Side): { c: number; r: number }[] {
   ] as const) {
     const c = d.c + dc;
     const r = d.r + dr;
-    if (inBounds(c, r) && terrainAt(c, r) !== 'nui' && terrainAt(c, r) !== 'hang') {
+    if (inBounds(c, r) && terrainAt(c, r) !== 'hang') {
       out.push({ c, r });
     }
   }

@@ -1,14 +1,17 @@
 // Sinh nước đi hợp lệ cho Cờ Thú cổ điển (GDD §2–§3): đi 1 ô ngang/dọc, ăn quân,
-// Chuột bơi, Sư tử/Hổ nhảy sông, bẫy làm cấp hiệu lực = 0, cấm vào núi và hang của mình.
+// Chuột bơi, Sư tử/Hổ nhảy sông, bẫy làm cấp hiệu lực = 0, cấm vào hang của mình.
+// v0.2: bỏ địa hình núi; biến hình thêm rào cản môi trường nước/đất (A2) + 3 hình mới.
 
 import {
   ELEPHANT_SLUG,
+  PHAO_FLIES_OVER_RIVER,
   RAT_SLUG,
+  TRANSFORM_SAME_ENV_REQUIRED,
   TRANSFORM_TIERS,
   TURN_LIMIT_PER_SIDE,
   denOwnerAt,
   inBounds,
-  legendDetailNumber,
+  isOwnHalf,
   pieceDef,
   riverBranchAt,
   terrainAt,
@@ -16,6 +19,7 @@ import {
   trapOwnerAt,
 } from './rules';
 import {
+  otherSide,
   pieceAt,
   posKey,
   type Action,
@@ -23,7 +27,7 @@ import {
   type PieceState,
   type Pos,
 } from './state';
-import { generateLegendActions, legendMoveTargets } from './legends';
+import { generateLegendActions, legendMoveActions, legendMoveTargets } from './legends';
 
 /** Ô (c, r) có đang là NƯỚC thật không (sông chưa đóng băng, hoặc ô nước dâng). Ô băng tính như đất. */
 export function isWaterCell(state: GameState, c: number, r: number): boolean {
@@ -39,14 +43,11 @@ export function isFloodedCell(state: GameState, c: number, r: number): boolean {
   return state.floods.some((f) => f.cells.includes(key));
 }
 
-/** Ô (c, r) có đang CHÁY không (lửa Rồng — GDD §6.5). Ô cháy cấm MỌI quân bước vào. */
-export function isBurningCell(state: GameState, c: number, r: number): boolean {
-  return state.burning.some((b) => b.c === c && b.r === r);
-}
-
 /**
  * Hào quang Rùa cổ đại (GDD §6.5): quân THƯỜNG này có đang đứng trong 8 ô kề
- * một Rùa cổ đại phe mình không — nếu có thì không ai ăn được nó bằng bất kỳ cách nào.
+ * một Rùa cổ đại phe mình không — nếu có thì không bị ĂN trực tiếp (đi thường /
+ * biến hình / thần thú ăn / ăn chuỗi / nhảy Đam). Hào quang KHÔNG chống tiêu
+ * diệt diện rộng (lửa Rồng, dâng nước, đóng băng sông, vùng Thương Long).
  */
 export function isProtectedByAura(state: GameState, piece: PieceState): boolean {
   if (piece.kind !== 'normal') return false;
@@ -60,20 +61,33 @@ export function isProtectedByAura(state: GameState, piece: PieceState): boolean 
 }
 
 /**
- * Cấp hiệu lực khi xét ăn quân (GDD §3 + §6.5): quân đứng trên bẫy của địch thì cấp = 0;
- * quân thường địch đứng trong vùng cháy của Rồng thì −2 cấp (tối thiểu 0).
+ * Bảo hộ Phượng (v0.2): quân này có đang được Phượng hoàng bảo hộ không —
+ * không thể bị ăn và miễn nhiễm tiêu diệt diện rộng khi `state.ply <= guardedThroughPly`
+ * (bảo hộ kéo dài tới hết lượt kế tiếp của chủ quân sau lượt hồi sinh).
  */
+export function isPhoenixGuarded(state: GameState, piece: PieceState): boolean {
+  return piece.guardedThroughPly !== undefined && state.ply <= piece.guardedThroughPly;
+}
+
+/**
+ * Aura băng của Ma Mút (v0.2): quân này có đang đứng kề (8 ô) một Ma Mút ĐỊCH
+ * không — nếu có, nó bị đóng băng theo VỊ TRÍ HIỆN TẠI (hết kề là hết băng).
+ */
+export function isAuraFrozen(state: GameState, piece: PieceState): boolean {
+  return state.pieces.some(
+    (p) =>
+      p.kind === 'legend' &&
+      p.slug === 'ma-mut-bang' &&
+      p.side !== piece.side &&
+      Math.max(Math.abs(p.c - piece.c), Math.abs(p.r - piece.r)) <= 1,
+  );
+}
+
+/** Cấp hiệu lực khi xét ăn quân (GDD §3): quân đứng trên bẫy của địch thì cấp = 0. */
 export function effectiveRank(state: GameState, piece: PieceState): number {
   let rank = pieceDef(piece.slug)?.rank ?? 0;
   const trapOwner = trapOwnerAt(piece.c, piece.r);
   if (trapOwner && trapOwner !== piece.side) rank = 0;
-  if (piece.kind === 'normal') {
-    const fire = state.burning.find((b) => b.c === piece.c && b.r === piece.r);
-    if (fire && fire.owner !== piece.side) {
-      const penalty = legendDetailNumber('rong', 'fireBreath', 'rankPenalty') ?? 2;
-      rank = Math.max(0, rank - penalty);
-    }
-  }
   return rank;
 }
 
@@ -84,6 +98,8 @@ export function canCapture(state: GameState, attacker: PieceState, defender: Pie
   if (attacker.kind !== 'normal' || defender.kind !== 'normal') return false;
   // Hào quang Rùa: quân được bảo vệ thì không ai ăn được (GDD §6.5).
   if (isProtectedByAura(state, defender)) return false;
+  // Bảo hộ Phượng: quân đang được bảo hộ thì không ai ăn được (v0.2).
+  if (isPhoenixGuarded(state, defender)) return false;
   // Luật nước/bờ: một quân dưới nước và một quân trên bờ không ăn được nhau (GDD §3.4).
   const atkWater = isWaterCell(state, attacker.c, attacker.r);
   const defWater = isWaterCell(state, defender.c, defender.r);
@@ -109,16 +125,14 @@ export function movesForPiece(state: GameState, piece: PieceState): Pos[] {
   if (!def) return [];
   const out: Pos[] = [];
 
-  // Ô đất (hoặc băng): trống thì đi vào, có địch thì xét ăn. Ô cháy cấm mọi quân bước vào.
+  // Ô đất (hoặc băng): trống thì đi vào, có địch thì xét ăn.
   const tryLand = (c: number, r: number): void => {
-    if (isBurningCell(state, c, r)) return;
     const occ = pieceAt(state, c, r);
     if (!occ) out.push({ c, r });
     else if (occ.side !== piece.side && canCapture(state, piece, occ)) out.push({ c, r });
   };
-  // Ô có phải ô cấm vào vì địa hình (núi, hang của mình) không.
+  // Ô có phải ô cấm vào vì địa hình (hang của mình) không — v0.2 đã bỏ núi.
   const isForbiddenTerrain = (c: number, r: number): boolean => {
-    if (terrainAt(c, r) === 'nui') return true;
     if (terrainAt(c, r) === 'hang' && denOwnerAt(c, r) === piece.side) return true;
     return false;
   };
@@ -168,50 +182,74 @@ export function isExhausted(state: GameState, piece: PieceState): boolean {
 
 /**
  * Quân này có đang bị CẤM ĐI ở lượt này của chủ không — hợp nhất mọi trạng thái đứng im:
- * kiệt sức (biến hình, GDD §4.2), đóng băng quân (gầm T-Rex / Ma mút, §6.5),
- * trói (bá chủ vào bẫy địch, §6.3).
+ * kiệt sức (biến hình, GDD §4.2), đóng băng quân (field frozenTurns — v0.2 không còn
+ * nguồn mới, giữ cho tương thích), trói (bá chủ vào bẫy địch, §6.3),
+ * và AURA BĂNG của Ma Mút địch (v0.2 — theo vị trí hiện tại).
  */
 export function isImmobilized(state: GameState, piece: PieceState): boolean {
   if (state.exhausted.includes(piece.id)) return true;
   if ((state.frozenTurns[piece.id] ?? 0) > 0) return true;
   if (piece.kind === 'legend' && state.rooted.includes(piece.id)) return true;
+  if (isAuraFrozen(state, piece)) return true;
   return false;
 }
 
 // ============================================================
-// Biến hình (GDD §4.2) — cách đi của 5 hình dạng trong transform.tiers.
-// Ràng buộc chung: bỏ qua cấp (ăn mọi quân thường địch); KHÔNG ăn bá chủ
-// (transform.canCaptureLegends = false — GĐ2 chưa có bá chủ, kiểm tra theo kind
-// để GĐ3 nối); KHÔNG vào hang (hang địch bị cấm theo canEnterEnemyDen = false,
-// hang mình vốn cấm như nước thường); quân trượt không qua/dừng trên sông/núi
-// (sông đóng băng tính như đất); Mã không đáp xuống sông/núi — NGOẠI LỆ quân
-// biến hình là Chuột (biết bơi) thì đáp/trượt qua nước được.
+// Biến hình (GDD §4.2 + v0.2) — cách đi của 7 hình dạng trong transform.tiers.
+// Ràng buộc chung: bỏ qua cấp (ăn mọi quân thường địch); KHÔNG ăn thần thú
+// (transform.canCaptureLegends = false); KHÔNG vào hang (cả hai hang đều cấm);
+// hào quang Rùa + bảo hộ Phượng chặn ăn như luật thường.
+// RÀO CẢN MÔI TRƯỜNG (v0.2, bug A2): ô đích phải CÙNG môi trường (nước/đất) với
+// ô xuất phát của quân, và đường trượt của Xe/Tượng không được băng qua ô khác
+// môi trường — sông là rào cản tuyệt đối cho biến hình cả hai chiều.
+// NGOẠI LỆ DUY NHẤT: Pháo bay được qua sông (cả đi thường lẫn ăn qua ngòi),
+// đáp ở bất kỳ môi trường nào (transform.phaoFliesOverRiver = true).
 // ============================================================
 
 type LandKind = 'empty' | 'capture';
 
+/** Môi trường hiện tại của quân: đang đứng trên ô nước (sông chưa đóng băng / nước dâng) hay đất. */
+function pieceInWater(state: GameState, piece: PieceState): boolean {
+  return isWaterCell(state, piece.c, piece.r);
+}
+
+/** Ô (c, r) có vi phạm rào cản môi trường với quân `piece` khi biến hình thành `form` không. */
+function envBlocked(state: GameState, piece: PieceState, form: string, c: number, r: number): boolean {
+  if (!TRANSFORM_SAME_ENV_REQUIRED) return false;
+  if (form === 'phao' && PHAO_FLIES_OVER_RIVER) return false; // Pháo bay qua sông
+  return isWaterCell(state, c, r) !== pieceInWater(state, piece);
+}
+
 /** Ô đích của một nước biến hình có hợp lệ không; 'capture' nếu ăn được quân ở đó. */
-function transformLand(state: GameState, piece: PieceState, c: number, r: number): LandKind | null {
+function transformLand(
+  state: GameState,
+  piece: PieceState,
+  form: string,
+  c: number,
+  r: number,
+): LandKind | null {
   if (!inBounds(c, r)) return null;
-  if (isBurningCell(state, c, r)) return null; // ô cháy cấm mọi quân bước vào
-  const t = terrainAt(c, r);
-  if (t === 'nui') return null;
-  if (t === 'hang') return null; // cả hai hang đều không vào được bằng biến hình
-  if (isWaterCell(state, c, r) && !pieceDef(piece.slug)?.swim) return null;
+  if (terrainAt(c, r) === 'hang') return null; // cả hai hang đều không vào được bằng biến hình
+  if (envBlocked(state, piece, form, c, r)) return null; // rào cản nước↔đất (v0.2)
   const occ = pieceAt(state, c, r);
   if (!occ) return 'empty';
   if (occ.side === piece.side) return null;
-  if (occ.kind !== 'normal') return null; // không ăn được bá chủ
+  if (occ.kind !== 'normal') return null; // không ăn được thần thú
   if (isProtectedByAura(state, occ)) return null; // hào quang Rùa chặn cả ăn bằng biến hình
+  if (isPhoenixGuarded(state, occ)) return null; // bảo hộ Phượng chặn ăn
   return 'capture';
 }
 
 /** Ô (c, r) có cho quân trượt ĐI QUA không (không xét quân đứng trên ô — xử lý riêng). */
-function sliderPassable(state: GameState, piece: PieceState, c: number, r: number): boolean {
-  if (isBurningCell(state, c, r)) return false; // trượt qua cũng là bước vào ô cháy
-  const t = terrainAt(c, r);
-  if (t === 'nui' || t === 'hang') return false;
-  if (isWaterCell(state, c, r) && !pieceDef(piece.slug)?.swim) return false;
+function sliderPassable(
+  state: GameState,
+  piece: PieceState,
+  form: string,
+  c: number,
+  r: number,
+): boolean {
+  if (terrainAt(c, r) === 'hang') return false;
+  if (envBlocked(state, piece, form, c, r)) return false;
   return true;
 }
 
@@ -219,6 +257,7 @@ function sliderPassable(state: GameState, piece: PieceState, c: number, r: numbe
 function rayTargets(
   state: GameState,
   piece: PieceState,
+  form: string,
   dirs: readonly (readonly [number, number])[],
 ): Pos[] {
   const out: Pos[] = [];
@@ -228,10 +267,10 @@ function rayTargets(
     while (inBounds(c, r)) {
       const occ = pieceAt(state, c, r);
       if (occ) {
-        if (transformLand(state, piece, c, r) === 'capture') out.push({ c, r });
+        if (transformLand(state, piece, form, c, r) === 'capture') out.push({ c, r });
         break; // quân bất kỳ đều chặn đường trượt
       }
-      if (transformLand(state, piece, c, r) === null) break; // địa hình cấm: núi/sông/hang
+      if (transformLand(state, piece, form, c, r) === null) break; // địa hình cấm: sông/hang
       out.push({ c, r });
       c += dc;
       r += dr;
@@ -240,7 +279,8 @@ function rayTargets(
   return out;
 }
 
-/** Pháo: đi như Xe khi không ăn; ăn thì phải nhảy qua đúng 1 ngòi (quân bất kỳ phe nào). */
+/** Pháo: đi như Xe khi không ăn; ăn thì phải nhảy qua đúng 1 ngòi (quân bất kỳ phe nào).
+ *  Pháo là ngoại lệ duy nhất bay được qua sông — cả hai pha đều bỏ qua rào cản môi trường. */
 function cannonTargets(state: GameState, piece: PieceState): Pos[] {
   const out: Pos[] = [];
   for (const [dc, dr] of DIRS) {
@@ -248,7 +288,7 @@ function cannonTargets(state: GameState, piece: PieceState): Pos[] {
     let r = piece.r + dr;
     // Pha 1 — trượt như Xe (không ăn) cho tới trước quân đầu tiên hoặc địa hình cấm
     while (inBounds(c, r) && !pieceAt(state, c, r)) {
-      if (transformLand(state, piece, c, r) === null) {
+      if (transformLand(state, piece, 'phao', c, r) === null) {
         c = -1; // địa hình cấm — hướng này dừng hẳn, không có ngòi phía sau
         break;
       }
@@ -264,10 +304,10 @@ function cannonTargets(state: GameState, piece: PieceState): Pos[] {
     while (inBounds(c, r)) {
       const occ = pieceAt(state, c, r);
       if (occ) {
-        if (transformLand(state, piece, c, r) === 'capture') out.push({ c, r });
+        if (transformLand(state, piece, 'phao', c, r) === 'capture') out.push({ c, r });
         break;
       }
-      if (!sliderPassable(state, piece, c, r)) break;
+      if (!sliderPassable(state, piece, 'phao', c, r)) break;
       c += dc;
       r += dr;
     }
@@ -286,20 +326,14 @@ const KNIGHT_JUMPS: readonly (readonly [number, number])[] = [
   [-2, -1],
 ];
 
-/** Mã: nhảy chữ L. Mã cờ tướng thêm luật cản "chân mã" (ô kề theo hướng dài có quân hoặc núi). */
-function knightTargets(state: GameState, piece: PieceState, xiangqi: boolean): Pos[] {
+/** Mã (cờ vua): nhảy chữ L, không bị cản chân. (Mã cờ tướng đã bị xóa ở v0.2.) */
+function knightTargets(state: GameState, piece: PieceState): Pos[] {
   const out: Pos[] = [];
   for (const [dc, dr] of KNIGHT_JUMPS) {
     const c = piece.c + dc;
     const r = piece.r + dr;
     if (!inBounds(c, r)) continue;
-    if (xiangqi) {
-      const legC = piece.c + (Math.abs(dc) === 2 ? Math.sign(dc) : 0);
-      const legR = piece.r + (Math.abs(dr) === 2 ? Math.sign(dr) : 0);
-      if (terrainAt(legC, legR) === 'nui') continue;
-      if (pieceAt(state, legC, legR)) continue;
-    }
-    if (transformLand(state, piece, c, r) !== null) out.push({ c, r });
+    if (transformLand(state, piece, 'ma-co-vua', c, r) !== null) out.push({ c, r });
   }
   return out;
 }
@@ -311,6 +345,53 @@ const DIAG_DIRS: readonly (readonly [number, number])[] = [
   [-1, -1],
 ];
 
+/** Các bước 1 ô (Tốt / Kim Tướng): ăn bằng chính bước đi của mình như quân thường. */
+function stepTargets(
+  state: GameState,
+  piece: PieceState,
+  form: string,
+  dirs: readonly (readonly [number, number])[],
+): Pos[] {
+  const out: Pos[] = [];
+  for (const [dc, dr] of dirs) {
+    const c = piece.c + dc;
+    const r = piece.r + dr;
+    if (transformLand(state, piece, form, c, r) !== null) out.push({ c, r });
+  }
+  return out;
+}
+
+/**
+ * Đam (cờ đam): đi thường bước 1 ô chéo tới ô TRỐNG; ăn CHỈ bằng cách nhảy qua
+ * đầu một quân địch ở ô chéo kề, đáp xuống ô ngay sau nó (cùng hướng chéo) nếu
+ * ô đó trống. Ô đáp vẫn chịu rào cản môi trường A2 (xử lý trong transformLand).
+ * Lưu ý: nước ăn của Đam có ô đích là ô đáp SAU quân địch — quân bị ăn nằm ở ô
+ * giữa, apply.ts xử lý riêng (xem applyTransform).
+ */
+function damTargets(state: GameState, piece: PieceState): Pos[] {
+  const out: Pos[] = [];
+  for (const [dc, dr] of DIAG_DIRS) {
+    const c1 = piece.c + dc;
+    const r1 = piece.r + dr;
+    // Đi thường: 1 ô chéo tới ô trống
+    if (transformLand(state, piece, 'dam', c1, r1) === 'empty') out.push({ c: c1, r: r1 });
+    // Ăn: ô kề có địch thường ăn được + ô đáp ngay sau nó trống
+    const mid = pieceAt(state, c1, r1);
+    if (
+      mid &&
+      mid.side !== piece.side &&
+      mid.kind === 'normal' &&
+      !isProtectedByAura(state, mid) &&
+      !isPhoenixGuarded(state, mid)
+    ) {
+      const c2 = piece.c + dc * 2;
+      const r2 = piece.r + dr * 2;
+      if (transformLand(state, piece, 'dam', c2, r2) === 'empty') out.push({ c: c2, r: r2 });
+    }
+  }
+  return out;
+}
+
 /** Mọi ô đích hợp lệ khi `piece` biến hình thành `form` (khóa trong transform.tiers). */
 export function transformMovesForPiece(
   state: GameState,
@@ -320,15 +401,37 @@ export function transformMovesForPiece(
   if (!transformTier(form)) return [];
   switch (form) {
     case 'ma-co-vua':
-      return knightTargets(state, piece, false);
-    case 'ma-co-tuong':
-      return knightTargets(state, piece, true);
+      return knightTargets(state, piece);
     case 'tuong_CONFIRM':
-      return rayTargets(state, piece, DIAG_DIRS);
+      return rayTargets(state, piece, form, DIAG_DIRS);
     case 'xe':
-      return rayTargets(state, piece, DIRS);
+      return rayTargets(state, piece, form, DIRS);
     case 'phao':
       return cannonTargets(state, piece);
+    case 'tot': {
+      // Tốt (cờ tướng): 1 ô THẲNG về phía địch; đứng ở nửa bàn địch thì thêm 2 ô NGANG.
+      const fwd = piece.side === 'm' ? -1 : 1;
+      const dirs: (readonly [number, number])[] = [[0, fwd]];
+      if (isOwnHalf(otherSide(piece.side), piece.r)) {
+        dirs.push([-1, 0], [1, 0]);
+      }
+      return stepTargets(state, piece, form, dirs);
+    }
+    case 'kim': {
+      // Kim Tướng (Shogi): 6 hướng theo hướng phe mình — tiến, 2 chéo trước, 2 ngang, lùi thẳng.
+      const fwd = piece.side === 'm' ? -1 : 1;
+      const dirs: (readonly [number, number])[] = [
+        [0, fwd],
+        [-1, fwd],
+        [1, fwd],
+        [-1, 0],
+        [1, 0],
+        [0, -fwd],
+      ];
+      return stepTargets(state, piece, form, dirs);
+    }
+    case 'dam':
+      return damTargets(state, piece);
     default:
       return [];
   }
@@ -371,6 +474,11 @@ export function legalActions(state: GameState): Action[] {
   for (const p of state.pieces) {
     if (p.side !== state.turn) continue;
     if (isImmobilized(state, p)) continue;
+    if (p.kind === 'legend') {
+      // Thần thú: hành động 'move' sinh ở legends.ts (T-Rex kèm chuỗi ăn trong `path`).
+      out.push(...legendMoveActions(state, p));
+      continue;
+    }
     for (const to of movesForPiece(state, p)) {
       out.push({ type: 'move', from: { c: p.c, r: p.r }, to });
     }

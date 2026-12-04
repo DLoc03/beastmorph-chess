@@ -4,49 +4,106 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Beastmorph — Cờ Thú Biến Hình</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="reference/spectral-piece.css">
 </head>
 <body>
-<header><div class="t">BEASTMORPH</div><div class="s">Cờ Thú Biến Hình</div></header>
-<div id="hint">Bấm quân của phe đang tới lượt để xem ô đi được, bấm ô sáng để đi quân; bấm quân bất kỳ để xem drawer thông tin. Beastmorph: ⚡ dùng để Biến hình; 🔮 (ăn quân cấp ≥ 5, hiến tế, đổi 2⚡ → 1🔮) dùng để triệu hồi bá chủ ở thanh BÁ CHỦ bên phải.</div>
-<div id="turnbar"><span id="turnDot" class="m"></span><span id="turnText">Lượt của Xanh</span></div>
+<header id="topbar">
+  <div class="brand">BEASTMORPH <span>Cờ Thú Biến Hình</span></div>
+  <div class="chip" id="turnChip"><i id="turnDot" class="m"></i><span id="turnText">Lượt của Xanh</span></div>
+  <div class="chip res" id="resChip"><span id="resText">Luật cổ điển</span></div>
+  <div class="chip dim" id="modeChip"><span id="modeText">Cổ điển · 2 người cùng máy</span></div>
+  <div class="spacer"></div>
+  <button id="bookBtn" class="iconbtn" type="button" title="Cẩm nang quân cờ" aria-label="Mở cẩm nang"><i data-lucide="book-open"></i></button>
+  <button id="sndBtn" class="iconbtn wide" type="button" aria-pressed="true" title="Bật/tắt mọi âm thanh"><i data-lucide="volume-2"></i><span class="snd-label">Âm thanh: bật</span></button>
+  <button id="undoBtn" class="iconbtn" type="button" title="Hoàn tác nước vừa đi" aria-label="Hoàn tác"><i data-lucide="undo-2"></i></button>
+  <button id="newGameBtn" class="iconbtn wide primary" type="button" title="Mở màn hình ván mới"><i data-lucide="swords"></i><span>Ván mới</span></button>
+</header>
+
+<!-- Thanh năng lượng ⚡ + linh khí 🔮 2 phe (chế độ Beastmorph) -->
 <div id="energyPanel" hidden>
 <div class="erow o"><span class="elab">⚡ Đỏ</span><div class="ebar" id="ebarO"></div><span class="enum" id="enumO">0/9</span></div>
 <div class="erow o"><span class="elab">🔮 Đỏ</span><div class="sbar"><i id="sfillO"></i></div><span class="enum" id="snumO">0/30</span></div>
 <div class="erow m"><span class="elab">⚡ Xanh</span><div class="ebar" id="ebarM"></div><span class="enum" id="enumM">0/9</span></div>
 <div class="erow m"><span class="elab">🔮 Xanh</span><div class="sbar"><i id="sfillM"></i></div><span class="enum" id="snumM">0/30</span></div>
 </div>
+
+<!-- Thanh thần thú NGANG (v0.2): 6 ô của phe đang tới lượt, vuốt ngang trên mobile -->
 <div id="legendPanel" hidden>
-<div class="lgt" id="legendTitle">BÁ CHỦ</div>
+<div class="lgt" id="legendTitle">THẦN THÚ — LƯỢT XANH</div>
 <div id="legendSlots"></div>
-<div class="lghint">Bấm một bá chủ khả dụng rồi chọn ô xuất hiện sáng trên bàn.</div>
 </div>
+
 <div id="logpanel"><button id="logToggle" aria-expanded="true">Nhật ký nước đi</button><ol id="movelog"></ol></div>
+
 <div id="stage"><div id="persp"><div id="tilt" class="board-tilt"><div id="board"><span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span><div class="scan"></div></div></div></div></div>
 <canvas id="fx" aria-hidden="true"></canvas><div id="flash"></div>
-<div id="sbanner" aria-live="polite"><div class="k">TRIỆU HỒI BÁ CHỦ</div><div class="n" id="sbName"></div><div class="d" id="sbInfo"></div></div>
+<!-- Toast lý do: hiện khi nước đi không khả dụng, tự tắt ~3 giây -->
+<div id="toast" hidden><i data-lucide="triangle-alert"></i><span id="toastText"></span></div>
+<!-- Thông báo biến hình giữa bàn -->
+<div id="tfbanner" hidden><i data-lucide="sparkles"></i><span id="tfbText"></span></div>
+<div id="sbanner" aria-live="polite"><div class="k">TRIỆU HỒI THẦN THÚ</div><div class="n" id="sbName"></div><div class="d" id="sbInfo"></div></div>
 <div id="banner" hidden><div class="bk">KẾT THÚC VÁN</div><div class="bn" id="bannerTitle"></div><div class="bd" id="bannerReason"></div><button id="bannerNew">Ván mới</button></div>
-<div id="ngdlg" hidden><div class="ngbox">
-<div class="ngt">VÁN MỚI</div>
-<fieldset><legend>Đối thủ</legend>
-<label><input type="radio" name="ng-opp" value="human" checked> 2 người cùng máy</label>
-<label><input type="radio" name="ng-opp" value="bot"> Người vs Máy <span>(bạn cầm Xanh, máy cầm Đỏ)</span></label>
-</fieldset>
-<fieldset id="ngLevelFs" hidden><legend>Mức máy</legend>
+
+<!-- Thanh thao tác dưới bàn -->
+<div id="boardbar">
+  <button id="tfBtn" type="button" disabled>Biến hình</button>
+  <button id="convertBtn" type="button" disabled title="Đổi 2 năng lượng lấy 1 linh khí — thao tác miễn phí, không tốn lượt">Đổi 2⚡ → 1🔮</button>
+  <span id="fxctl" hidden aria-hidden="true"><button id="skipBtn" type="button">Bỏ qua hiệu ứng</button><button id="slowBtn" type="button" aria-pressed="false">Quay chậm</button></span>
+  <span class="bb-sep"></span>
+  <button id="figBtn" type="button" aria-pressed="true" title="Bật/tắt hình thú linh hồn dựng đứng trên quân">Linh thú: hiện</button>
+  <button id="scanBtn" type="button" aria-pressed="true" title="Bật/tắt quét sáng hologram của địa hình">Quét sáng: bật</button>
+  <button id="glowBtn" type="button" aria-pressed="false" title="Bật/tắt phát sáng quanh hình thú">Phát sáng thú: tắt</button>
+</div>
+<div id="tfmenu" hidden></div>
+<div id="skillbar" hidden></div>
+<div id="summonbar" hidden></div>
+
+<!-- Màn hình mở đầu / Ván mới: overlay toàn trang, hiện ngay khi mở game -->
+<div id="ngdlg"><div class="ngbox startbox">
+<div class="logo">BEAST<span>MORPH</span></div>
+<p class="tagline">Cờ Thú Biến Hình — triệu hồi thần thú, biến hình quân cờ, phá vỡ luật cũ.</p>
+<div class="modecards" role="radiogroup" aria-label="Đối thủ">
+  <label class="modecard">
+    <input type="radio" name="ng-opp" value="bot" checked>
+    <span class="mc-ico"><i data-lucide="bot"></i></span>
+    <span class="mc-name">Người vs Máy</span>
+    <span class="mc-sub">Bạn cầm Xanh đi trước, máy cầm Đỏ</span>
+  </label>
+  <label class="modecard">
+    <input type="radio" name="ng-opp" value="human">
+    <span class="mc-ico"><i data-lucide="users"></i></span>
+    <span class="mc-name">2 người cùng máy</span>
+    <span class="mc-sub">Chơi luân phiên trên một màn hình</span>
+  </label>
+</div>
+<fieldset id="ngLevelFs"><legend>Mức máy</legend>
 <label><input type="radio" name="ng-level" value="de"> Dễ</label>
 <label><input type="radio" name="ng-level" value="vua" checked> Vừa</label>
 <label><input type="radio" name="ng-level" value="kho"> Khó</label>
 </fieldset>
 <fieldset><legend>Luật chơi</legend>
-<label><input type="radio" name="ng-mode" value="classic" checked> Cổ điển (chỉ Cờ Thú gốc)</label>
-<label><input type="radio" name="ng-mode" value="beastmorph"> Beastmorph (năng lượng + biến hình + linh khí + bá chủ)</label>
+<label><input type="radio" name="ng-mode" value="beastmorph" checked> Beastmorph <span>(biến hình + thần thú)</span></label>
+<label><input type="radio" name="ng-mode" value="classic"> Cổ điển <span>(chỉ Cờ Thú gốc)</span></label>
 </fieldset>
-<div class="ngrow"><button id="ngStart" class="hot">Bắt đầu ván mới</button><button id="ngCancel">Hủy</button></div>
+<div class="howto">
+  <h3>Cách chơi nhanh</h3>
+  <ul>
+    <li>Đi quân như cờ thú: cấp cao ăn cấp thấp, Chuột ăn được Voi; vào hang địch là thắng.</li>
+    <li>Mỗi nước đi +1⚡ (ăn quân cộng ⚡ theo cấp) — đủ ⚡ thì BIẾN HÌNH quân thành Tốt, Kim, Đam, Mã, Tượng, Xe, Pháo.</li>
+    <li>Ăn quân cấp ≥5 và hiến tế tích 🔮 — đủ 🔮 thì TRIỆU HỒI thần thú tại Tế Đàn.</li>
+    <li>Bấm vào quân để xem thông tin; kéo–thả hoặc bấm–bấm đều đi được.</li>
+  </ul>
+</div>
+<div class="ngrow startrow">
+  <button id="ngStart" class="hot"><i data-lucide="play"></i> BẮT ĐẦU CHƠI</button>
+  <button class="open-book" type="button"><i data-lucide="book-open"></i> Cẩm nang</button>
+  <button id="ngCancel" type="button">Đóng</button>
+</div>
 </div></div>
-<div id="tfmenu" hidden></div>
-<div id="skillbar" hidden></div>
-<div id="ui"><button id="newGameBtn" class="hot">Ván mới</button><button id="undoBtn">Hoàn tác</button><button id="tfBtn" disabled>Biến hình</button><button id="convertBtn" disabled>⚡2 → 🔮1</button><button id="skipBtn">Bỏ qua hiệu ứng</button><button id="slowBtn" aria-pressed="false">Quay chậm</button><button id="sndBtn" aria-pressed="true">Âm thanh: bật</button><button id="figBtn" aria-pressed="true">Linh thú: hiện</button><button id="scanBtn" aria-pressed="true">Quét sáng: bật</button><button id="glowBtn" aria-pressed="false">Phát sáng thú: tắt</button></div>
+
 <script src="reference/spectral-piece.js"></script>
 <script type="module" src="/src/main.ts"></script>
 </body>

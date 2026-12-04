@@ -1,5 +1,7 @@
 // Test engine GĐ2 — Năng lượng ⚡ + Biến hình (GDD §4): từng hình dạng, từng ràng buộc,
 // trần năng lượng, kiệt sức. Mọi số (mốc 6/9, trần +3, trần thanh 9) đọc từ rules.json.
+// v0.2: roster 7 hình (bỏ Mã cờ tướng; thêm Tốt ⚡4, Kim ⚡5, Đam ⚡5) + rào cản
+// môi trường nước/đất A2 (Pháo là ngoại lệ duy nhất bay qua sông) + bỏ núi.
 import { describe, expect, it } from 'vitest';
 import {
   applyAction,
@@ -158,28 +160,40 @@ describe('biến hình — điều kiện năng lượng theo mốc (GDD §4.2)'
       ENER(energy),
     );
 
-  it('⚡5: chưa có hình nào; gọi biến hình thì applyAction ném lỗi', () => {
-    const s = setup(5);
+  it('⚡3: chưa có hình nào (hình rẻ nhất là Tốt ⚡4); gọi biến hình thì applyAction ném lỗi', () => {
+    const s = setup(3);
     expect(tfActionsFrom(s, 4, 8)).toHaveLength(0);
     expect(() =>
       applyAction(s, {
         type: 'transform',
         from: { c: 4, r: 8 },
-        to: { c: 5, r: 6 },
-        form: 'ma-co-vua',
+        to: { c: 4, r: 7 },
+        form: 'tot',
       }),
     ).toThrow();
   });
 
-  it('⚡6: có Mã cờ vua, Mã cờ tướng, Tượng — chưa có Xe, Pháo', () => {
-    const forms = new Set(tfActionsFrom(setup(6), 4, 8).map((a) => a.form));
-    expect(forms).toEqual(new Set(['ma-co-vua', 'ma-co-tuong', 'tuong_CONFIRM']));
+  it('⚡4: chỉ có Tốt; ⚡5: thêm Kim Tướng + Đam', () => {
+    expect(new Set(tfActionsFrom(setup(4), 4, 8).map((a) => a.form))).toEqual(
+      new Set(['tot']),
+    );
+    expect(new Set(tfActionsFrom(setup(5), 4, 8).map((a) => a.form))).toEqual(
+      new Set(['tot', 'kim', 'dam']),
+    );
   });
 
-  it('⚡9: đủ cả 5 hình dạng', () => {
+  it('⚡6: thêm Mã cờ vua + Tượng — chưa có Xe, Pháo; KHÔNG còn Mã cờ tướng', () => {
+    const forms = new Set(tfActionsFrom(setup(6), 4, 8).map((a) => a.form));
+    expect(forms).toEqual(
+      new Set(['tot', 'kim', 'dam', 'ma-co-vua', 'tuong_CONFIRM']),
+    );
+    expect(forms.has('ma-co-tuong')).toBe(false);
+  });
+
+  it('⚡9: đủ cả 7 hình dạng', () => {
     const forms = new Set(tfActionsFrom(setup(9), 4, 8).map((a) => a.form));
     expect(forms).toEqual(
-      new Set(['ma-co-vua', 'ma-co-tuong', 'tuong_CONFIRM', 'xe', 'phao']),
+      new Set(['tot', 'kim', 'dam', 'ma-co-vua', 'tuong_CONFIRM', 'xe', 'phao']),
     );
   });
 
@@ -196,7 +210,7 @@ describe('biến hình — điều kiện năng lượng theo mốc (GDD §4.2)'
   });
 });
 
-describe('Mã cờ vua / Mã cờ tướng', () => {
+describe('Mã cờ vua (Mã cờ tướng đã bị xóa ở v0.2)', () => {
   it('Mã cờ vua nhảy qua quân cản kề bên; không đáp xuống nước (quân không biết bơi)', () => {
     const s = tstate(
       [
@@ -211,59 +225,61 @@ describe('Mã cờ vua / Mã cờ tướng', () => {
     const t = tfTargets(s, 0, 3, 'ma-co-vua');
     expect(t).toContain('1,1'); // nhảy qua Mèo ở (0,2)
     expect(t).toContain('2,2'); // nhảy qua Chó ở (1,3)
-    expect(t).not.toContain('2,4'); // (2,4) là sông — Báo không đáp xuống nước
+    expect(t).not.toContain('2,4'); // (2,4) là sông — khác môi trường với Báo trên bờ
   });
 
-  it('Mã cờ tướng bị cản chân mã bởi quân: cả hai nước nhảy đều mất', () => {
+  it('hình ma-co-tuong không còn tồn tại: không sinh nước, applyAction ném lỗi', () => {
     const s = tstate(
       [
         ['bao', 'm', 0, 3],
-        ['cho', 'm', 1, 3],
-        ['meo', 'o', 0, 2],
-      ],
-      'm',
-      ENER(9),
-    );
-    const t = tfTargets(s, 0, 3, 'ma-co-tuong');
-    expect(t).not.toContain('2,2'); // chân mã (1,3) có Chó
-    expect(t).not.toContain('1,1'); // chân mã (0,2) có Mèo
-    // Cùng thế cờ, Mã cờ vua vẫn nhảy được cả hai
-    const v = tfTargets(s, 0, 3, 'ma-co-vua');
-    expect(v).toContain('2,2');
-    expect(v).toContain('1,1');
-  });
-
-  it('Mã cờ tướng bị NÚI cản chân mã; Mã cờ vua thì không', () => {
-    const s = tstate(
-      [
-        ['ho', 'm', 2, 3],
-        ['meo', 'o', 0, 0],
-      ],
-      'm',
-      ENER(9),
-    );
-    // (4,2) và (4,4) đều có chân mã là núi (3,3)
-    expect(tfTargets(s, 2, 3, 'ma-co-tuong')).not.toContain('4,2');
-    expect(tfTargets(s, 2, 3, 'ma-co-tuong')).not.toContain('4,4');
-    expect(tfTargets(s, 2, 3, 'ma-co-vua')).toContain('4,2');
-    expect(tfTargets(s, 2, 3, 'ma-co-vua')).toContain('4,4');
-  });
-
-  it('Chuột biến hình Mã thì đáp xuống nước được', () => {
-    const s = tstate(
-      [
-        ['chuot', 'm', 0, 3],
         ['meo', 'o', 8, 0],
       ],
       'm',
       ENER(9),
     );
-    expect(tfTargets(s, 0, 3, 'ma-co-vua')).toContain('2,4'); // ô sông
+    expect(tfTargets(s, 0, 3, 'ma-co-tuong')).toEqual([]);
+    expect(
+      tfActionsFrom(s, 0, 3).some((a) => a.form === 'ma-co-tuong'),
+    ).toBe(false);
+    expect(() =>
+      applyAction(s, {
+        type: 'transform',
+        from: { c: 0, r: 3 },
+        to: { c: 2, r: 2 },
+        form: 'ma-co-tuong',
+      }),
+    ).toThrow();
+  });
+
+  it('Chuột Ở SÔNG biến hình Mã: mọi ô đáp của Mã đều là đất → không nhảy đi đâu được; Chuột trên bờ không đáp xuống nước (A2)', () => {
+    const inRiver = tstate(
+      [
+        ['chuot', 'm', 1, 5], // giữa sông (cột 1–2 là nước)
+        ['meo', 'o', 8, 0],
+      ],
+      'm',
+      ENER(9),
+    );
+    // Từ (1,5), 6 ô đáp chữ L đều nằm trên đất (hàng 3/7 hoặc cột 3) → rào cản A2 chặn hết.
+    expect(tfTargets(inRiver, 1, 5, 'ma-co-vua')).toEqual([]);
+    const onBank = tstate(
+      [
+        ['chuot', 'm', 0, 5], // bờ sông (cột 0 là đất)
+        ['meo', 'o', 8, 0],
+      ],
+      'm',
+      ENER(9),
+    );
+    const t = tfTargets(onBank, 0, 5, 'ma-co-vua');
+    expect(t).toContain('1,3'); // đất
+    expect(t).toContain('1,7'); // đất
+    expect(t).not.toContain('2,4'); // sông — khác môi trường
+    expect(t).not.toContain('2,6'); // sông — khác môi trường
   });
 });
 
 describe('Tượng (trượt chéo)', () => {
-  it('trượt chéo không giới hạn; núi chặn hẳn một hướng; dừng ở ô cuối trước mép', () => {
+  it('trượt chéo không giới hạn (v0.2: bỏ núi — (3,7)/(5,7) là đất thường); sông vẫn chặn hướng xuống', () => {
     const s = tstate(
       [
         ['bao', 'm', 4, 8],
@@ -273,9 +289,9 @@ describe('Tượng (trượt chéo)', () => {
       ENER(9),
     );
     const t = tfTargets(s, 4, 8, 'tuong_CONFIRM');
-    expect(t.sort()).toEqual(['2,10', '3,9', '5,9', '6,10'].sort());
-    expect(t).not.toContain('3,7'); // núi
-    expect(t).not.toContain('5,7'); // núi
+    // Lên-trái: (3,7) rồi (2,6) là sông → dừng. Lên-phải: (5,7) rồi (6,6) sông → dừng.
+    // Xuống hai hướng đi hết tới mép bàn.
+    expect(t.sort()).toEqual(['3,7', '5,7', '3,9', '5,9', '2,10', '6,10'].sort());
   });
 
   it('bị quân mình chặn thì dừng trước nó; gặp địch thì ăn được và dừng', () => {
@@ -373,29 +389,49 @@ describe('Xe (trượt thẳng)', () => {
     expect(t).toContain('2,3'); // hướng ngang trên đất vẫn đi được
   });
 
-  it('Chuột biến hình Xe ăn Voi (bỏ qua cấp), trượt qua sông như đất của mình', () => {
+  it('Chuột Ở SÔNG biến hình Xe: trượt được trong nước nhưng KHÔNG lên bờ, KHÔNG ăn quân trên bờ (A2)', () => {
     const s = tstate(
       [
-        ['chuot', 'm', 0, 5],
-        ['voi', 'o', 3, 5],
+        ['chuot', 'm', 1, 5], // giữa sông
+        ['voi', 'o', 3, 5], // Voi trên bờ bên kia
       ],
       'm',
       ENER(9),
     );
-    const t = tfTargets(s, 0, 5, 'xe');
-    expect(t).toContain('1,5'); // đáp xuống nước được
-    expect(t).toContain('3,5'); // ăn Voi dù Chuột chỉ cấp 1
+    const t = tfTargets(s, 1, 5, 'xe');
+    expect(t.sort()).toEqual(['1,4', '1,6', '2,5'].sort()); // chỉ các ô nước kề/trượt trong nhánh
+    expect(t).not.toContain('3,5'); // Voi trên BỜ — khác môi trường, không ăn được
+    expect(t).not.toContain('0,5'); // bờ bên trái
+    expect(t).not.toContain('1,3'); // bờ phía trên (sau ô nước 1,4)
+    expect(() =>
+      applyAction(s, {
+        type: 'transform',
+        from: { c: 1, r: 5 },
+        to: { c: 3, r: 5 },
+        form: 'xe',
+      }),
+    ).toThrow();
+  });
+
+  it('Chuột biến hình Xe ăn quân CÙNG môi trường nước (bỏ qua cấp)', () => {
+    const s = tstate(
+      [
+        ['chuot', 'm', 1, 5],
+        ['chuot', 'o', 2, 5],
+      ],
+      'm',
+      ENER(9),
+    );
     const s2 = applyAction(s, {
       type: 'transform',
-      from: { c: 0, r: 5 },
-      to: { c: 3, r: 5 },
+      from: { c: 1, r: 5 },
+      to: { c: 2, r: 5 },
       form: 'xe',
     });
-    expect(pieceAt(s2, 3, 5)?.slug).toBe('chuot');
-    expect(s2.pieces.some((p) => p.slug === 'voi')).toBe(false);
-    expect(s2.energy.m).toBe(0); // dùng biến hình → về 0, nước biến hình không cộng năng lượng
-    expect(s2.energy.o).toBe(1); // Đỏ mất Voi → đền +1
-    expect(s2.energyGainedThisTurn).toBe(0);
+    expect(pieceAt(s2, 2, 5)?.slug).toBe('chuot');
+    expect(s2.pieces.filter((p) => p.slug === 'chuot')).toHaveLength(1);
+    expect(s2.energy.m).toBe(0); // dùng biến hình → về 0
+    expect(s2.energy.o).toBe(1); // Đỏ mất quân → đền +1
   });
 });
 
@@ -445,6 +481,281 @@ describe('Pháo (đi như Xe, ăn qua đúng 1 ngòi)', () => {
     const t2 = tfTargets(s2, 4, 8, 'phao');
     expect(t2).toContain('4,4'); // đúng 1 ngòi (Chó) tới Mèo
     expect(t2).not.toContain('4,3'); // Voi có 2 ngòi (Chó + Mèo)
+  });
+});
+
+describe('A2 — rào cản môi trường nước/đất (v0.2)', () => {
+  it('Chuột ở sông → Tượng: không ăn được quân trên bờ, không lên bờ; chỉ trượt trong nước', () => {
+    const s = tstate(
+      [
+        ['chuot', 'm', 1, 5],
+        ['voi', 'o', 0, 4], // Voi trên bờ, chéo kề Chuột
+        ['meo', 'o', 8, 0],
+      ],
+      'm',
+      ENER(9),
+    );
+    const t = tfTargets(s, 1, 5, 'tuong_CONFIRM');
+    expect(t.sort()).toEqual(['2,4', '2,6'].sort()); // chỉ 2 ô nước chéo
+    expect(t).not.toContain('0,4'); // ô của Voi trên bờ — không ăn được
+    expect(t).not.toContain('0,6'); // bờ phía dưới
+    expect(() =>
+      applyAction(s, {
+        type: 'transform',
+        from: { c: 1, r: 5 },
+        to: { c: 0, r: 4 },
+        form: 'tuong_CONFIRM',
+      }),
+    ).toThrow();
+  });
+
+  it('quân trên bờ → Xe: đường trượt bị sông chặn, không xuống sông, không cắt qua bờ bên kia', () => {
+    const s = tstate(
+      [
+        ['ho', 'm', 3, 5],
+        ['meo', 'o', 0, 5], // Mèo ở bờ bên kia sông (cùng hàng)
+      ],
+      'm',
+      ENER(9),
+    );
+    const t = tfTargets(s, 3, 5, 'xe');
+    expect(t).not.toContain('2,5'); // ô nước đầu tiên
+    expect(t).not.toContain('1,5'); // ô nước
+    expect(t).not.toContain('0,5'); // Mèo bên kia sông — không cắt qua được
+    expect(t).toContain('4,5'); // hướng đất ngược lại vẫn đi được
+  });
+
+  it('Pháo là NGOẠI LỆ: từ bờ ăn được quân bên kia sông qua đúng 1 ngòi', () => {
+    const s = tstate(
+      [
+        ['bao', 'm', 3, 5],
+        ['chuot', 'o', 2, 5], // ngòi: Chuột địch đang ở giữa sông
+        ['voi', 'o', 0, 5], // Voi ở bờ bên kia
+      ],
+      'm',
+      ENER(9),
+    );
+    const t = tfTargets(s, 3, 5, 'phao');
+    expect(t).toContain('0,5'); // ăn Voi qua ngòi, bay qua ô nước (1,5)
+    const s2 = applyAction(s, {
+      type: 'transform',
+      from: { c: 3, r: 5 },
+      to: { c: 0, r: 5 },
+      form: 'phao',
+    });
+    expect(pieceAt(s2, 0, 5)?.slug).toBe('bao');
+    expect(s2.pieces.some((p) => p.slug === 'voi')).toBe(false);
+    expect(pieceAt(s2, 2, 5)?.slug).toBe('chuot'); // ngòi không bị ăn
+  });
+
+  it('Pháo đi thường cũng qua sông được: trượt qua ô nước, đáp ở bất kỳ môi trường nào', () => {
+    const s = tstate(
+      [
+        ['bao', 'm', 3, 5],
+        ['meo', 'o', 8, 0],
+      ],
+      'm',
+      ENER(9),
+    );
+    const t = tfTargets(s, 3, 5, 'phao');
+    expect(t).toContain('2,5'); // ô nước — Pháo trượt vào được khi không ăn
+    expect(t).toContain('1,5'); // ô nước
+    expect(t).toContain('0,5'); // bờ bên kia
+    const s2 = applyAction(s, {
+      type: 'transform',
+      from: { c: 3, r: 5 },
+      to: { c: 1, r: 5 },
+      form: 'phao',
+    });
+    expect(pieceAt(s2, 1, 5)?.slug).toBe('bao'); // Báo đáp xuống giữa sông bằng Pháo
+  });
+});
+
+describe('Tốt (cờ tướng) ⚡4 — v0.2', () => {
+  it('ở nửa bàn mình: chỉ đi 1 ô thẳng về phía địch; không đi ngang, không lùi, không ăn chéo', () => {
+    const s = tstate(
+      [
+        ['cho', 'm', 4, 8],
+        ['meo', 'o', 3, 7], // địch chéo trước — Tốt không ăn chéo
+        ['meo', 'o', 8, 0],
+      ],
+      'm',
+      ENER(9),
+    );
+    const t = tfTargets(s, 4, 8, 'tot');
+    expect(t).toEqual(['4,7']);
+  });
+
+  it('sang nửa bàn địch: thêm 2 ô ngang; ăn bằng chính bước đi (thẳng/ngang), vẫn không ăn chéo', () => {
+    const s = tstate(
+      [
+        ['cho', 'm', 4, 3], // hàng 3 thuộc nửa bàn Đỏ = nửa bàn địch của Xanh
+        ['bao', 'o', 4, 2], // địch phía trước — ăn được bằng bước thẳng
+        ['meo', 'o', 3, 3], // địch bên ngang — ăn được bằng bước ngang
+        ['soi', 'o', 5, 2], // địch chéo — KHÔNG ăn được
+      ],
+      'm',
+      ENER(9),
+    );
+    const t = tfTargets(s, 4, 3, 'tot');
+    expect(t.sort()).toEqual(['3,3', '4,2', '5,3'].sort());
+    expect(t).not.toContain('5,2');
+  });
+
+  it('Đỏ đi xuống: ở nửa bàn mình chỉ tiến xuống; sang nửa Xanh thì thêm ngang', () => {
+    const own = tstate(
+      [
+        ['cho', 'o', 4, 2],
+        ['meo', 'm', 8, 10],
+      ],
+      'o',
+      ENER(0, 9),
+    );
+    expect(tfTargets(own, 4, 2, 'tot')).toEqual(['4,3']);
+    const crossed = tstate(
+      [
+        ['cho', 'o', 4, 8], // hàng 8 thuộc nửa bàn Xanh
+        ['meo', 'm', 0, 10],
+      ],
+      'o',
+      ENER(0, 9),
+    );
+    expect(tfTargets(crossed, 4, 8, 'tot').sort()).toEqual(['3,8', '4,9', '5,8'].sort());
+  });
+});
+
+describe('Kim Tướng (Shogi) ⚡5 — v0.2', () => {
+  it('Xanh: đúng 6 hướng — tiến, 2 chéo trước, 2 ngang, lùi thẳng; KHÔNG có 2 chéo sau', () => {
+    const s = tstate(
+      [
+        ['cho', 'm', 4, 8],
+        ['meo', 'o', 0, 0],
+      ],
+      'm',
+      ENER(9),
+    );
+    const t = tfTargets(s, 4, 8, 'kim');
+    expect(t.sort()).toEqual(['3,7', '4,7', '5,7', '3,8', '5,8', '4,9'].sort());
+    expect(t).not.toContain('3,9'); // chéo sau trái
+    expect(t).not.toContain('5,9'); // chéo sau phải
+  });
+
+  it('Đỏ: 6 hướng lật theo hướng Đỏ (tiến = xuống)', () => {
+    const s = tstate(
+      [
+        ['cho', 'o', 4, 2],
+        ['meo', 'm', 0, 10],
+      ],
+      'o',
+      ENER(0, 9),
+    );
+    const t = tfTargets(s, 4, 2, 'kim');
+    expect(t.sort()).toEqual(['3,3', '4,3', '5,3', '3,2', '5,2', '4,1'].sort());
+    expect(t).not.toContain('3,1');
+    expect(t).not.toContain('5,1');
+  });
+
+  it('Kim ăn bằng bước của mình, bỏ qua cấp như mọi hình biến hình', () => {
+    const s = tstate(
+      [
+        ['meo', 'm', 4, 8],
+        ['voi', 'o', 4, 7],
+      ],
+      'm',
+      ENER(9),
+    );
+    expect(tfTargets(s, 4, 8, 'kim')).toContain('4,7');
+    const s2 = applyAction(s, {
+      type: 'transform',
+      from: { c: 4, r: 8 },
+      to: { c: 4, r: 7 },
+      form: 'kim',
+    });
+    expect(s2.pieces.some((p) => p.slug === 'voi')).toBe(false);
+    expect(s2.energy.m).toBe(0);
+  });
+});
+
+describe('Đam (cờ đam) ⚡5 — v0.2', () => {
+  it('đi thường: bước 1 ô chéo tới ô trống (4 hướng)', () => {
+    const s = tstate(
+      [
+        ['cho', 'm', 4, 8],
+        ['meo', 'o', 0, 0],
+      ],
+      'm',
+      ENER(9),
+    );
+    expect(tfTargets(s, 4, 8, 'dam').sort()).toEqual(
+      ['3,7', '5,7', '3,9', '5,9'].sort(),
+    );
+  });
+
+  it('KHÔNG ăn bằng cách bước lên quân địch — chỉ ăn bằng NHẢY qua đầu', () => {
+    const s = tstate(
+      [
+        ['cho', 'm', 4, 8],
+        ['meo', 'o', 3, 7], // địch chéo kề nhưng ô đáp sau nó (2,6) là SÔNG → nhảy không được
+      ],
+      'm',
+      ENER(9),
+    );
+    const t = tfTargets(s, 4, 8, 'dam');
+    expect(t).not.toContain('3,7'); // không bước ăn trực tiếp
+    expect(t).not.toContain('2,6'); // ô đáp là nước — rào cản A2
+  });
+
+  it('nhảy ăn: qua đầu địch chéo kề, đáp ô trống ngay sau; quân bị nhảy bị ăn, ⚡ về 0 + kiệt sức', () => {
+    const s = tstate(
+      [
+        ['cho', 'm', 4, 8],
+        ['meo', 'o', 3, 9],
+        ['soi', 'o', 0, 0],
+      ],
+      'm',
+      ENER(9),
+    );
+    expect(tfTargets(s, 4, 8, 'dam')).toContain('2,10'); // ô đáp sau Mèo
+    const choId = piece(s, 4, 8).id;
+    const s2 = applyAction(s, {
+      type: 'transform',
+      from: { c: 4, r: 8 },
+      to: { c: 2, r: 10 },
+      form: 'dam',
+    });
+    expect(pieceAt(s2, 2, 10)?.slug).toBe('cho');
+    expect(s2.pieces.some((p) => p.slug === 'meo')).toBe(false); // Mèo bị nhảy qua → bị ăn
+    expect(s2.lostPieces.o).toContain('meo');
+    expect(s2.energy.m).toBe(0);
+    expect(s2.exhausted).toContain(choId);
+  });
+
+  it('ô đáp sau địch bị chiếm (quân mình hoặc địch khác) thì không nhảy được', () => {
+    const s = tstate(
+      [
+        ['cho', 'm', 4, 8],
+        ['meo', 'o', 3, 9],
+        ['soi', 'm', 2, 10], // ô đáp bị quân mình chiếm
+      ],
+      'm',
+      ENER(9),
+    );
+    expect(tfTargets(s, 4, 8, 'dam')).not.toContain('2,10');
+  });
+
+  it('Chuột ở sông biến hình Đam: bước chéo chỉ trong nước; nhảy ăn cũng chỉ đáp ô nước', () => {
+    const s = tstate(
+      [
+        ['chuot', 'm', 1, 5],
+        ['chuot', 'o', 2, 4], // địch trong nước, ô đáp sau nó (3,3) là ĐẤT → không nhảy
+        ['meo', 'o', 8, 0],
+      ],
+      'm',
+      ENER(9),
+    );
+    const t = tfTargets(s, 1, 5, 'dam');
+    expect(t.sort()).toEqual(['2,6'].sort()); // (2,4) có địch (không bước ăn), (0,*) là bờ
+    expect(t).not.toContain('3,3');
   });
 });
 

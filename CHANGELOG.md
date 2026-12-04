@@ -2,6 +2,128 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.2.0] — 2026-12-04
+
+Thiết kế lại theo phản hồi chơi thử của chủ dự án (chốt 2026-12-04): đợt 1 làm
+ENGINE + config + bot + test, đợt 2 làm toàn bộ GIAO DIỆN theo bố cục preview
+đã duyệt. Test toàn bộ 178/178 PASS, build PASS.
+
+### Đợt 1 (engine) — 2026-12-04
+
+- **Bug A1 (người chơi báo: T-Rex ăn Hổ ở lượt tồn tại cuối, Hổ "sống lại"):**
+  rà soát toàn bộ đường ăn của bá chủ trong engine — nước ăn luôn được chốt
+  vào `lostPieces` TRƯỚC mọi xử lý hết hạn, và không đường code nào khôi
+  phục quân đã mất (đã kiểm chứng bằng test mô phỏng + chơi thật trên bản
+  build). Khả năng cao hiện tượng đến từ nước **Lao** của T-Rex: đẩy được
+  thì T-Rex đáp đúng ô của Hổ trông như đã ăn, nhưng Hổ chỉ bị đẩy sang ô
+  kề (bị hình T-Rex lớn che khuất) và "xuất hiện lại" khi T-Rex biến mất.
+  Đợt này: xóa hẳn cơ chế Lao, và khóa hồi quy bằng test cho cả 3 đường ăn
+  còn lại (T-Rex ăn đơn/chuỗi, Rồng bay ăn) — quân bị ăn ở yên trong
+  `lostPieces` bất kể thần thú hết hạn cùng lượt.
+- **Sửa bug A2:** biến hình không còn đổi môi trường nước↔đất — ô đích phải
+  cùng môi trường với ô xuất phát, đường trượt Xe/Tượng không băng qua ô
+  khác môi trường. Ngoại lệ duy nhất: **Pháo bay được qua sông** (đi thường
+  lẫn ăn qua ngòi, đáp ở bất kỳ môi trường nào).
+- **Biến hình — roster mới:** bỏ Mã cờ tướng; thêm **Tốt (cờ tướng) ⚡4**
+  (tiến thẳng, sang nửa bàn địch thêm đi ngang), **Kim Tướng (Shogi) ⚡5**
+  (6 hướng: tiến, 2 chéo trước, 2 ngang, lùi thẳng), **Đam (cờ đam) ⚡5**
+  (bước chéo tới ô trống; ăn chỉ bằng nhảy qua đầu quân địch chéo kề).
+  Mã vua ⚡6, Tượng ⚡6, Xe ⚡9, Pháo ⚡9 giữ nguyên.
+- **Bỏ địa hình núi:** các ô `N` trong bản đồ thành ô đất thường; mọi luật
+  liên quan núi trong engine đã dọn sạch.
+- **Thần thú — thiết kế lại toàn bộ:** bỏ Uy lực, vòng khắc chế hệ, cơ chế
+  đấu, `maxCaptures` và trừ tồn tại khi ăn (hệ chỉ còn là nhãn hiển thị).
+  Thần thú ăn quân thường và ăn lẫn nhau bằng cách đáp lên ô đối thủ; quân
+  thường vẫn không ăn được thần thú. Tồn tại mới: Rùa **8**, Ma Mút **6**,
+  Thương Long **6**, Phượng **5**, T-Rex **5**, Rồng **5** (giá 🔮 giữ nguyên).
+  - **Rồng:** bay thẳng ≤3 ô chỉ đáp ô đất; **Phun lửa** (1 lần) thiêu diệt
+    tức thì mọi quân trong 8 ô xung quanh (cả hai phe, gồm thần thú), vẫn
+    phá băng cả nhánh. Xóa cơ chế ô cháy theo thời gian.
+  - **Phượng hoàng:** bay thẳng 3 ô; **triệu hồi kèm hồi sinh** 1 quân
+    thường đã mất vào ô trống bất kỳ thuộc nửa bàn mình (trừ sông) — quân
+    hồi sinh nhận **bảo hộ Phượng** (không bị ăn, miễn nhiễm diện rộng) tới
+    hết lượt kế tiếp của chủ nó. Xóa tái sinh + hồi sinh kiểu cũ; bỏ giới
+    hạn không ăn cấp ≥6.
+  - **Thương Long:** không di chuyển; xuất hiện ở ô giữa của một nhánh sông;
+    **vùng diệt** liên tục — mọi quân khác trên nhánh sông của nó bị tiêu
+    diệt sau mọi hành động; **Dâng nước** (1 lần) biến các ô đất kề nhánh
+    thành nước thuộc vùng diệt tới khi nó rời bàn.
+  - **Ma Mút băng:** trượt thẳng ≤2 ô; **Đóng băng sông** (1 lần) nay tiêu
+    diệt mọi quân đang trên sông của nhánh rồi mới đóng băng; thêm **aura
+    băng** — quân địch đứng kề (8 ô) không có nước đi chừng nào còn kề.
+  - **Rùa cổ đại:** khi xuất hiện **đẩy lùi dây chuyền** mọi quân trong 8 ô
+    xung quanh ra xa 1 ô (ô đích không hợp lệ thì quân đứng yên, chuỗi sau
+    dừng); hào quang giữ nguyên (chỉ chống ăn trực tiếp, không chống diện rộng).
+  - **T-Rex:** trượt ≤2 ô theo 8 hướng + **ĂN CHUỖI** — ăn xong được ăn
+    tiếp quân địch trong tầm 1 ô từ ô đáp, lặp lại không giới hạn trong một
+    hành động (action mang `path`). Xóa Lao/đẩy và Gầm.
+- **Bot:** lượng giá bỏ mọi hạng tử Uy lực/đấu/khắc chế — thần thú chấm theo
+  giá 🔮 + tồn tại còn lại; điểm cộng "triệu hồi ngay" ở nút gốc được tổng
+  quát hoá cho mọi nước summon (chống hiệu ứng hoãn triệu hồi). Bot dùng
+  `legalActions` nên tự dùng được hình biến hình mới, chuỗi T-Rex, kỹ năng
+  mới và hồi sinh của Phượng.
+- **Test:** viết lại `legends.test.ts` theo luật mới (51 test), cập nhật
+  `transform.test.ts` (44 test: roster mới + A2 + Tốt/Kim/Đam), `bot.test.ts`
+  (bỏ khắc chế, thêm test không crash với Thương Long/Rùa), `engine.test.ts`
+  (bỏ núi, khai cuộc 30 nước). Tổng 175/178 PASS. Còn 3 test UI của v0.1 fail
+  vì luật mới (drawer Uy lực/khắc chế, thanh bá chủ "ăn còn", luồng Phun lửa
+  ô cháy) — để đợt 2 xử lý cùng UI.
+- **Lỗi phát hiện nhờ selfplay:** ô hồi sinh của Phượng có thể trùng ô Phượng
+  đáp → 2 quân chồng 1 ô (làm bot crash khi tìm kiếm). Đã chặn ở cả sinh
+  hành động lẫn `applyAction`, kèm test hồi quy.
+
+### Đợt 2 (giao diện) — 2026-12-04
+
+- **Màn hình mở đầu:** overlay toàn trang khi mở game — logo, thẻ chọn chế độ
+  (Người vs Máy là mặc định + mức Dễ/Vừa/Khó; 2 người cùng máy), gạt luật
+  Beastmorph/Cổ điển, khối "Cách chơi nhanh", nút Cẩm nang. Nút "Ván mới"
+  trong ván mở lại màn hình này (thay hộp thoại cũ). Font toàn giao diện đổi
+  sang **Montserrat** (ghi đè ở tầng UI, không sửa spectral-piece).
+- **Cẩm nang (icon sách Lucide):** modal 3 tab — Quân thường / Biến hình (7
+  hình, ghi rõ "Pháo bay được qua sông" và các hình đã loại) / Thần thú (luật
+  mới: không Uy lực, không khắc chế, tồn tại 8/6/6/5/5/5). Drawer và
+  `pieceInfo.ts` cập nhật khớp: thần thú hiện Hệ (nhãn) + giá + tồn tại +
+  cách đi/kỹ năng mới; quân đang mang hình biến hình được ghi rõ trong drawer.
+- **HUD mới:** thanh trên gọn (chip lượt, chip ⚡/🔮 của phe đang đi, nút icon
+  Lucide: sách, âm thanh, hoàn tác, ván mới); thanh thần thú thành **hàng
+  ngang** (ảnh + giá + trạng thái khả dụng/thiếu 🔮/đã dùng/đang trên bàn kèm
+  ⏳ tồn tại còn — bỏ hẳn "ăn còn"); ô thiếu 🔮 vẫn bấm được để nghe lý do.
+- **Toast lý do:** bấm quân không đi được / ô đích không hợp lệ / nút chưa đủ
+  điều kiện → toast nêu lý do cụ thể (kiệt sức, đóng băng kỹ năng, hào quang
+  băng Ma Mút, bị trói ở bẫy, thiếu ⚡/🔮, Rùa bảo vệ, bảo hộ Phượng, quân
+  thường không ăn được thần thú, thần thú không di chuyển, máy đang nghĩ,
+  sông cản biến hình trừ Pháo) + tiếng `invalid.mp3` nếu có file.
+- **Biến hình có thông báo + ngoại hình:** mỗi lần biến hình hiện băng rôn
+  "<Quân> của <Phe> biến hình thành <HÌNH>!" + `transformation.mp3`; token
+  mang huy hiệu ký hiệu + nhãn hình (兵 TỐT, 金 KIM, ⛂ ĐAM, ♞ MÃ, ♝ TƯỢNG,
+  ♜ XE, 炮 PHÁO) tới khi quân bị ăn.
+- **Tương tác:** sửa lỗi vùng chết — sự kiện bấm tính theo Ô (lớp hình thú
+  `pointer-events:none`, bấm giữa hình thú vẫn chọn/đi đúng ô); thêm
+  **kéo–thả** bằng Pointer Events (chuột + cảm ứng), ô đích hợp lệ sáng, thả
+  sai thì quân trả về (+ toast nếu có lý do); cursor grab/grabbing/pointer.
+- **Âm thanh tùy chỉnh:** thư mục `public/assets/audio/` với tên file cố định
+  (xem README trong thư mục) — nạp lười, thiếu file thì bỏ qua im lặng và
+  không thử lại: `background.mp3` lặp vô hạn sau tương tác đầu tiên
+  (âm lượng 0.35), `transformation/move/capture/summon/victory/defeat/
+  invalid.mp3`; tất cả qua cùng công tắc Âm thanh (lưu localStorage).
+- **Icon Lucide:** gói `lucide` cho mọi nút chức năng (sách, âm thanh, hoàn
+  tác, ván mới, đóng, cảnh báo, chơi, bot, người dùng…) thay icon tự vẽ.
+- **Mobile đầy đủ:** breakpoints ≤820px và ≤480px — bàn vừa bề ngang (góc
+  nghiêng giảm còn 25°), thanh trên 2 hàng, ⚡/🔮 thành chip, thanh thần thú
+  vuốt ngang, drawer thành **bottom sheet** (đóng bằng X hoặc vuốt xuống),
+  màn mở đầu xếp dọc, cẩm nang toàn màn hình, toast full-width, vùng bấm
+  ≥44px, kéo–thả cảm ứng không cuộn trang.
+- **Luồng mới theo engine đợt 1:** triệu hồi Phượng 4 bước (chọn loài → chọn
+  quân hồi sinh → chọn ô đáp tế đàn → chọn ô đặt quân hồi sinh theo
+  `reviveCells`); Thương Long chọn 1 trong 4 ô giữa sông; T-Rex ăn chuỗi —
+  người chơi chọn ô CUỐI của chuỗi, UI áp dụng đúng `MoveAction.path` và
+  trượt animation qua từng ô đáp; khiên vàng trên token quân có bảo hộ Phượng.
+- **Test:** sửa 3 test UI của v0.1 theo luật/hiển thị mới (drawer thần thú,
+  thanh thần thú "⏳ tồn tại", Phun lửa diệt ngay không ô cháy) — toàn bộ
+  suite **178/178 PASS**; `npm run build` PASS. Kiểm chứng Playwright: màn
+  mở đầu, trong ván, cẩm nang, thông báo biến hình, mobile 390×844 (drawer
+  bottom sheet), bấm GIỮA hình thú vẫn chọn được quân ở desktop + mobile.
+
 ## 0.1.0 — 2026-12-03 (phát hành đầu tiên)
 
 Bản phát hành hoàn chỉnh của Beastmorph: Cờ Thú cổ điển trên bàn 9×11 hologram

@@ -33,6 +33,7 @@ let draws = 0;
 let totalPlies = 0;
 let totalTransforms = 0;
 const summonBySpecies = new Map<string, number>();
+const transformByForm = new Map<string, number>();
 
 const t0 = Date.now();
 for (let g = 1; g <= GAMES; g++) {
@@ -47,7 +48,13 @@ for (let g = 1; g <= GAMES; g++) {
     for (let i = 0; i < plan.converts; i++) {
       state = applyAction(state, { type: 'convert' });
     }
-    if (plan.action.type === 'transform') transforms += 1;
+    if (plan.action.type === 'transform') {
+      transforms += 1;
+      transformByForm.set(
+        plan.action.form,
+        (transformByForm.get(plan.action.form) ?? 0) + 1,
+      );
+    }
     if (plan.action.type === 'summon') {
       summonBySpecies.set(
         plan.action.species,
@@ -77,6 +84,11 @@ console.log(
 );
 console.log(`Số ply trung bình/ván: ${(totalPlies / GAMES).toFixed(1)} (≈ ${(totalPlies / GAMES / 2).toFixed(1)} lượt mỗi phe)`);
 console.log(`Biến hình: ${totalTransforms} nước / ${GAMES} ván = ${(totalTransforms / GAMES).toFixed(2)} nước/ván`);
+console.log('Biến hình theo hình (tổng số nước / 50 ván):');
+for (const [form, n] of [...transformByForm.entries()].sort((a, b) => b[1] - a[1])) {
+  console.log(`  ${form}: ${n} (${(n / GAMES).toFixed(2)}/ván)`);
+}
+if (transformByForm.size === 0) console.log('  (không có nước biến hình nào)');
 console.log('Triệu hồi theo loài (tổng số lần gọi / 50 ván):');
 for (const [slug, n] of [...summonBySpecies.entries()].sort((a, b) => b[1] - a[1])) {
   console.log(`  ${slug}: ${n}`);

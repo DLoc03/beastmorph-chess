@@ -1,21 +1,30 @@
-// Luật BÁ CHỦ (GDD §5–§6) — sinh nước đi/ăn/đấu, ô triệu hồi, hiến tế và kỹ năng.
+// Luật THẦN THÚ (bá chủ) — v0.2 (GDD §5–§6, thiết kế lại theo chốt chơi thử 2026-12-04).
+// Sinh nước đi/ăn chuỗi, ô triệu hồi (+ hồi sinh của Phượng), hiến tế và kỹ năng.
 // Engine thuần TypeScript, không DOM; mọi con số đọc từ config/rules.json qua rules.ts.
 // Việc THỰC THI các hành động nằm ở apply.ts; file này chỉ SINH hành động hợp lệ.
+//
+// Nguyên tắc v0.2:
+// - BỎ Uy lực / vòng khắc chế hệ / cơ chế đấu / maxCaptures / trừ tồn tại khi ăn.
+//   Hệ chỉ còn là nhãn hiển thị. Thần thú ăn quân thường và ăn LẪN NHAU bằng cách
+//   đáp lên ô đối thủ như nước ăn thường (không phân cấp).
+// - Quân thường (kể cả biến hình) vẫn KHÔNG ăn được thần thú (xem moves.canCapture).
+// - Rồng/Phượng bay thẳng ≤3 đáp ô đất; Ma Mút trượt thẳng ≤2; T-Rex trượt 8 hướng
+//   ≤2 + ĂN CHUỖI (action mang `path`); Rùa và Thương Long bất động.
 
 import {
+  COLS,
   LEGENDS,
   ROWS,
   altarCells,
   altarOwnerAt,
   denAdjacentCells,
-  elementBeats,
   inBounds,
+  isOwnHalf,
   legendDef,
   legendDetailNumber,
-  pieceDef,
+  riverBranchAt,
   riverCells,
   terrainAt,
-  LOWER_POWER_ATTACKER_DIES,
   type RiverBranch,
 } from './rules';
 import {
@@ -23,15 +32,15 @@ import {
   posKey,
   type Action,
   type GameState,
+  type MoveAction,
   type PieceState,
   type Pos,
   type Side,
   type SkillAction,
 } from './state';
 import {
-  effectiveRank,
-  isBurningCell,
   isImmobilized,
+  isPhoenixGuarded,
   isProtectedByAura,
   isWaterCell,
 } from './moves';
@@ -43,151 +52,181 @@ const DIRS: readonly (readonly [number, number])[] = [
   [0, -1],
 ];
 
-/** Bá chủ của phe `side` đang trên bàn (tối đa 1 theo GDD §5.2), nếu có. */
+const DIRS8: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+];
+
+/** Thần thú của phe `side` đang trên bàn (tối đa 1 theo GDD §5.2), nếu có. */
 export function legendOnBoard(state: GameState, side: Side): PieceState | undefined {
   return state.pieces.find((p) => p.kind === 'legend' && p.side === side);
 }
 
 /**
- * Bá chủ `legend` có ăn được quân thường `target` không (GDD §6.2–§6.3):
- * ăn bất kể cấp, trừ — đạt maxCaptures, hào quang Rùa bảo vệ, giới hạn riêng của loài
- * (Phượng không ăn quân có cấp hiệu lực ≥ cannotCaptureRankAtLeast).
+ * Thần thú `legend` có ăn được quân `target` không (v0.2):
+ * - target là THẦN THÚ địch: ăn được (đáp lên là hạ, không phân cấp).
+ * - target là quân THƯỜNG địch: ăn bất kể cấp, trừ khi target được hào quang Rùa
+ *   bảo vệ hoặc đang có bảo hộ Phượng.
  */
 export function canLegendCapture(
   state: GameState,
   legend: PieceState,
   target: PieceState,
 ): boolean {
-  const def = legendDef(legend.slug);
-  if (!def || target.kind !== 'normal' || target.side === legend.side) return false;
-  if ((legend.capturesUsed ?? 0) >= def.maxCaptures) return false;
+  if (target.side === legend.side) return false;
+  if (target.kind === 'legend') return true;
   if (isProtectedByAura(state, target)) return false;
-  if (legend.slug === 'phuong-hoang') {
-    const limit = legendDetailNumber('phuong-hoang', 'cannotCaptureRankAtLeast');
-    if (limit !== undefined && effectiveRank(state, target) >= limit) return false;
-  }
+  if (isPhoenixGuarded(state, target)) return false;
   return true;
 }
 
-export type DuelOutcome = 'attacker-wins' | 'both-die' | 'attacker-dies' | 'illegal';
+type Landing = 'empty' | 'capture';
 
 /**
- * Kết quả khi bá chủ `attacker` tấn công bá chủ `defender` (GDD §6.4):
- * khắc hệ → thắng bất kể Uy lực; bị khắc → nước đi không hợp lệ ('illegal');
- * không liên quan/cùng hệ → so Uy lực, bằng nhau cùng biến mất,
- * thấp hơn thì [MẶC ĐỊNH] kẻ tấn công biến mất.
+ * Phân loại ô đáp của một thần thú ĐI BỘ/BAY trên cạn: thần thú v0.2 chỉ đáp ô ĐẤT
+ * (băng tính như đất; Thương Long không di chuyển nên không có ngoại lệ nước),
+ * không vào hang. Trả 'capture' nếu ô có địch ăn được.
  */
-export function duelOutcome(attacker: PieceState, defender: PieceState): DuelOutcome {
-  const da = legendDef(attacker.slug);
-  const db = legendDef(defender.slug);
-  if (!da || !db) return 'illegal';
-  if (elementBeats(da.element, db.element)) return 'attacker-wins';
-  if (elementBeats(db.element, da.element)) return 'illegal';
-  if (da.power > db.power) return 'attacker-wins';
-  if (da.power < db.power) return LOWER_POWER_ATTACKER_DIES ? 'attacker-dies' : 'illegal';
-  return 'both-die';
-}
-
-type WaterPolicy = 'no-water' | 'water-only';
-type Landing = 'empty' | 'capture' | 'duel';
-
-/** Phân loại ô đáp của một bá chủ: đi được (trống/ăn/đấu) hay bị chặn (null). */
 function classifyLanding(
   state: GameState,
   piece: PieceState,
   c: number,
   r: number,
-  water: WaterPolicy,
 ): Landing | null {
   if (!inBounds(c, r)) return null;
-  if (isBurningCell(state, c, r)) return null; // ô cháy cấm mọi quân bước vào
-  const t = terrainAt(c, r);
-  if (t === 'nui' || t === 'hang') return null; // bá chủ không vào núi, không vào hang
-  const w = isWaterCell(state, c, r);
-  if (water === 'no-water' && w) return null;
-  if (water === 'water-only' && !w) return null;
+  if (terrainAt(c, r) === 'hang') return null;
+  if (isWaterCell(state, c, r)) return null;
   const occ = pieceAt(state, c, r);
   if (!occ) return 'empty';
   if (occ.side === piece.side) return null;
-  if (occ.kind === 'legend') {
-    return duelOutcome(piece, occ) === 'illegal' ? null : 'duel';
-  }
   return canLegendCapture(state, piece, occ) ? 'capture' : null;
 }
 
-/** Ô đích đi/ăn/đấu của một bá chủ theo cách đi của loài nó (GDD §6.3, §6.5). */
+/** Ô đích đi/ăn của một thần thú theo cách đi của loài nó (T-Rex: chỉ các ô `to` khả dĩ). */
 export function legendMoveTargets(state: GameState, piece: PieceState): Pos[] {
-  const out: Pos[] = [];
-  const push = (c: number, r: number, water: WaterPolicy): void => {
-    if (classifyLanding(state, piece, c, r, water) !== null) out.push({ c, r });
-  };
-
   switch (piece.slug) {
     case 'rua-co-dai':
-      return []; // Rùa bất động (move.type = 'immobile')
+    case 'thuong-long':
+      return []; // Rùa + Thương Long bất động (move.type = 'immobile')
     case 'rong':
     case 'phuong-hoang': {
-      // Bay thẳng ≤ maxSteps ô, bay QUA mọi vật cản — chỉ ô đáp mới xét chặn.
-      const maxSteps =
-        legendDetailNumber(piece.slug, 'move', 'maxSteps') ?? (piece.slug === 'rong' ? 3 : 2);
+      // Bay thẳng ≤ maxSteps ô, bay QUA mọi vật cản — chỉ ô đáp mới xét chặn; chỉ đáp ô đất.
+      const maxSteps = legendDetailNumber(piece.slug, 'move', 'maxSteps') ?? 3;
+      const out: Pos[] = [];
       for (const [dc, dr] of DIRS) {
         for (let s = 1; s <= maxSteps; s++) {
-          push(piece.c + dc * s, piece.r + dr * s, 'no-water');
+          const c = piece.c + dc * s;
+          const r = piece.r + dr * s;
+          if (classifyLanding(state, piece, c, r) !== null) out.push({ c, r });
         }
       }
       return out;
     }
-    case 'thuong-long': {
-      // Chỉ ở dưới nước, bơi ≤ maxSteps ô qua các ô nước liên tiếp (bị quân chặn đường).
-      const maxSteps = legendDetailNumber('thuong-long', 'move', 'maxSteps') ?? 2;
-      const seen = new Set<string>([posKey(piece.c, piece.r)]);
-      let frontier: Pos[] = [{ c: piece.c, r: piece.r }];
-      for (let step = 1; step <= maxSteps; step++) {
-        const next: Pos[] = [];
-        for (const cell of frontier) {
-          for (const [dc, dr] of DIRS) {
-            const c = cell.c + dc;
-            const r = cell.r + dr;
-            const key = posKey(c, r);
-            if (seen.has(key)) continue;
-            seen.add(key);
-            const landing = classifyLanding(state, piece, c, r, 'water-only');
-            if (landing === null) continue;
-            out.push({ c, r });
-            if (landing === 'empty') next.push({ c, r }); // chỉ bơi tiếp qua ô trống
-          }
-        }
-        frontier = next;
-      }
-      return out;
-    }
-    default: {
-      // t-rex, ma-mut-bang: đi bộ 1 ô (Ma mút đi được trên băng — băng tính như đất).
+    case 't-rex':
+      return [...new Map(trexActions(state, piece).map((a) => [posKey(a.to.c, a.to.r), a.to])).values()];
+    case 'ma-mut-bang': {
+      // Trượt thẳng ≤ maxSteps ô như slider ngắn: bị quân chặn đường; đi trên băng được.
+      const maxSteps = legendDetailNumber('ma-mut-bang', 'move', 'maxSteps') ?? 2;
+      const out: Pos[] = [];
       for (const [dc, dr] of DIRS) {
-        push(piece.c + dc, piece.r + dr, 'no-water');
+        for (let s = 1; s <= maxSteps; s++) {
+          const c = piece.c + dc * s;
+          const r = piece.r + dr * s;
+          const landing = classifyLanding(state, piece, c, r);
+          if (landing === null) break;
+          out.push({ c, r });
+          if (landing === 'capture') break;
+        }
       }
       return out;
     }
+    default:
+      return [];
   }
 }
 
+// ============================================================
+// T-Rex — trượt 8 hướng ≤2 ô + ĂN CHUỖI (v0.2)
+// Nước đầu: trượt theo 1 trong 8 hướng tối đa maxSteps ô (bị quân chặn như slider).
+// Nếu nước đầu là ĂN, T-Rex được ăn tiếp: từ ô đáp, mọi quân địch trong tầm 1 ô
+// (8 hướng, ô phải đáp được) đều có thể là mắt xích tiếp theo — sinh bằng DFS,
+// mỗi tiền tố của chuỗi là một hành động riêng; không quay lại ô đã qua trong chuỗi.
+// ============================================================
+
+export function trexActions(state: GameState, trex: PieceState): MoveAction[] {
+  const maxSteps = legendDetailNumber('t-rex', 'move', 'maxSteps') ?? 2;
+  const out: MoveAction[] = [];
+  const from = { c: trex.c, r: trex.r };
+
+  /** Kéo dài chuỗi ăn từ ô hiện tại `cur` (đã ăn các quân trong `capturedIds`). */
+  const extendChain = (cur: Pos, path: Pos[], capturedIds: Set<string>): void => {
+    for (const [dc, dr] of DIRS8) {
+      const c = cur.c + dc;
+      const r = cur.r + dr;
+      if (!inBounds(c, r)) continue;
+      if (path.some((p) => p.c === c && p.r === r)) continue; // không quay lại ô đã qua
+      if (terrainAt(c, r) === 'hang' || isWaterCell(state, c, r)) continue; // ô phải đáp được
+      const occ = pieceAt(state, c, r);
+      if (!occ || occ.side === trex.side || capturedIds.has(occ.id)) continue;
+      if (!canLegendCapture(state, trex, occ)) continue;
+      const nextPath = [...path, { c, r }];
+      out.push({ type: 'move', from, to: { c, r }, path: nextPath });
+      extendChain({ c, r }, nextPath, new Set([...capturedIds, occ.id]));
+    }
+  };
+
+  for (const [dc, dr] of DIRS8) {
+    for (let s = 1; s <= maxSteps; s++) {
+      const c = trex.c + dc * s;
+      const r = trex.r + dr * s;
+      const landing = classifyLanding(state, trex, c, r);
+      if (landing === null) break; // bị chặn (quân mình / địa hình / nước / hang)
+      if (landing === 'capture') {
+        const occ = pieceAt(state, c, r)!;
+        const path = [{ c, r }];
+        out.push({ type: 'move', from, to: { c, r }, path });
+        extendChain({ c, r }, path, new Set([occ.id]));
+        break; // không trượt qua quân vừa ăn
+      }
+      out.push({ type: 'move', from, to: { c, r } }); // đi thường, không mang path
+    }
+  }
+  return out;
+}
+
+/** Mọi hành động 'move' hợp lệ của một thần thú (T-Rex kèm các chuỗi ăn trong `path`). */
+export function legendMoveActions(state: GameState, piece: PieceState): MoveAction[] {
+  if (piece.slug === 't-rex') return trexActions(state, piece);
+  const from = { c: piece.c, r: piece.r };
+  return legendMoveTargets(state, piece).map((to) => ({ type: 'move' as const, from, to }));
+}
+
 /**
- * Các ô xuất hiện hợp lệ của một loài bá chủ cho phe `side` (GDD §5.2 + §6.5):
- * rỗng nếu loài đã gọi, phe đã có bá chủ (kể cả Phượng đang chờ tái sinh),
- * hoặc không đủ linh khí. Mặc định: tế đàn trống của mình; Rùa thêm ô trống kề hang mình;
- * Thương long: bất kỳ ô sông trống chưa đóng băng.
+ * Các ô xuất hiện hợp lệ của một loài thần thú cho phe `side` (GDD §5.2 + v0.2):
+ * rỗng nếu loài đã gọi, phe đã có thần thú trên bàn, hoặc không đủ linh khí.
+ * Mặc định: tế đàn trống của mình; Rùa thêm ô trống kề hang mình;
+ * Thương Long: ô GIỮA (hàng 5) của một nhánh sông chưa đóng băng, ô trống.
  */
 export function spawnCells(state: GameState, side: Side, species: string): Pos[] {
   const def = legendDef(species);
   if (!def) return [];
   if (state.summonedSpecies[side].includes(species)) return [];
   if (legendOnBoard(state, side)) return [];
-  if (state.pendingRebirths.some((p) => p.side === side)) return [];
   if (state.spirit[side] < def.cost) return [];
-  const free = (c: number, r: number): boolean =>
-    !pieceAt(state, c, r) && !isBurningCell(state, c, r);
+  const free = (c: number, r: number): boolean => !pieceAt(state, c, r);
   if (species === 'thuong-long') {
-    return riverCells().filter(({ c, r }) => isWaterCell(state, c, r) && free(c, r));
+    // Ô giữa của nhánh: hàng chính giữa của dải sông (hàng 5 trên bàn 11 hàng).
+    const riverRows = [...new Set(riverCells().map((p) => p.r))].sort((a, b) => a - b);
+    const midRow = riverRows[Math.floor(riverRows.length / 2)]!;
+    return riverCells().filter(
+      ({ c, r }) => r === midRow && isWaterCell(state, c, r) && free(c, r),
+    );
   }
   if (species === 'rua-co-dai') {
     return [...altarCells(side), ...denAdjacentCells(side)].filter(({ c, r }) => free(c, r));
@@ -195,91 +234,71 @@ export function spawnCells(state: GameState, side: Side, species: string): Pos[]
   return altarCells(side).filter(({ c, r }) => free(c, r));
 }
 
+/**
+ * Các ô HỒI SINH hợp lệ khi triệu hồi Phượng hoàng (v0.2): ô trống thuộc nửa bàn
+ * của `side`, TRỪ ô sông (ô hang/bẫy/tế đàn/rừng của mình được phép nếu trống).
+ */
+export function reviveCells(state: GameState, side: Side): Pos[] {
+  const out: Pos[] = [];
+  for (let r = 0; r < ROWS; r++) {
+    if (!isOwnHalf(side, r)) continue;
+    for (let c = 0; c < COLS; c++) {
+      if (terrainAt(c, r) === 'song') continue;
+      if (isWaterCell(state, c, r)) continue; // ô nước dâng cũng là sông với luật này
+      if (pieceAt(state, c, r)) continue;
+      out.push({ c, r });
+    }
+  }
+  return out;
+}
+
 /** Số lần còn dùng của 1 kỹ năng có giới hạn; Infinity nếu kỹ năng không giới hạn lần. */
 export function skillUsesLeft(state: GameState, legend: PieceState, skill: string): number {
+  void state;
   const used = legend.skillsUsed?.[skill] ?? 0;
   const limit = ((): number | undefined => {
     switch (skill) {
       case 'phun-lua':
         return legendDetailNumber('rong', 'fireBreath', 'uses');
-      case 'hoi-sinh':
-        return legendDetailNumber('phuong-hoang', 'revive', 'uses');
       case 'dang-nuoc':
         return legendDetailNumber('thuong-long', 'flood', 'uses');
       case 'dong-bang-song':
         return legendDetailNumber('ma-mut-bang', 'freezeRiver', 'uses');
-      case 'dong-bang-quan':
-        return legendDetailNumber('ma-mut-bang', 'freezePiece', 'uses');
       default:
-        return undefined; // 'lao', 'dop': không giới hạn
+        return undefined;
     }
   })();
-  void state;
   return limit === undefined ? Infinity : Math.max(0, limit - used);
 }
 
-/** Ô đất có cho T-Rex BƯỚC/ĐÁP không (không xét quân đứng trên ô). */
-function stepLandable(state: GameState, c: number, r: number): boolean {
-  if (!inBounds(c, r) || isBurningCell(state, c, r)) return false;
-  const t = terrainAt(c, r);
-  if (t === 'nui' || t === 'hang') return false;
-  return !isWaterCell(state, c, r);
+/** Nhánh sông mà một thần thú (Thương Long) đang đứng trên, nếu có. */
+export function legendBranch(state: GameState, legend: PieceState): RiverBranch | null {
+  void state;
+  return riverBranchAt(legend.c, legend.r);
 }
 
-/** Quân `piece` có bị ĐẨY vào ô (c, r) được không (luật đẩy của Lao — GDD §6.5). */
-function canPushInto(state: GameState, piece: PieceState, c: number, r: number): boolean {
-  if (!inBounds(c, r) || isBurningCell(state, c, r)) return false;
-  const t = terrainAt(c, r);
-  if (t === 'nui' || t === 'hang') return false; // mép/núi/hang → không đẩy được
-  if (pieceAt(state, c, r)) return false; // có quân khác → không đẩy được
-  if (isWaterCell(state, c, r) && !pieceDef(piece.slug)?.swim) return false;
-  return true;
-}
-
-/** Hành động Lao của T-Rex theo 1 hướng, null nếu hướng đó không lao được. */
-function chargeAction(
-  state: GameState,
-  trex: PieceState,
-  dc: number,
-  dr: number,
-): SkillAction | null {
-  const at = { c: trex.c, r: trex.r };
-  const c1 = { c: trex.c + dc, r: trex.r + dr };
-  const c2 = { c: trex.c + dc * 2, r: trex.r + dr * 2 };
-  if (!inBounds(c2.c, c2.r)) return null;
-  const occ1 = pieceAt(state, c1.c, c1.r);
-  if (occ1) {
-    // Quân đầu tiên trên đường: bá chủ hoặc quân mình thì chặn hẳn hướng này.
-    if (occ1.kind === 'legend' || occ1.side === trex.side) return null;
-    // Quân thường địch ở ô 1: T-Rex đáp vào ô 1 (ô này phải là đất T-Rex đứng được).
-    if (!stepLandable(state, c1.c, c1.r)) return null;
-    if (canPushInto(state, occ1, c2.c, c2.r)) {
-      return { type: 'skill', at, skill: 'lao', target: { ...c1 } };
+/**
+ * Vùng diệt của một Thương Long (v0.2): mọi ô sông của NHÁNH nó đang ở + các ô
+ * nước dâng của chính nó. Mọi quân KHÁC đứng trong vùng đều bị tiêu diệt
+ * (áp dụng ở apply.ts sau mọi hành động).
+ */
+export function mosasaurZoneCells(state: GameState, legend: PieceState): Pos[] {
+  const branch = legendBranch(state, legend);
+  const cells = branch ? [...riverCells(branch)] : [];
+  const seen = new Set(cells.map((p) => posKey(p.c, p.r)));
+  for (const f of state.floods) {
+    if (f.legendId !== legend.id) continue;
+    for (const key of f.cells) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const [c, r] = key.split(',').map(Number) as [number, number];
+      cells.push({ c, r });
     }
-    // Không đẩy được → ăn (tính vào maxCaptures; hào quang chặn thì không lao hướng này).
-    return canLegendCapture(state, trex, occ1)
-      ? { type: 'skill', at, skill: 'lao', target: { ...c1 } }
-      : null;
   }
-  // Ô 1 trống: T-Rex phải bước qua được ô 1 và đáp được ô 2.
-  if (!stepLandable(state, c1.c, c1.r)) return null;
-  const occ2 = pieceAt(state, c2.c, c2.r);
-  if (occ2) {
-    if (occ2.kind === 'legend' || occ2.side === trex.side) return null;
-    if (!stepLandable(state, c2.c, c2.r)) return null;
-    const c3 = { c: trex.c + dc * 3, r: trex.r + dr * 3 };
-    if (canPushInto(state, occ2, c3.c, c3.r)) {
-      return { type: 'skill', at, skill: 'lao', target: { ...c2 } };
-    }
-    return canLegendCapture(state, trex, occ2)
-      ? { type: 'skill', at, skill: 'lao', target: { ...c2 } }
-      : null;
-  }
-  if (!stepLandable(state, c2.c, c2.r)) return null;
-  return { type: 'skill', at, skill: 'lao', target: { ...c2 } };
+  return cells;
 }
 
-/** Mọi hành động kỹ năng hợp lệ của một bá chủ (GDD §6.5). */
+/** Mọi hành động kỹ năng hợp lệ của một thần thú (v0.2). */
 export function skillActionsFor(state: GameState, legend: PieceState): SkillAction[] {
   const out: SkillAction[] = [];
   const at = { c: legend.c, r: legend.r };
@@ -287,71 +306,15 @@ export function skillActionsFor(state: GameState, legend: PieceState): SkillActi
 
   switch (legend.slug) {
     case 'rong': {
-      if (left('phun-lua')) {
-        // 3 ô hàng ngang ngay phía trước (hướng về phe địch) — còn ít nhất 1 ô trên bàn.
-        const frontR = legend.r + (legend.side === 'm' ? -1 : 1);
-        if (frontR >= 0 && frontR < ROWS) {
-          out.push({ type: 'skill', at, skill: 'phun-lua' });
-        }
-      }
-      break;
-    }
-    case 'phuong-hoang': {
-      if (left('hoi-sinh')) {
-        const lost = [...new Set(state.lostPieces[legend.side])];
-        const cells = denAdjacentCells(legend.side).filter(
-          ({ c, r }) => !pieceAt(state, c, r) && !isBurningCell(state, c, r),
-        );
-        for (const species of lost) {
-          for (const target of cells) {
-            out.push({ type: 'skill', at, skill: 'hoi-sinh', species, target });
-          }
-        }
-      }
-      break;
-    }
-    case 't-rex': {
-      for (const [dc, dr] of DIRS) {
-        const a = chargeAction(state, legend, dc, dr);
-        if (a) out.push(a);
-      }
+      // Phun lửa: thiêu diệt 8 ô xung quanh — không cần target, dùng được khi còn lượt dùng.
+      if (left('phun-lua')) out.push({ type: 'skill', at, skill: 'phun-lua' });
       break;
     }
     case 'thuong-long': {
-      // Đớp: ăn quân thường địch ở ô ĐẤT kề, Thương long ở yên.
-      for (const [dc, dr] of DIRS) {
-        const c = legend.c + dc;
-        const r = legend.r + dr;
-        if (!inBounds(c, r) || isWaterCell(state, c, r)) continue;
-        const occ = pieceAt(state, c, r);
-        if (occ && canLegendCapture(state, legend, occ)) {
-          out.push({ type: 'skill', at, skill: 'dop', target: { c, r } });
-        }
-      }
-      // Dâng nước: cặp ô đất ngay trên (hàng 3) hoặc dưới (hàng 7) một nhánh sông.
+      // Dâng nước: chỉ dâng quanh nhánh sông của chính nó.
       if (left('dang-nuoc')) {
-        for (const branch of ['L', 'R'] as RiverBranch[]) {
-          const def = riverCells(branch);
-          const cols = [...new Set(def.map((p) => p.c))].sort((a, b) => a - b);
-          for (const row of [3, 7]) {
-            const cells = cols.map((c) => ({ c, r: row }));
-            const ok = cells.every(({ c, r }) => {
-              if (terrainAt(c, r) === 'song') return false;
-              if (state.floods.some((f) => f.cells.includes(posKey(c, r)))) return false;
-              const occ = pieceAt(state, c, r);
-              return !occ || (occ.kind === 'normal' && occ.slug === 'chuot');
-            });
-            if (ok) {
-              out.push({
-                type: 'skill',
-                at,
-                skill: 'dang-nuoc',
-                branch,
-                target: { c: cols[0]!, r: row },
-              });
-            }
-          }
-        }
+        const branch = legendBranch(state, legend);
+        if (branch) out.push({ type: 'skill', at, skill: 'dang-nuoc', branch });
       }
       break;
     }
@@ -363,46 +326,55 @@ export function skillActionsFor(state: GameState, legend: PieceState): SkillActi
           }
         }
       }
-      if (left('dong-bang-quan')) {
-        for (const [dc, dr] of DIRS) {
-          const c = legend.c + dc;
-          const r = legend.r + dr;
-          if (!inBounds(c, r)) continue;
-          const occ = pieceAt(state, c, r);
-          if (occ && occ.kind === 'normal' && occ.side !== legend.side) {
-            out.push({ type: 'skill', at, skill: 'dong-bang-quan', target: { c, r } });
-          }
-        }
-      }
       break;
     }
     default:
-      break; // Rùa không có kỹ năng chủ động (hào quang là bị động)
+      break; // Rùa / Phượng / T-Rex không có kỹ năng chủ động ở v0.2
   }
   return out;
 }
 
 /**
- * Các hành động bá chủ KHÔNG phải 'move': triệu hồi, hiến tế, kỹ năng —
- * legalActions (moves.ts) cộng thêm vào ở mode 'beastmorph'.
+ * Các hành động thần thú KHÔNG phải 'move': triệu hồi (+ hồi sinh của Phượng),
+ * hiến tế, kỹ năng — legalActions (moves.ts) cộng thêm vào ở mode 'beastmorph'.
  */
 export function generateLegendActions(state: GameState): Action[] {
   const out: Action[] = [];
   const side = state.turn;
   // Triệu hồi (GDD §5.2)
   for (const species of Object.keys(LEGENDS)) {
-    for (const at of spawnCells(state, side, species)) {
+    const cells = spawnCells(state, side, species);
+    for (const at of cells) {
       out.push({ type: 'summon', species, at });
     }
+    // Phượng hoàng: mỗi ô triệu hồi × mỗi loài quân thường đã mất × mỗi ô hồi sinh
+    // là một hành động summon kèm `revive` riêng.
+    if (species === 'phuong-hoang' && cells.length > 0) {
+      const lost = [...new Set(state.lostPieces[side])];
+      if (lost.length > 0) {
+        const targets = reviveCells(state, side);
+        for (const at of cells) {
+          for (const slug of lost) {
+            for (const cell of targets) {
+              // Ô hồi sinh không được trùng ô Phượng đáp (2 quân không chung 1 ô).
+              if (cell.c === at.c && cell.r === at.r) continue;
+              out.push({ type: 'summon', species, at, revive: { species: slug, at: cell } });
+            }
+          }
+        }
+      }
+    }
   }
-  // Hiến tế: quân thường của mình đứng trên tế đàn của mình (GDD §5.1)
+  // Hiến tế: quân thường của mình đứng trên tế đàn của mình (GDD §5.1);
+  // quân đang bị cấm đi (kiệt sức / aura băng) thì không hiến tế được.
   for (const p of state.pieces) {
     if (p.side !== side || p.kind !== 'normal') continue;
+    if (isImmobilized(state, p)) continue;
     if (altarOwnerAt(p.c, p.r) === side) {
       out.push({ type: 'sacrifice', at: { c: p.c, r: p.r } });
     }
   }
-  // Kỹ năng của bá chủ phe mình đang trên bàn (bá chủ bị trói thì không dùng được)
+  // Kỹ năng của thần thú phe mình đang trên bàn (bị trói/aura băng thì không dùng được)
   const legend = legendOnBoard(state, side);
   if (legend && !isImmobilized(state, legend)) {
     out.push(...skillActionsFor(state, legend));

@@ -671,7 +671,7 @@ export function createSummonFx(deps: {
     if (banner && bnName && bnInfo && def) {
       banner.style.setProperty('--bc', col.join(','));
       bnName.textContent = def.name.toUpperCase();
-      bnInfo.textContent = `Hệ ${elementName(def.element)} · Uy lực ${def.power}`;
+      bnInfo.textContent = `Hệ ${elementName(def.element)} · Tồn tại ${def.lifetime} lượt`;
       A(
         banner,
         [

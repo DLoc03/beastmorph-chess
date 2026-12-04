@@ -1,6 +1,7 @@
 // Test GĐ4 — bot Người vs Máy (src/bot): alpha-beta theo mức trong rules.json,
-// dùng mọi loại hành động của engine, gọi bá chủ khắc chế, đổi ⚡ mở khóa triệu
-// hồi, biến hình ăn quân, giới hạn thời gian. Chạy in-process (không Worker).
+// dùng mọi loại hành động của engine, gọi thần thú, đổi ⚡ mở khóa triệu hồi,
+// biến hình ăn quân, giới hạn thời gian. Chạy in-process (không Worker).
+// v0.2: bỏ cơ chế khắc chế — bot chấm thần thú theo giá 🔮 + tồn tại còn lại.
 
 import { describe, expect, it } from 'vitest';
 import {
@@ -167,8 +168,9 @@ describe('bot đi nước quyết định', () => {
   });
 });
 
-describe('bot gọi bá chủ khắc chế', () => {
-  // Địch có Rồng (Lửa) trên bàn; Đất khắc Lửa → bot phải gọi T-Rex hoặc Rùa Cổ Đại.
+describe('bot gọi thần thú (v0.2 — bỏ khắc chế, chấm theo giá 🔮 + tồn tại)', () => {
+  // Địch có Rồng trên bàn, Đỏ có 30🔮 — v0.2 không còn "loài khắc chế": bot chỉ
+  // cần TRIỆU HỒI (loài nào do lượng giá giá/tồn tại quyết định).
   const counterState = bm(
     [
       lg('rong', 'm', 4, 4),
@@ -178,21 +180,18 @@ describe('bot gọi bá chủ khắc chế', () => {
     { turn: 'o', spirit: { m: 0, o: 30 } },
   );
 
-  it('chọn nước triệu hồi loài Đất (khắc Lửa) ở mức Khó', () => {
+  it('chọn nước triệu hồi ở mức Khó khi địch có thần thú và mình đủ 🔮', () => {
     const plan = chooseBotTurn(counterState, 'kho', { rng: lcg(7) });
     expect(plan?.action.type).toBe('summon');
-    if (plan?.action.type === 'summon') {
-      expect(['t-rex', 'rua-co-dai']).toContain(plan.action.species);
-    }
   });
 
-  it('hàm lượng giá chấm triệu hồi khắc cao hơn triệu hồi không khắc', () => {
+  it('hàm lượng giá: triệu hồi chấm cao hơn đi thường; loài đắt (Rồng) chấm cao hơn loài rẻ (Rùa)', () => {
     const summonOf = (species: string): Action =>
       legalActions(counterState).find(
-        (a) => a.type === 'summon' && a.species === species,
+        (a) => a.type === 'summon' && a.species === species && !a.revive,
       )!;
-    const counterScore = -evaluate(applyAction(counterState, summonOf('t-rex')), 'm');
-    const mirrorScore = -evaluate(applyAction(counterState, summonOf('rong')), 'm');
+    const dragonScore = -evaluate(applyAction(counterState, summonOf('rong')), 'm');
+    const turtleScore = -evaluate(applyAction(counterState, summonOf('rua-co-dai')), 'm');
     const plainScore = -evaluate(
       applyAction(
         counterState,
@@ -200,24 +199,45 @@ describe('bot gọi bá chủ khắc chế', () => {
       ),
       'm',
     );
-    expect(counterScore).toBeGreaterThan(mirrorScore);
-    expect(counterScore).toBeGreaterThan(plainScore);
+    expect(dragonScore).toBeGreaterThan(plainScore);
+    expect(dragonScore).toBeGreaterThan(turtleScore);
   });
 
-  it('đổi ⚡ để đủ 🔮 rồi gọi bá chủ khắc chế (14🔮 + 6⚡ → đổi ×2 → Thương Long khắc T-Rex)', () => {
+  it('đổi ⚡ để đủ 🔮 rồi gọi thần thú (14🔮 + 6⚡ → đổi ×2 → Thương Long, loài rẻ nhất còn gọi được)', () => {
+    // Voi Xanh ở (4,2) sắp vào hang Đỏ; Rùa + Ma Mút đã dùng nên loài rẻ nhất
+    // còn lại là Thương Long (16🔮) — phải đổi đúng ×2 mới đủ.
     const state = bm(
       [
-        lg('t-rex', 'm', 4, 4),
-        pc('voi', 'm', 2, 8), pc('chuot', 'm', 7, 8),
+        pc('voi', 'm', 4, 2), pc('chuot', 'm', 7, 8),
         pc('chuot', 'o', 1, 2), pc('meo', 'o', 7, 2),
       ],
-      { turn: 'o', spirit: { m: 0, o: 14 }, energy: { m: 0, o: 6 } },
+      {
+        turn: 'o',
+        spirit: { m: 0, o: 14 },
+        energy: { m: 0, o: 6 },
+        summonedSpecies: { m: [], o: ['rua-co-dai', 'ma-mut-bang'] },
+      },
     );
     const plan = chooseBotTurn(state, 'kho', { rng: lcg(7) });
     expect(plan?.converts).toBe(2);
     expect(plan?.action).toMatchObject({ type: 'summon', species: 'thuong-long' });
     const after = applyPlan(state, plan!);
     expect(after.pieces.some((p) => p.kind === 'legend' && p.side === 'o')).toBe(true);
+  });
+
+  it('không crash ở thế có Thương Long / Rùa (thần thú không có nước đi) và vẫn ra nước hợp lệ', () => {
+    const state = bm(
+      [
+        lg('thuong-long', 'm', 1, 5),
+        lg('rua-co-dai', 'o', 1, 1),
+        pc('voi', 'm', 7, 8), pc('chuot', 'o', 7, 2),
+      ],
+      { turn: 'm', spirit: { m: 3, o: 3 }, summonedSpecies: { m: ['thuong-long'], o: ['rua-co-dai'] } },
+    );
+    const plan = chooseBotTurn(state, 'kho', { rng: lcg(5) });
+    expect(plan).not.toBeNull();
+    const after = applyPlan(state, plan!);
+    expect(after.turn).toBe('o');
   });
 });
 

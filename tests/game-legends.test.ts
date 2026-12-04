@@ -123,7 +123,7 @@ describe('thanh bá chủ (GĐ3)', () => {
     expect(document.getElementById('snumM')!.textContent).toBe('20/30');
   });
 
-  it('bá chủ đang trên bàn: viền vàng + tồn tại/ăn còn; ô khác bị khóa "đang có bá chủ"', async () => {
+  it('thần thú đang trên bàn: viền vàng + tồn tại còn (⏳); ô khác bị khóa "đang có thần thú" — v0.2 bỏ "ăn còn"', async () => {
     const { game } = buildFreshGame();
     game.loadState(
       bmState(SPARE, [['t-rex', 'm', 4, 8]], {
@@ -134,9 +134,9 @@ describe('thanh bá chủ (GĐ3)', () => {
     await tick();
     const rex = slot('t-rex');
     expect(rex.classList.contains('onboard')).toBe(true);
-    expect(rex.textContent).toContain('⏳ 3');
-    expect(rex.textContent).toContain('ăn còn 3');
-    expect(slot('rong').textContent).toContain('đang có bá chủ');
+    expect(rex.textContent).toContain('⏳ 5'); // T-Rex tồn tại 5 lượt ở v0.2
+    expect(rex.textContent).not.toContain('ăn còn'); // maxCaptures đã xóa ở v0.2
+    expect(slot('rong').textContent).toContain('đang có thần thú');
     expect(slot('rong').disabled).toBe(true);
   });
 });
@@ -166,22 +166,26 @@ describe('luồng triệu hồi qua click (GĐ3)', () => {
 });
 
 describe('thanh kỹ năng + hiến tế + đổi (GĐ3)', () => {
-  it('chọn bá chủ → nút kỹ năng hiện; bấm Phun lửa → ô cháy lên bàn + state', async () => {
+  it('chọn thần thú → nút kỹ năng hiện; bấm Phun lửa → diệt NGAY quân kề, KHÔNG còn ô cháy (v0.2)', async () => {
     const { view, game } = buildFreshGame();
-    game.loadState(bmState(SPARE, [['rong', 'm', 4, 5]]));
+    // Hổ Đỏ đứng kề Rồng tại (5,5) — trong 8 ô xung quanh Rồng (4,5)
+    game.loadState(bmState([...SPARE, ['ho', 'o', 5, 5]], [['rong', 'm', 4, 5]]));
     await tick();
     tokAt(view, 5, 4).click(); // chọn Rồng Xanh ở (4,5)
     const bar = document.getElementById('skillbar')!;
     expect(bar.hidden).toBe(false);
-    expect(bar.textContent).toContain('tồn tại còn 3');
+    expect(bar.textContent).toContain('tồn tại còn 5');
     const btn = bar.querySelector('button[data-skill="phun-lua"]') as HTMLButtonElement;
     expect(btn).not.toBeNull();
     btn.click();
     await tick();
     const s = game.getState();
-    expect(s.burning).toHaveLength(3);
+    // v0.2: Phun lửa thiêu diệt ngay lập tức — Hổ kề bên biến mất, không để lại ô cháy
+    expect(s.pieces.some((p) => p.slug === 'ho' && p.side === 'o')).toBe(false);
+    expect(s.pieces.some((p) => p.slug === 'rong')).toBe(true);
+    expect(s.burning).toHaveLength(0);
+    expect(view.element.querySelector('.fireov')).toBeNull();
     expect(s.turn).toBe('o');
-    expect(view.cells[4]![4]!.querySelector('.fireov')).not.toBeNull();
     expect(document.getElementById('movelog')!.textContent).toContain('Phun lửa');
   });
 

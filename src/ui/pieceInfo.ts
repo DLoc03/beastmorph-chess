@@ -1,6 +1,7 @@
-// Dữ liệu mô tả cho drawer thông tin quân (src/ui/drawer.ts).
+// Dữ liệu mô tả cho drawer thông tin quân (src/ui/drawer.ts) và Cẩm nang (src/ui/book.ts).
 // Phần CHỮ mô tả (loài thật, kỹ năng, cách đi biến hình) nằm ở đây;
-// mọi SỐ LIỆU (cấp, giá, uy lực, chi phí ⚡...) luôn đọc từ config/rules.json qua rules.ts.
+// mọi SỐ LIỆU (cấp, giá, chi phí ⚡...) luôn đọc từ config/rules.json qua rules.ts.
+// v0.2: nội dung khớp luật thiết kế lại (xem config/rules.json + CHANGELOG [0.2.0]).
 
 import { rules, type Side } from './rules';
 
@@ -18,72 +19,87 @@ export const DESCRIPTIONS: Record<string, string> = {
     'Chuột là loài gặm nhấm nhỏ, sinh sản nhanh và thích nghi với gần như mọi môi trường sống. Răng cửa của chuột mọc dài liên tục nên chúng phải gặm nhấm thường xuyên để mài răng.',
 };
 
-/** Tóm tắt kỹ năng đặc biệt của 6 bá chủ, theo GDD §6.5 — mỗi con 2–4 gạch đầu dòng. */
+/** Tóm tắt cách đi + kỹ năng của 6 thần thú theo luật v0.2 — mỗi con 2–4 gạch đầu dòng. */
 export const LEGEND_SKILLS: Record<string, string[]> = {
   rong: [
-    'Bay thẳng tối đa 3 ô, vượt qua mọi vật cản; không đáp xuống sông, núi hay hang.',
-    'Phun lửa (1 lần): đốt 3 ô hàng ngang ngay phía trước — ô cháy cấm mọi quân bước vào trong 2 lượt của đối thủ, quân thường địch đứng trong vùng cháy bị −2 cấp.',
-    'Lửa phun trúng ô băng sẽ phá băng ô đó.',
+    'Bay thẳng tối đa 3 ô, bay qua mọi vật cản; chỉ đáp xuống ô đất (không đáp sông, không vào hang).',
+    'Phun lửa (1 lần): thiêu diệt NGAY mọi quân trong 8 ô xung quanh — quân thường lẫn thần thú, của CẢ HAI PHE (trừ quân đang có bảo hộ Phượng).',
+    'Lửa phun trúng nhánh sông đang đóng băng sẽ phá băng cả nhánh.',
   ],
   'phuong-hoang': [
-    'Bay thẳng tối đa 2 ô, vượt qua vật cản; không ăn được quân thường cấp ≥ 6.',
-    'Hồi sinh (1 lần): đưa 1 quân thường đã mất của phe mình về một ô trống kề hang mình.',
-    'Tái sinh (1 lần): khi bị bá chủ khác hạ, Phượng quay lại tế đàn trống sau 2 lượt của chủ, với 2 lượt tồn tại.',
-    'Bay vào ô băng thì phá băng ô đó.',
+    'Bay thẳng tối đa 3 ô, bay qua mọi vật cản; chỉ đáp xuống ô đất.',
+    'Triệu hồi kèm hồi sinh (tùy chọn): chọn 1 quân thường đã mất của mình, đặt vào bất kỳ ô trống thuộc nửa bàn phe mình, trừ ô sông.',
+    'Quân hồi sinh nhận BẢO HỘ PHƯỢNG: không thể bị ăn và miễn nhiễm tiêu diệt diện rộng tới hết lượt kế tiếp của chủ nó.',
   ],
   't-rex': [
-    'Đi 1 ô mỗi lượt như quân thường.',
-    'Lao: đi thẳng 2 ô; quân thường địch đầu tiên trên đường bị đẩy thêm 1 ô cùng hướng — nếu không đẩy được (mép bàn, núi, quân khác, hay nước mà quân đó không bơi được) thì quân đó bị ăn, tính vào số ăn tối đa.',
-    'Gầm (tự động khi vừa xuất hiện): quân thường địch cấp ≤ 4 ở 8 ô kề bị đứng im 1 lượt.',
+    'Trượt tối đa 2 ô theo cả 8 hướng (ngang, dọc và chéo), bị chặn bởi quân trên đường.',
+    'ĂN CHUỖI: sau khi ăn một quân, nếu còn quân địch trong tầm 1 ô (8 hướng) từ ô vừa đáp thì được ăn tiếp quân đó — lặp lại không giới hạn trong cùng một hành động.',
   ],
   'rua-co-dai': [
-    'Không di chuyển và không ăn quân.',
+    'Không di chuyển — thuần phòng thủ.',
     'Xuất hiện ở tế đàn mình hoặc ô trống kề hang mình.',
-    'Hào quang: quân phe mình ở 8 ô kề Rùa không bị bất kỳ ai ăn.',
+    'ĐẨY LÙI DÂY CHUYỀN khi xuất hiện: mọi quân (cả hai phe, kể cả thần thú) trong 8 ô xung quanh bị đẩy ra xa Rùa 1 ô; ô đích không hợp lệ (ngoài bàn, sông với quân không biết bơi, hang) thì quân đó đứng yên và chuỗi phía sau dừng.',
+    'Hào quang: quân thường phe mình ở 8 ô kề Rùa không bị ĂN trực tiếp (đi thường, biến hình, thần thú ăn, ăn chuỗi, nhảy Đam) — nhưng không chống được tiêu diệt diện rộng (phun lửa, dâng nước, đóng băng sông).',
   ],
   'thuong-long': [
-    'Chỉ sống dưới nước: xuất hiện ở ô sông trống bất kỳ chưa đóng băng, bơi tối đa 2 ô trong nước.',
-    'Đớp: ăn quân thường địch ở ô đất kề ô sông nó đang đứng, bản thân vẫn ở yên dưới nước.',
-    'Dâng nước (1 lần): biến 2 ô đất ngay trên hoặc dưới một nhánh sông thành nước cho đến khi Thương long rời bàn; 2 ô đó phải trống hoặc chỉ có Chuột.',
-    'Nếu nhánh sông nó đang ở bị đóng băng thì Thương long bị hạ (Băng khắc Nước).',
+    'Không di chuyển. Xuất hiện ở ô giữa (hàng 5) của một nhánh sông chưa đóng băng.',
+    'VÙNG DIỆT: mọi quân KHÁC (quân thường lẫn thần thú, cả hai phe, không ngoại lệ trừ bảo hộ Phượng) đứng trên bất kỳ ô nào của nhánh sông nó đang ở đều bị tiêu diệt — kiểm tra ngay khi nó xuất hiện và sau mọi hành động.',
+    'Dâng nước (1 lần): các ô đất kề (8 hướng) với các ô sông của nhánh nó ở trở thành nước thuộc vùng diệt, tới khi nó rời bàn.',
+    'Nếu nhánh sông của nó bị đóng băng (Ma mút) thì nó cũng bị tiêu diệt như mọi quân trên sông.',
   ],
   'ma-mut-bang': [
-    'Đi 1 ô mỗi lượt, đi được trên sông đã đóng băng.',
-    'Đóng băng sông (1 lần): đóng băng 1 nhánh sông — nhánh đó thành đất cho mọi quân. Băng tồn tại tới khi Ma mút rời bàn hoặc bị lửa phá; khi băng tan, quân không biết bơi đang đứng trên băng bị loại.',
-    'Đóng băng quân (1 lần): 1 quân thường địch kề bên không đi được trong 2 lượt của chủ nó.',
+    'Trượt thẳng (ngang/dọc) tối đa 2 ô; đi được trên sông đã đóng băng; không xuống sông chưa đóng băng, không vào hang.',
+    'Đóng băng sông (1 lần): TIÊU DIỆT mọi quân đang trên các ô sông của nhánh được chọn (cả hai phe, gồm thần thú và Chuột), rồi nhánh đó thành băng tới khi Ma mút rời bàn hoặc bị lửa phá. Khi băng tan, quân không biết bơi đang đứng trên băng bị loại.',
+    'AURA BĂNG: quân địch đứng kề (8 ô) Ma mút bị đóng băng — không có nước đi chừng nào còn đứng kề nó.',
   ],
 };
 
 /** Tên ngắn của từng hình dạng biến hình (tên đầy đủ + mốc ⚡ lấy từ rules.json). */
 export const TRANSFORM_SHORT_NAMES: Record<string, string> = {
+  tot: 'Tốt (cờ tướng)',
+  kim: 'Kim Tướng (Shogi)',
+  dam: 'Đam (cờ đam)',
   'ma-co-vua': 'Mã cờ vua',
-  'ma-co-tuong': 'Mã cờ tướng',
   tuong_CONFIRM: 'Tượng cờ vua',
   xe: 'Xe',
   phao: 'Pháo cờ tướng',
 };
 
-/** Cách đi của từng hình dạng biến hình, theo GDD §4.2. */
-export const TRANSFORM_MOVES: Record<string, string> = {
-  'ma-co-vua': 'Nhảy chữ L như Mã cờ vua, không bị cản.',
-  'ma-co-tuong': 'Nhảy chữ L, bị cản "chân mã" nếu ô kề theo hướng đi có quân hoặc núi.',
-  tuong_CONFIRM: 'Trượt chéo không giới hạn số ô, dừng trước vật cản.',
-  xe: 'Trượt ngang/dọc không giới hạn số ô, dừng trước vật cản.',
-  phao: 'Đi như Xe khi không ăn; khi ăn thì phải nhảy qua đúng 1 "ngòi" (quân bất kỳ).',
+/** Ký hiệu (glyph) của từng hình biến hình — dùng cho huy hiệu trên token + Cẩm nang. */
+export const TRANSFORM_GLYPHS: Record<string, string> = {
+  tot: '兵',
+  kim: '金',
+  dam: '⛂',
+  'ma-co-vua': '♞',
+  tuong_CONFIRM: '♝',
+  xe: '♜',
+  phao: '炮',
 };
 
-/** Ghi chú chung cho mọi nước biến hình, theo GDD §4.2. */
+/** Cách đi của từng hình dạng biến hình, theo luật v0.2. */
+export const TRANSFORM_MOVES: Record<string, string> = {
+  tot: 'Tiến thẳng 1 ô về phía địch; khi quân đã sang nửa bàn địch thì đi thêm được 1 ô ngang.',
+  kim: 'Bước 1 ô theo 6 hướng: tiến thẳng, 2 chéo trước, 2 ngang, lùi thẳng (không đi 2 chéo sau).',
+  dam: 'Đi thường: bước chéo 1 ô tới ô trống. Ăn: nhảy qua đầu quân địch ở ô chéo kề, đáp xuống ô trống ngay phía sau nó.',
+  'ma-co-vua': 'Nhảy chữ L như Mã cờ vua, không bị cản.',
+  tuong_CONFIRM:
+    'Trượt chéo không giới hạn số ô, dừng trước vật cản. Sông là rào cản tuyệt đối — không trượt qua, không ăn quân bên kia sông.',
+  xe: 'Trượt ngang/dọc không giới hạn số ô, dừng trước vật cản. Không qua sông.',
+  phao: 'Đi như Xe khi không ăn; khi ăn thì phải nhảy qua đúng 1 "ngòi" (quân bất kỳ). Đặc biệt: Pháo BAY được qua sông.',
+};
+
+/** Ghi chú chung cho mọi nước biến hình, theo luật v0.2. */
 export const TRANSFORM_NOTES: string[] = [
-  'Nước biến hình bỏ qua cấp: ăn được mọi quân thường địch, nhưng không ăn được bá chủ và không được vào hang địch.',
-  'Quân trượt (Tượng, Xe, Pháo) không trượt qua và không dừng trên sông hay núi; Mã cũng không đáp xuống sông/núi — trừ quân biến hình là Chuột thì được đáp xuống nước. Sông đã đóng băng tính như đất.',
+  'Nước biến hình bỏ qua cấp: ăn được mọi quân thường địch, nhưng không ăn được thần thú và không được vào hang địch.',
+  'Rào cản sông: ô đích phải cùng môi trường (nước/đất) với ô xuất phát, đường trượt của Tượng/Xe không băng qua ô khác môi trường — NGOẠI LỆ DUY NHẤT là Pháo, bay được qua sông.',
   'Sau khi biến hình, quân bị kiệt sức: lượt kế tiếp của chủ quân, quân đó không được đi (vẫn có thể bị ăn).',
 ];
 
-/** Ghi chú chung cho mọi bá chủ, theo GDD §6.2–6.3. */
+/** Ghi chú chung cho mọi thần thú, theo luật v0.2. */
 export const LEGEND_NOTES: string[] = [
-  'Quân thường (kể cả khi biến hình) tuyệt đối không ảnh hưởng được bá chủ: không ăn được, không chặn bằng hiệu ứng nào.',
-  'Bá chủ ăn được quân thường bất kể cấp; mỗi lần ăn bị trừ thêm 1 lượt tồn tại.',
-  'Bá chủ không vào hang, không vào núi, không xuống sông (trừ Thương long); bước vào bẫy của địch thì bị trói 1 lượt.',
+  'Quân thường (kể cả khi biến hình) tuyệt đối không ăn được thần thú.',
+  'Thần thú ăn quân thường bất kể cấp, và ăn lẫn nhau bằng cách đáp lên ô đối thủ. Hệ của thần thú chỉ là nhãn hiển thị — sức mạnh nằm ở năng lực riêng của từng loài.',
+  'Thần thú không vào hang; bước vào bẫy của địch thì bị trói 1 lượt (không đi, không dùng kỹ năng). Lượt tồn tại chỉ trừ vào cuối mỗi lượt của chủ, không trừ khi ăn.',
 ];
 
 export interface CaptureEntry {

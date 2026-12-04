@@ -189,3 +189,29 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
 - [x] Bật GitHub Pages (Source: GitHub Actions) + tạo tag `v0.1.0` — XONG 2026-12-03: cả 5 lượt Actions đều success (CI ×3, Deploy ×2), trang live tại https://dloc03.github.io/beastmorph-chess/, Release v0.1.0 đã xuất bản (tag trỏ đúng head main d2fbec8).
 
 **Toàn bộ 6 giai đoạn GĐ0–GĐ5 đã hoàn thành — Beastmorph v0.1.0 sẵn sàng phát hành.**
+
+## v0.2 — Đợt 1 (ENGINE): thiết kế lại theo chốt chơi thử 2026-12-04 — ✅ HOÀN THÀNH (2026-12-04)
+
+- [x] A1: khóa hồi quy bug thần thú ăn quân ở lượt tồn tại cuối (quân bị ăn ở
+      yên trong `lostPieces` — test cho T-Rex ăn đơn, T-Rex ăn chuỗi, Rồng).
+- [x] A2: rào cản môi trường nước/đất cho biến hình (cả hai chiều, cả đường
+      trượt); ngoại lệ duy nhất: Pháo bay qua sông.
+- [x] Biến hình: bỏ Mã cờ tướng; thêm Tốt ⚡4, Kim Tướng ⚡5, Đam ⚡5 (nhảy ăn);
+      cập nhật `config/rules.json` + engine + test.
+- [x] Bỏ địa hình núi: bản đồ không còn `N`, engine dọn sạch luật núi.
+- [x] Thần thú thiết kế lại: bỏ Uy lực/khắc chế/đấu/maxCaptures/trừ tồn tại
+      khi ăn; tồn tại mới 8/6/6/5/5/5; Rồng phun lửa diệt 8 ô; Phượng hồi
+      sinh kèm triệu hồi + bảo hộ; Thương Long vùng diệt + dâng nước; Ma Mút
+      đóng băng diệt quân + aura băng; Rùa đẩy lùi dây chuyền; T-Rex ăn chuỗi.
+- [x] Bot: lượng giá theo giá 🔮 + tồn tại; bỏ khắc chế; tổng quát hoá điểm
+      cộng triệu hồi ở nút gốc; chạy lại selfplay 50 ván (số liệu trong báo cáo đợt 1).
+- [x] Test engine/bot PASS toàn bộ; 3 test UI v0.1 fail vì luật mới (drawer
+      Uy lực, thanh bá chủ "ăn còn", Phun lửa ô cháy) — chuyển đợt 2.
+- [x] CHANGELOG thêm mục [0.2.0] — Chưa phát hành (đợt 1).
+- [x] Đợt 2 (UI) — XONG 2026-12-04: màn hình mở đầu + Cẩm nang (Lucide),
+      Montserrat, thanh thần thú ngang (bỏ "ăn còn"), toast lý do, thông báo
+      + huy hiệu biến hình, sửa vùng chết + kéo–thả, âm thanh tùy chỉnh
+      assets/audio, mobile đầy đủ (bottom sheet), luồng Phượng hồi sinh /
+      Thương Long / T-Rex ăn chuỗi; sửa 3 test UI — 178/178 PASS, build PASS;
+      VERSION/package → 0.2.0, CHANGELOG [0.2.0] hoàn thiện, README cập nhật.
+- [ ] Push GitHub + phát hành v0.2.0: chờ chủ dự án duyệt (agent cha phụ trách).

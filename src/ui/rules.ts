@@ -18,10 +18,8 @@ export interface PieceDef {
 export interface LegendDef {
   name: string;
   element: string;
-  power: number;
   cost: number;
   lifetime: number;
-  maxCaptures: number;
 }
 
 export interface TransformTierDef {
@@ -96,20 +94,6 @@ export function riverBranchOfCol(col: number): RiverBranch | null {
 /** Tên hiển thị của một hệ nguyên tố (lua/bang/nuoc/dat) theo rules.json. */
 export function elementName(key: string): string {
   return rules.elements.names[key] ?? key;
-}
-
-/** Hệ mà hệ cho trước KHẮC (hệ kế tiếp trong vòng elements.cycle). */
-export function elementBeats(key: string): string {
-  const cycle = rules.elements.cycle;
-  const i = cycle.indexOf(key);
-  return cycle[(i + 1) % cycle.length]!;
-}
-
-/** Hệ KHẮC hệ cho trước (hệ đứng trước trong vòng elements.cycle). */
-export function elementBeatenBy(key: string): string {
-  const cycle = rules.elements.cycle;
-  const i = cycle.indexOf(key);
-  return cycle[(i - 1 + cycle.length) % cycle.length]!;
 }
 
 /** Tên hiển thị của một loài (quân thường hoặc bá chủ) theo rules.json. */

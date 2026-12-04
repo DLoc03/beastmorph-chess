@@ -36,10 +36,19 @@ export interface PieceState {
   kind: 'normal' | 'legend';
   c: number;
   r: number;
-  /** Chỉ bá chủ: số lượt tồn tại còn lại (trừ cuối mỗi lượt của chủ + khi ăn quân). */
+  /** Chỉ bá chủ: số lượt tồn tại còn lại (chỉ trừ cuối mỗi lượt của chủ — v0.2 bỏ trừ khi ăn). */
   lifetimeLeft?: number;
-  /** Chỉ bá chủ: số quân thường đã ăn (chặn bởi maxCaptures trong rules.json). */
+  /**
+   * @deprecated v0.1 — v0.2 đã bỏ maxCaptures nên engine không còn đọc/ghi field này;
+   * giữ trong interface để UI (đợt 2 sẽ dọn) vẫn biên dịch.
+   */
   capturesUsed?: number;
+  /**
+   * Chỉ quân thường được Phượng hoàng hồi sinh (v0.2): số `ply` cuối cùng mà quân
+   * còn được BẢO HỘ PHƯỢNG — không thể bị ăn và miễn nhiễm tiêu diệt diện rộng
+   * trong mọi state có `ply <= guardedThroughPly` (hết lượt kế tiếp của chủ nó).
+   */
+  guardedThroughPly?: number;
   /** Chỉ bá chủ: số lần đã dùng từng kỹ năng, theo khóa kỹ năng (vd 'phun-lua'). */
   skillsUsed?: Readonly<Record<string, number>>;
   /**
@@ -49,7 +58,11 @@ export interface PieceState {
   summonedPly?: number;
 }
 
-/** Một ô đang cháy bởi lửa Rồng (GDD §6.5): cấm mọi quân bước vào. */
+/**
+ * @deprecated v0.1 — v0.2 đã XÓA cơ chế ô cháy theo thời gian (Rồng phun lửa nay
+ * thiêu diệt tức thì 8 ô xung quanh). GameState.burning luôn rỗng ở v0.2; giữ
+ * interface + field để UI (đợt 2 sẽ dọn) vẫn biên dịch.
+ */
 export interface BurningCell {
   c: number;
   r: number;
@@ -67,7 +80,10 @@ export interface FloodState {
   cells: readonly string[];
 }
 
-/** Một Phượng hoàng đang chờ tái sinh (GDD §6.5) — vẫn chiếm suất 1 bá chủ của phe. */
+/**
+ * @deprecated v0.1 — v0.2 đã XÓA cơ chế Phượng tái sinh (thay bằng hồi sinh kèm
+ * lúc triệu hồi). GameState.pendingRebirths luôn rỗng ở v0.2; giữ để UI biên dịch.
+ */
 export interface PendingRebirth {
   side: Side;
   /** Số lượt của chủ còn phải chờ (đếm ngược ở đầu mỗi lượt của chủ). */
@@ -120,7 +136,7 @@ export interface GameState {
    * nguồn cho kỹ năng Hồi sinh của Phượng hoàng.
    */
   lostPieces: Readonly<Record<Side, readonly string[]>>;
-  /** Các ô đang cháy (lửa Rồng) — xem BurningCell. */
+  /** @deprecated v0.1 — v0.2 luôn rỗng (bỏ ô cháy); giữ để UI biên dịch. */
   burning: readonly BurningCell[];
   /** Các vùng nước dâng đang hoạt động (Thương long) — xem FloodState. */
   floods: readonly FloodState[];
@@ -130,8 +146,10 @@ export interface GameState {
    */
   frozenBy: Readonly<Record<RiverBranch, string | null>>;
   /**
-   * Đóng băng quân: id quân thường → số lượt CỦA CHỦ QUÂN còn bị đứng im
-   * (gầm T-Rex = 1, đóng băng quân của Ma mút = 2). Giảm ở cuối mỗi lượt của chủ quân.
+   * Đóng băng quân: id quân → số lượt CỦA CHỦ QUÂN còn bị đứng im.
+   * v0.2: không còn nguồn đóng-băng-quân (gầm T-Rex + đóng băng quân của Ma mút
+   * đã bỏ; thay bằng AURA băng theo vị trí của Ma mút — xem moves.isAuraFrozen).
+   * Field giữ lại (luôn rỗng ở v0.2) để tương thích UI/định dạng state.
    */
   frozenTurns: Readonly<Record<string, number>>;
   /**
@@ -139,7 +157,7 @@ export interface GameState {
    * trong lượt kế tiếp của chủ; được dọn khi chủ đi xong lượt bị trói đó.
    */
   rooted: readonly string[];
-  /** Các Phượng hoàng đang chờ tái sinh (tối đa 1 mỗi phe). */
+  /** @deprecated v0.1 — v0.2 luôn rỗng (bỏ tái sinh); giữ để UI biên dịch. */
   pendingRebirths: readonly PendingRebirth[];
 }
 
@@ -147,6 +165,13 @@ export interface MoveAction {
   type: 'move';
   from: Pos;
   to: Pos;
+  /**
+   * Chỉ T-Rex ĂN CHUỖI (v0.2): danh sách các ô ĐÁP ĂN liên tiếp — phần tử đầu là
+   * quân bị ăn đầu tiên (trong tầm trượt ≤2 ô), các phần tử sau mỗi ô kề 1 ô với
+   * ô trước và đều là nước ăn. `to` luôn là phần tử cuối của `path`.
+   * Nước đi thường / ăn đơn không có trường này.
+   */
+  path?: Pos[];
 }
 
 /**
@@ -164,11 +189,15 @@ export interface TransformAction {
 /**
  * Nước triệu hồi bá chủ (GDD §5.2): loài `species` xuất hiện tại ô `at`
  * (tế đàn trống của mình; ngoại lệ Rùa/Thương long xem §6.5). Tốn trọn 1 lượt.
+ * Riêng Phượng hoàng (v0.2): kèm tùy chọn `revive` — hồi sinh 1 quân thường đã
+ * mất của mình vào ô `revive.at` (ô trống thuộc nửa bàn phe mình, trừ ô sông);
+ * quân hồi sinh nhận bảo hộ Phượng (xem PieceState.guardedThroughPly).
  */
 export interface SummonAction {
   type: 'summon';
   species: string;
   at: Pos;
+  revive?: { species: string; at: Pos };
 }
 
 /**
@@ -181,12 +210,10 @@ export interface SacrificeAction {
 }
 
 /**
- * Nước dùng kỹ năng bá chủ (GDD §6.5): bá chủ tại ô `at` dùng kỹ năng `skill`.
- * Khóa kỹ năng: 'phun-lua' (Rồng), 'hoi-sinh' (Phượng, kèm `species` + `target`),
- * 'lao' (T-Rex, `target` = ô T-Rex dừng), 'dop' (Thương long, `target` = ô quân bị đớp),
- * 'dang-nuoc' (Thương long, `branch` + `target` = ô đầu của cặp ô dâng),
- * 'dong-bang-song' (Ma mút, `branch`), 'dong-bang-quan' (Ma mút, `target` = ô quân bị đóng băng).
- * Tốn trọn 1 lượt.
+ * Nước dùng kỹ năng bá chủ: bá chủ tại ô `at` dùng kỹ năng `skill`. Tốn trọn 1 lượt.
+ * Khóa kỹ năng v0.2: 'phun-lua' (Rồng — thiêu diệt 8 ô xung quanh),
+ * 'dang-nuoc' (Thương long, `branch` = nhánh của chính nó — dâng nước quanh nhánh),
+ * 'dong-bang-song' (Ma mút, `branch` — diệt mọi quân trên sông của nhánh + đóng băng).
  */
 export interface SkillAction {
   type: 'skill';

@@ -27,6 +27,15 @@ import {
   type Side,
 } from './rules';
 import { createPieceDrawer, type PieceDrawer } from './drawer';
+import { TRANSFORM_GLYPHS, TRANSFORM_SHORT_NAMES } from './pieceInfo';
+
+/** Huy hiệu hình biến hình trên token: ký hiệu + nhãn ngắn của hình đích. */
+export function formBadge(form: string): { glyph: string; label: string } {
+  return {
+    glyph: TRANSFORM_GLYPHS[form] ?? '?',
+    label: (TRANSFORM_SHORT_NAMES[form] ?? form).split(' (')[0]!,
+  };
+}
 
 const CH = {
   song: charOfTerrain('song'),
@@ -213,6 +222,10 @@ export interface BoardView {
       exhausted?: boolean;
       frozen?: boolean;
       rooted?: boolean;
+      /** v0.2: hình biến hình quân đang mang (huy hiệu + nhãn trên token). */
+      form?: string;
+      /** v0.2: quân đang có BẢO HỘ PHƯỢNG (khiên vàng trên token). */
+      guarded?: boolean;
     }[],
   ) => void;
   /**
@@ -278,6 +291,21 @@ export interface BoardGameHooks {
    * trả false = không phải ô đích, bàn xử lý như thường (và game.ts tự hủy chế độ chọn).
    */
   onCellAction?: (c: number, r: number) => boolean;
+  /**
+   * v0.2 (toast lý do): quân của phe tới lượt được chọn nhưng KHÔNG có nước đi nào
+   * (kiệt sức / đóng băng / trói / thần thú bất động…) — game.ts suy lý do và báo toast.
+   */
+  onPieceBlocked?: (c: number, r: number, slug: string, side: Side) => void;
+  /**
+   * v0.2 (toast lý do): đang có quân được chọn mà người chơi bấm vào quân ĐỊCH ở ô
+   * KHÔNG ăn được — game.ts kiểm tra các lý do cụ thể (hào quang Rùa, bảo hộ Phượng,
+   * thần thú miễn nhiễm, sông cản biến hình…) và báo toast nếu có.
+   */
+  onTargetRejected?: (from: { c: number; r: number }, c: number, r: number) => void;
+  /** v0.2: bấm vào quân nhưng không chọn được (chưa tới lượt / máy đang nghĩ…). */
+  onPickDenied?: (slug: string, side: Side, c: number, r: number) => void;
+  /** v0.2: tương tác đi quân đang bị khóa bởi chế độ chọn đích (triệu hồi nhiều bước) — không bắt đầu kéo quân. */
+  interactionLocked?: () => boolean;
 }
 
 const posKey = (c: number, r: number): string => `${c},${r}`;
@@ -337,6 +365,9 @@ export function buildBoard(board: HTMLElement): BoardView {
     }
   }
 
+  // Hình biến hình đang mang theo vị trí — để drawer hiện "đang ở hình nào".
+  const formAtPos = new Map<string, string>();
+
   // Vẽ lại toàn bộ quân từ dữ liệu (engine là nguồn sự thật từ GĐ1)
   function syncPiecesInternal(
     pieces: readonly {
@@ -347,8 +378,11 @@ export function buildBoard(board: HTMLElement): BoardView {
       exhausted?: boolean;
       frozen?: boolean;
       rooted?: boolean;
+      form?: string;
+      guarded?: boolean;
     }[],
   ): void {
+    formAtPos.clear();
     for (const row of cells) {
       for (const cell of row) {
         cell.querySelectorAll(':scope > .tok').forEach((t) => t.remove());
@@ -359,6 +393,30 @@ export function buildBoard(board: HTMLElement): BoardView {
       const cell = cells[p.r]![p.c]!;
       cell.classList.add('occ');
       const tok = buildPiece(p.slug, p.side);
+      if (p.form) {
+        // v0.2: huy hiệu ký hiệu + nhãn hình biến hình trên token (giữ tới khi quân bị ăn)
+        formAtPos.set(posKey(p.c, p.r), p.form);
+        tok.classList.add('transformed');
+        const badge = formBadge(p.form);
+        const b = document.createElement('span');
+        b.className = 'tf-badge';
+        b.textContent = badge.glyph;
+        b.title = `Đã biến hình thành ${TRANSFORM_SHORT_NAMES[p.form] ?? p.form}`;
+        tok.appendChild(b);
+        const lab = document.createElement('span');
+        lab.className = 'tf-formlabel';
+        lab.textContent = badge.label;
+        tok.appendChild(lab);
+      }
+      if (p.guarded) {
+        // v0.2: khiên vàng — quân đang có BẢO HỘ PHƯỢNG (bất khả xâm phạm)
+        const g = document.createElement('span');
+        g.className = 'grd';
+        g.innerHTML =
+          '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>';
+        g.title = 'Đang có bảo hộ Phượng — không thể bị tiêu diệt';
+        tok.appendChild(g);
+      }
       if (p.exhausted) {
         // Huy hiệu kiệt sức (GĐ2): chữ "z" vàng kim ở góc token + linh thú mờ đi
         tok.classList.add('exhausted');
@@ -451,6 +509,7 @@ export function buildBoard(board: HTMLElement): BoardView {
   let gameHooks: BoardGameHooks | null = null;
   let sel: HTMLElement | null = null;
   let selPos: { c: number; r: number } | null = null;
+  let selSide: Side | null = null;
   const targetKeys = new Set<string>();
   // GĐ2: chế độ chọn hình biến hình — hình đang chọn + tập ô đích vàng kim
   let tfForm: string | null = null;
@@ -461,6 +520,7 @@ export function buildBoard(board: HTMLElement): BoardView {
     if (sel) sel.classList.remove('sel');
     sel = null;
     selPos = null;
+    selSide = null;
     targetKeys.clear();
     tfForm = null;
     tfTargetKeys.clear();
@@ -532,17 +592,28 @@ export function buildBoard(board: HTMLElement): BoardView {
         clearSel();
         sel = tok;
         selPos = { c, r };
+        selSide = side;
         tok.classList.add('sel');
-        drawer.open(slug, side);
+        drawer.open(slug, side, { form: formAtPos.get(posKey(c, r)) });
         gameHooks.onSelectionChange?.({ c, r, slug, side });
         for (const t of gameHooks.targetsFor(c, r)) {
           targetKeys.add(posKey(t.c, t.r));
           cells[t.r]![t.c]!.classList.add('move');
         }
+        // v0.2: quân chọn được nhưng không có nước đi nào → báo lý do qua toast
+        if (targetKeys.size === 0) gameHooks.onPieceBlocked?.(c, r, slug, side);
         return;
       }
+      // v0.2: đang có quân chọn mà bấm vào quân ĐỊCH ở ô không ăn được → toast lý do cụ thể
+      if (slug && selPos && selSide && side !== selSide) {
+        gameHooks.onTargetRejected?.(selPos, c, r);
+      } else if (slug) {
+        gameHooks.onPickDenied?.(slug, side, c, r);
+      }
       // Quân không thuộc lượt đi: chỉ mở drawer xem thông tin, giữ nguyên lựa chọn đi hiện tại
-      if (slug && (side === 'm' || side === 'o')) drawer.open(slug, side);
+      if (slug && (side === 'm' || side === 'o')) {
+        drawer.open(slug, side, { form: formAtPos.get(posKey(c, r)) });
+      }
       return;
     }
 
@@ -556,7 +627,7 @@ export function buildBoard(board: HTMLElement): BoardView {
     sel = tok;
     tok.classList.add('sel');
     if (slug && (side === 'm' || side === 'o')) {
-      drawer.open(slug, side);
+      drawer.open(slug, side, { form: formAtPos.get(posKey(c, r)) });
     }
     for (const [dr, dc] of [
       [1, 0],
@@ -572,13 +643,86 @@ export function buildBoard(board: HTMLElement): BoardView {
       cells[R]![C]!.classList.add('move');
     }
   }
+  // v0.2: HIT-TEST THEO TỌA ĐỘ Ô — sửa lỗi "vùng chết" của v0.1 (phải bấm gần
+  // viền dưới token mới trúng). Hình thú dựng đứng nhô lên che ô phía trên nên
+  // target DOM của cú bấm có thể là hình của quân KHÁC; các hàm này tự quyết
+  // ô/quân trúng theo tọa độ thật. Click tổng hợp (jsdom element.click(), tọa
+  // độ 0,0) → null → đi đường cũ theo target DOM.
+  /** Ô chứa điểm (x,y) theo hình chữ nhật chiếu của từng ô; ô có tâm gần nhất thắng. */
+  function cellAtPoint(x: number, y: number): HTMLElement | null {
+    if (!x && !y) return null;
+    let best: HTMLElement | null = null;
+    let bestD = Infinity;
+    for (const row of cells) {
+      for (const cell of row) {
+        const r = cell.getBoundingClientRect();
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+          const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2));
+          if (d < bestD) {
+            bestD = d;
+            best = cell;
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  /** Điểm (x,y) có nằm trong một ô ĐÍCH đang sáng (đi thường / biến hình) không. */
+  function pointInTargetCell(x: number, y: number): boolean {
+    if (targetKeys.size === 0 && tfTargetKeys.size === 0) return false;
+    const cell = cellAtPoint(x, y);
+    if (!cell) return false;
+    const k = posKey(+cell.dataset.c!, +cell.dataset.r!);
+    return targetKeys.has(k) || tfTargetKeys.has(k);
+  }
+
+  // Quân trúng theo tọa độ: (1) điểm nằm trong đĩa token → token có tâm gần
+  // nhất; (2) điểm nằm trong khung hình thú → quân có đĩa thấp nhất trên màn
+  // hình (hình ở phía trước, vẽ đè lên); (3) không trúng quân nào → null.
+  function tokenAtPoint(x: number, y: number): HTMLElement | null {
+    if (!x && !y) return null;
+    const toks = [...board.querySelectorAll<HTMLElement>('.tok')];
+    let bestTok: HTMLElement | null = null;
+    let bestD = Infinity;
+    for (const tok of toks) {
+      const r = tok.getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+        const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2));
+        if (d < bestD) {
+          bestD = d;
+          bestTok = tok;
+        }
+      }
+    }
+    if (bestTok) return bestTok;
+    let bestFig: HTMLElement | null = null;
+    let bestBottom = -Infinity;
+    for (const tok of toks) {
+      const fig = tok.querySelector('.fig') as HTMLElement | null;
+      if (!fig) continue;
+      const r = fig.getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+        const bottom = tok.getBoundingClientRect().bottom;
+        if (bottom > bestBottom) {
+          bestBottom = bottom;
+          bestFig = tok;
+        }
+      }
+    }
+    return bestFig;
+  }
+
   // GĐ3: hook chọn đích (triệu hồi/kỹ năng) chạy ở pha CAPTURE — trước xử lý bấm thường.
   // gameHooks.onCellAction trả true → chặn luôn, bàn không xử lý tiếp cú bấm này.
   board.addEventListener(
     'click',
     (e) => {
+      if (suppressClick) return;
       if (!gameHooks?.onCellAction) return;
-      const cellEl = (e.target as HTMLElement).closest('.cell') as HTMLElement | null;
+      const cellEl =
+        cellAtPoint(e.clientX, e.clientY) ??
+        ((e.target as HTMLElement).closest('.cell') as HTMLElement | null);
       if (!cellEl) return;
       if (gameHooks.onCellAction(+cellEl.dataset.c!, +cellEl.dataset.r!)) {
         e.stopPropagation();
@@ -588,12 +732,23 @@ export function buildBoard(board: HTMLElement): BoardView {
     true,
   );
   board.addEventListener('click', (e) => {
-    const t = (e.target as HTMLElement).closest('.tok') as HTMLElement | null;
+    if (suppressClick) {
+      suppressClick = false;
+      return;
+    }
+    // Điểm bấm nằm trong ô đích đang sáng → cú bấm thuộc về Ô đó (đi/biến hình),
+    // KHÔNG thuộc về quân có hình nhô lên che ô — bỏ qua hit-test quân.
+    const t = pointInTargetCell(e.clientX, e.clientY)
+      ? null
+      : (tokenAtPoint(e.clientX, e.clientY) ??
+        ((e.target as HTMLElement).closest('.tok') as HTMLElement | null));
     if (t) {
       pick(t);
       return;
     }
-    const cellEl = (e.target as HTMLElement).closest('.cell') as HTMLElement | null;
+    const cellEl =
+      cellAtPoint(e.clientX, e.clientY) ??
+      ((e.target as HTMLElement).closest('.cell') as HTMLElement | null);
     // GĐ2: bấm ô đích biến hình (vàng kim, ô trống)
     if (
       gameHooks &&
@@ -621,6 +776,11 @@ export function buildBoard(board: HTMLElement): BoardView {
       gameHooks.onMove(from, to);
       return;
     }
+    // v0.2: bấm ô không phải ô đích trong lúc đang chọn quân → game suy lý do
+    // (ví dụ sông cản khi biến hình) để toast; không có lý do thì im lặng bỏ chọn.
+    if (gameHooks && selPos && cellEl) {
+      gameHooks.onTargetRejected?.(selPos, +cellEl.dataset.c!, +cellEl.dataset.r!);
+    }
     clearSel();
     drawer.close();
   });
@@ -635,6 +795,132 @@ export function buildBoard(board: HTMLElement): BoardView {
       pick(target);
     }
   });
+
+  // ===== Kéo–thả quân (v0.2, Pointer Events — chuột + cảm ứng) =====
+  // Bấm thường vẫn đi qua handler click ở trên; chỉ khi kéo quá ngưỡng 9px mới
+  // thành kéo: hiện hình quân lơ lửng theo con trỏ, thả vào ô đích sáng để đi.
+  // Token thật không hề dời khỏi ô trong lúc kéo — thả sai chỗ là tự "trả về".
+  let suppressClick = false;
+  let dragCand: {
+    tok: HTMLElement;
+    c: number;
+    r: number;
+    x0: number;
+    y0: number;
+  } | null = null;
+  let dragGhost: HTMLElement | null = null;
+  let dragOn = false;
+
+  function endDrag(): void {
+    dragCand = null;
+    dragOn = false;
+    dragGhost?.remove();
+    dragGhost = null;
+    document.body.classList.remove('dragging');
+  }
+
+  board.addEventListener('pointerdown', (e) => {
+    if (!gameHooks || gameHooks.interactionLocked?.()) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const tok =
+      tokenAtPoint(e.clientX, e.clientY) ??
+      ((e.target as HTMLElement).closest('.tok') as HTMLElement | null);
+    if (!tok) return;
+    const cellEl = tok.closest('.cell') as HTMLElement | null;
+    if (!cellEl) return;
+    const slug = tok.dataset.piece;
+    const side = tok.dataset.side as Side;
+    if (!slug || !gameHooks.canSelect(slug, side, +cellEl.dataset.c!, +cellEl.dataset.r!)) {
+      return;
+    }
+    dragCand = {
+      tok,
+      c: +cellEl.dataset.c!,
+      r: +cellEl.dataset.r!,
+      x0: e.clientX,
+      y0: e.clientY,
+    };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!dragCand) return;
+    if (!dragOn) {
+      if (Math.hypot(e.clientX - dragCand.x0, e.clientY - dragCand.y0) < 9) return;
+      // Bắt đầu kéo thật: chọn quân (hiện ô đích) nếu chưa chọn đúng quân này
+      if (!selPos || selPos.c !== dragCand.c || selPos.r !== dragCand.r) pick(dragCand.tok);
+      dragOn = true;
+      document.body.classList.add('dragging');
+      const img = dragCand.tok.querySelector('.fig img') as HTMLImageElement | null;
+      dragGhost = document.createElement('div');
+      dragGhost.className = 'drag-ghost';
+      if (img) {
+        const cl = document.createElement('img');
+        cl.src = img.src;
+        cl.alt = '';
+        dragGhost.appendChild(cl);
+      }
+      document.body.appendChild(dragGhost);
+    }
+    if (dragGhost) {
+      dragGhost.style.left = `${e.clientX}px`;
+      dragGhost.style.top = `${e.clientY}px`;
+    }
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (!dragCand) return;
+    const wasDrag = dragOn;
+    endDrag();
+    if (!wasDrag) return; // bấm thường — handler click xử lý
+    suppressClick = true;
+    setTimeout(() => {
+      suppressClick = false;
+    }, 400);
+    // Ô thả theo TỌA ĐỘ điểm thả: ô đích đang sáng chứa điểm thả thắng trước;
+    // rồi tới quân trúng theo tokenAtPoint (thả lên hình/đĩa của quân đích =
+    // thả vào ô của quân đó); cuối cùng là ô dưới điểm thả.
+    let cellEl: HTMLElement | null = null;
+    if (pointInTargetCell(e.clientX, e.clientY)) {
+      cellEl = cellAtPoint(e.clientX, e.clientY);
+    }
+    if (!cellEl) {
+      const dropTok = tokenAtPoint(e.clientX, e.clientY);
+      if (dropTok) cellEl = dropTok.closest('.cell') as HTMLElement | null;
+    }
+    if (!cellEl) {
+      try {
+        for (const el of document.elementsFromPoint(e.clientX, e.clientY)) {
+          const found = (el as HTMLElement).closest('.cell') as HTMLElement | null;
+          if (found && board.contains(found)) {
+            cellEl = found;
+            break;
+          }
+        }
+      } catch {
+        /* môi trường không hỗ trợ elementsFromPoint — coi như thả ra ngoài */
+      }
+    }
+    if (!cellEl || !selPos) return;
+    const c = +cellEl.dataset.c!;
+    const r = +cellEl.dataset.r!;
+    const from = { ...selPos };
+    if (tfForm && tfTargetKeys.has(posKey(c, r))) {
+      const form = tfForm;
+      clearSel();
+      gameHooks?.onTransform?.(from, { c, r }, form);
+    } else if (targetKeys.has(posKey(c, r))) {
+      clearSel();
+      gameHooks?.onMove(from, { c, r });
+    } else {
+      const enemyTok = cellEl.querySelector(':scope > .tok') as HTMLElement | null;
+      if (enemyTok && selSide && enemyTok.dataset.side !== selSide) {
+        gameHooks?.onTargetRejected?.(from, c, r);
+      } else if (tfForm) {
+        // Thả vào ô trống không hợp lệ khi đang ở chế độ biến hình — để game
+        // kiểm tra lý do sông cản (hình khác Pháo) rồi toast nếu đúng.
+        gameHooks?.onTargetRejected?.(from, c, r);
+      }
+    }
+  });
+  window.addEventListener('pointercancel', () => endDrag());
   // Rê chuột: mờ linh thú ở 2 hàng phía trước ô đang trỏ
   board.addEventListener('pointerover', (e) => {
     const x = (e.target as HTMLElement).closest('.cell') as HTMLElement | null;

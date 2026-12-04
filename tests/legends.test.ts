@@ -1,12 +1,16 @@
-// Test engine GĐ3 — Bá chủ (GDD §6): triệu hồi, luật chung, đấu khắc chế (§6.4)
-// và kỹ năng từng loài (§6.5). Mọi số (giá, tồn tại, ăn tối đa, Uy lực) từ rules.json.
+// Test engine GĐ3 + v0.2 — Thần thú (bá chủ): triệu hồi, luật chung mới, kỹ năng
+// từng loài theo THIẾT KẾ LẠI v0.2 (chốt chơi thử 2026-12-04):
+// bỏ Uy lực / khắc chế hệ / đấu / maxCaptures / trừ tồn tại khi ăn; thần thú ăn
+// nhau bằng cách đáp lên ô; Rồng phun lửa diệt 8 ô; Phượng hồi sinh kèm triệu
+// hồi + bảo hộ; Thương Long bất động + vùng diệt + dâng nước; Ma Mút trượt 2 +
+// đóng băng sông diệt quân + aura băng; Rùa đẩy lùi dây chuyền khi xuất hiện;
+// T-Rex trượt 8 hướng ≤2 + ĂN CHUỖI. Mọi số (giá, tồn tại) đọc từ rules.json.
 import { describe, expect, it } from 'vitest';
 import {
   applyAction,
+  BOARD_MAP,
   canCapture,
   createInitialState,
-  duelOutcome,
-  effectiveRank,
   isWaterCell,
   legendDef,
   legalActions,
@@ -18,6 +22,7 @@ import {
   type PieceState,
   type Side,
   type SkillAction,
+  type SummonAction,
 } from '../src/engine';
 
 type P = [slug: string, side: Side, c: number, r: number];
@@ -81,6 +86,13 @@ function skillsFrom(state: GameState, c: number, r: number): SkillAction[] {
   );
 }
 
+/** Các hành động 'move' (kèm path nếu có) của quân ở (c, r). */
+function movesFrom(state: GameState, c: number, r: number) {
+  return legalActions(state).filter(
+    (a) => a.type === 'move' && a.from.c === c && a.from.r === r,
+  );
+}
+
 /** Hai quân "dự phòng" xa nhau để ván không kết thúc sớm vì hết quân/hết nước. */
 const SPARE: P[] = [
   ['voi', 'm', 0, 10],
@@ -88,23 +100,69 @@ const SPARE: P[] = [
 ];
 
 // ============================================================
-// Triệu hồi (GDD §5.2)
+// Cấu hình v0.2 trong rules.json
+// ============================================================
+
+describe('cấu hình thần thú v0.2 (rules.json)', () => {
+  it('tồn tại mới: Rùa 8, Ma Mút 6, Thương Long 6, Phượng 5, T-Rex 5, Rồng 5; giá 🔮 giữ nguyên', () => {
+    expect(legendDef('rua-co-dai')).toMatchObject({ cost: 12, lifetime: 8 });
+    expect(legendDef('ma-mut-bang')).toMatchObject({ cost: 15, lifetime: 6 });
+    expect(legendDef('thuong-long')).toMatchObject({ cost: 16, lifetime: 6 });
+    expect(legendDef('phuong-hoang')).toMatchObject({ cost: 18, lifetime: 5 });
+    expect(legendDef('t-rex')).toMatchObject({ cost: 20, lifetime: 5 });
+    expect(legendDef('rong')).toMatchObject({ cost: 25, lifetime: 5 });
+  });
+
+  it('đã bỏ Uy lực (power) và ăn tối đa (maxCaptures) khỏi định nghĩa thần thú', () => {
+    for (const slug of Object.keys({
+      'rua-co-dai': 1, 'ma-mut-bang': 1, 'thuong-long': 1,
+      'phuong-hoang': 1, 't-rex': 1, rong: 1,
+    })) {
+      const def = legendDef(slug)!;
+      expect((def as unknown as Record<string, unknown>).power).toBeUndefined();
+      expect((def as unknown as Record<string, unknown>).maxCaptures).toBeUndefined();
+    }
+  });
+
+  it('bản đồ không còn ô núi N (mục C)', () => {
+    expect(BOARD_MAP.every((row) => !row.includes('N'))).toBe(true);
+  });
+});
+
+// ============================================================
+// Triệu hồi (GDD §5.2 + v0.2)
 // ============================================================
 
 describe('triệu hồi — điều kiện và giới hạn', () => {
-  it('ô xuất hiện mặc định là 2 tế đàn trống của mình; Thương long ở ô sông; Rùa thêm ô kề hang', () => {
+  it('ô xuất hiện: 2 tế đàn trống của mình; Thương long chỉ ở 4 ô GIỮA sông; Rùa thêm ô kề hang', () => {
     const s = lstate(SPARE, [], 'm', SPIRIT(30));
     expect(spawnCells(s, 'm', 'rong').map((p) => `${p.c},${p.r}`).sort()).toEqual([
       '1,9',
       '7,9',
     ]);
-    expect(spawnCells(s, 'm', 'thuong-long')).toHaveLength(12); // 2 nhánh × 6 ô
+    expect(spawnCells(s, 'm', 'thuong-long').map((p) => `${p.c},${p.r}`).sort()).toEqual([
+      '1,5',
+      '2,5',
+      '6,5',
+      '7,5',
+    ]);
     expect(spawnCells(s, 'm', 'rua-co-dai').map((p) => `${p.c},${p.r}`).sort()).toEqual([
       '1,9',
       '3,10',
       '4,9',
       '5,10',
       '7,9',
+    ]);
+  });
+
+  it('Thương long: nhánh đã đóng băng thì không xuất hiện ở nhánh đó được', () => {
+    const s = lstate(SPARE, [], 'm', {
+      ...SPIRIT(30),
+      frozen: { L: true, R: false },
+    });
+    expect(spawnCells(s, 'm', 'thuong-long').map((p) => `${p.c},${p.r}`).sort()).toEqual([
+      '6,5',
+      '7,5',
     ]);
   });
 
@@ -128,32 +186,32 @@ describe('triệu hồi — điều kiện và giới hạn', () => {
     });
     expect(spawnCells(s, 'm', 'rong')).toEqual([]);
     expect(spawnCells(s, 'm', 't-rex').length).toBeGreaterThan(0);
-    expect(spawnCells(s, 'o', 'rong').length).toBeGreaterThan(0); // 2 phe gọi cùng loài được
+    expect(spawnCells(s, 'o', 'rong').length).toBeGreaterThan(0);
   });
 
-  it('tối đa 1 bá chủ/phe trên bàn: đang có bá chủ thì không gọi thêm', () => {
+  it('tối đa 1 thần thú/phe trên bàn: đang có thần thú thì không gọi thêm', () => {
     const s = lstate(SPARE, [['rua-co-dai', 'm', 1, 9]], 'm', SPIRIT(30, 30));
     expect(spawnCells(s, 'm', 'rong')).toEqual([]);
     expect(spawnCells(s, 'o', 'rong').length).toBeGreaterThan(0);
   });
 
-  it('triệu hồi tốn trọn 1 lượt và bá chủ KHÔNG bị trừ tồn tại ở lượt triệu hồi', () => {
+  it('triệu hồi tốn trọn 1 lượt và thần thú KHÔNG bị trừ tồn tại ở lượt triệu hồi', () => {
     const s = lstate(SPARE, [], 'm', SPIRIT(30));
     const s2 = applyAction(s, { type: 'summon', species: 't-rex', at: { c: 1, r: 9 } });
     const rex = piece(s2, 1, 9);
     expect(rex.kind).toBe('legend');
-    expect(rex.lifetimeLeft).toBe(legendDef('t-rex')!.lifetime); // 3, chưa trừ
+    expect(rex.lifetimeLeft).toBe(legendDef('t-rex')!.lifetime); // 5, chưa trừ
     expect(s2.turn).toBe('o');
     expect(s2.summonedSpecies.m).toContain('t-rex');
   });
 });
 
 // ============================================================
-// Luật chung của bá chủ (GDD §6.2–§6.3)
+// Luật chung của thần thú (v0.2)
 // ============================================================
 
-describe('bá chủ — luật chung', () => {
-  it('quân thường tuyệt đối không ăn được bá chủ (cả đi thường lẫn biến hình)', () => {
+describe('thần thú — luật chung v0.2', () => {
+  it('quân thường tuyệt đối không ăn được thần thú (cả đi thường lẫn biến hình)', () => {
     const s = lstate(
       [...SPARE, ['ho', 'm', 4, 4]],
       [['rong', 'o', 4, 3]],
@@ -164,13 +222,12 @@ describe('bá chủ — luật chung', () => {
     const rong = piece(s, 4, 3);
     expect(canCapture(s, ho, rong)).toBe(false);
     expect(targets(s, 4, 4)).not.toContain('4,3');
-    // Biến hình Xe cũng không ăn được bá chủ
     expect(
       transformMovesForPiece(s, ho, 'xe').map((p) => `${p.c},${p.r}`),
     ).not.toContain('4,3');
   });
 
-  it('bá chủ ăn quân thường bất kể cấp; mỗi lần ăn −1 tồn tại, cộng thêm lần trừ cuối lượt', () => {
+  it('thần thú ăn quân thường bất kể cấp; ăn KHÔNG trừ tồn tại (chỉ trừ cuối lượt của chủ)', () => {
     const s = lstate(
       [...SPARE, ['voi', 'o', 4, 4]],
       [['rong', 'm', 4, 5]],
@@ -179,9 +236,38 @@ describe('bá chủ — luật chung', () => {
     const s2 = applyAction(s, { type: 'move', from: { c: 4, r: 5 }, to: { c: 4, r: 4 } });
     expect(pieceAt(s2, 4, 4)?.slug).toBe('rong');
     const rong = piece(s2, 4, 4);
-    expect(rong.capturesUsed).toBe(1);
-    expect(rong.lifetimeLeft).toBe(3 - 1 - 1); // ăn −1, cuối lượt của chủ −1
+    expect(rong.lifetimeLeft).toBe(5 - 1); // chỉ trừ cuối lượt, KHÔNG trừ vì ăn
     expect(s2.spirit.m).toBe(3); // ăn Voi cấp 8 ≥ 5 → +3🔮
+    expect(s2.lostPieces.o).toContain('voi');
+  });
+
+  it('thần thú ăn LẪN NHAU bằng cách đáp lên ô — không đấu, không phân cấp (Ma Mút hạ được Rồng)', () => {
+    const s = lstate(
+      SPARE,
+      [
+        ['ma-mut-bang', 'm', 4, 5],
+        ['rong', 'o', 4, 4],
+      ],
+      'm',
+    );
+    expect(targets(s, 4, 5)).toContain('4,4');
+    const s2 = applyAction(s, { type: 'move', from: { c: 4, r: 5 }, to: { c: 4, r: 4 } });
+    expect(piece(s2, 4, 4).slug).toBe('ma-mut-bang'); // kẻ tấn công chiếm ô, sống sót
+    expect(s2.pieces.some((p) => p.slug === 'rong')).toBe(false);
+  });
+
+  it('không còn giới hạn số quân ăn được: Ma Mút ăn liên tiếp nhiều lượt vẫn ăn tiếp', () => {
+    const s = lstate(
+      [...SPARE, ['meo', 'o', 4, 4], ['cho', 'o', 4, 2], ['meo', 'm', 0, 8]],
+      [['ma-mut-bang', 'm', 4, 5]],
+      'm',
+    );
+    let cur = applyAction(s, { type: 'move', from: { c: 4, r: 5 }, to: { c: 4, r: 4 } });
+    cur = applyAction(cur, { type: 'move', from: { c: 8, r: 0 }, to: { c: 8, r: 1 } }); // Đỏ
+    cur = applyAction(cur, { type: 'move', from: { c: 4, r: 4 }, to: { c: 4, r: 3 } });
+    cur = applyAction(cur, { type: 'move', from: { c: 8, r: 1 }, to: { c: 8, r: 0 } }); // Đỏ
+    // Lượt Xanh thứ 3 của Ma Mút: vẫn ăn được Chó ở (4,2)
+    expect(targets(cur, 4, 3)).toContain('4,2');
   });
 
   it('tồn tại trừ cuối mỗi lượt của chủ; về 0 thì biến mất', () => {
@@ -193,31 +279,19 @@ describe('bá chủ — luật chung', () => {
     expect(s4.pieces.some((p) => p.slug === 't-rex')).toBe(false); // hết tồn tại
   });
 
-  it('ăn tối đa: đạt maxCaptures thì không ăn thêm (vẫn đi thường được)', () => {
-    const s = lstate(
-      [...SPARE, ['meo', 'o', 4, 4]],
-      [['ma-mut-bang', 'm', 4, 5, { capturesUsed: 1 }]], // Ma mút maxCaptures = 1
-      'm',
-    );
-    expect(targets(s, 4, 5)).not.toContain('4,4');
-    expect(targets(s, 4, 5)).toContain('3,5');
-  });
-
-  it('không vào hang, núi, sông (trừ Thương long); Ma mút đi được trên băng', () => {
+  it('không vào hang, không đáp xuống sông; Ma Mút trượt được trên băng', () => {
     const s = lstate(SPARE, [['t-rex', 'm', 4, 9]], 'm');
     expect(targets(s, 4, 9)).not.toContain('4,10'); // hang mình
-    const s2 = lstate(SPARE, [['t-rex', 'm', 3, 2]], 'm');
-    expect(targets(s2, 3, 2)).not.toContain('3,3'); // núi
     const s3 = lstate(SPARE, [['t-rex', 'm', 0, 4]], 'm');
     expect(targets(s3, 0, 4)).not.toContain('1,4'); // sông
     const s4 = lstate(SPARE, [['ma-mut-bang', 'm', 0, 4]], 'm', {
       frozen: { L: true, R: false },
     });
     expect(targets(s4, 0, 4)).toContain('1,4'); // băng = đất
+    expect(targets(s4, 0, 4)).toContain('2,4'); // trượt 2 ô trên băng
   });
 
   it('vào bẫy địch → trói: lượt kế của chủ không đi/không kỹ năng, qua lượt đó thì hết trói', () => {
-    // Bẫy Đỏ ở (3,0),(5,0),(4,1). T-Rex Xanh bước lên (3,0).
     const s = lstate(
       [...SPARE, ['cho', 'm', 0, 8], ['meo', 'o', 8, 2]],
       [['t-rex', 'm', 3, 1]],
@@ -226,137 +300,141 @@ describe('bá chủ — luật chung', () => {
     const s2 = applyAction(s, { type: 'move', from: { c: 3, r: 1 }, to: { c: 3, r: 0 } });
     expect(s2.rooted).toContain(piece(s2, 3, 0).id);
     const s3 = applyAction(s2, { type: 'move', from: { c: 8, r: 2 }, to: { c: 8, r: 3 } });
-    // Lượt Xanh: T-Rex bị trói — không có hành động move/skill nào từ (3,0)
     expect(
       legalActions(s3).filter(
         (a) => 'from' in a && a.from.c === 3 && a.from.r === 0,
       ),
     ).toHaveLength(0);
     expect(skillsFrom(s3, 3, 0)).toHaveLength(0);
-    // Xanh đi quân khác → trói được dọn sau lượt đó
     const s4 = applyAction(s3, { type: 'move', from: { c: 0, r: 8 }, to: { c: 0, r: 9 } });
     expect(s4.rooted).not.toContain(piece(s4, 3, 0).id);
     const s5 = applyAction(s4, { type: 'move', from: { c: 8, r: 3 }, to: { c: 8, r: 2 } });
-    expect(targets(s5, 3, 0).length).toBeGreaterThan(0); // đi lại được
+    expect(targets(s5, 3, 0).length).toBeGreaterThan(0);
   });
 
-  it('Phượng không ăn quân cấp ≥ 6 nhưng ăn được cấp 5', () => {
+  it('Phượng nay ăn được mọi cấp (bỏ giới hạn không ăn cấp ≥ 6)', () => {
     const s = lstate(
       [...SPARE, ['ho', 'o', 4, 3], ['bao', 'o', 5, 4]],
       [['phuong-hoang', 'm', 4, 4]],
       'm',
     );
-    expect(targets(s, 4, 4)).not.toContain('4,3'); // Hổ cấp 6
+    expect(targets(s, 4, 4)).toContain('4,3'); // Hổ cấp 6 — nay ăn được
     expect(targets(s, 4, 4)).toContain('5,4'); // Báo cấp 5
   });
 });
 
 // ============================================================
-// Đấu bá chủ (GDD §6.4)
+// A1 — hồi quy: thần thú ăn quân ở lượt tồn tại cuối, quân bị ăn KHÔNG sống lại
 // ============================================================
 
-describe('đấu bá chủ — vòng khắc chế', () => {
-  const mk = (slug: string, side: Side): PieceState => ({
-    id: `${side}:legend:${slug}`,
-    slug,
-    side,
-    kind: 'legend',
-    c: 0,
-    r: 0,
-  });
-
-  it('khắc hệ → thắng bất kể Uy lực (Phượng Lửa 2 hạ Ma mút Băng 2; Rồng Lửa hạ Băng)', () => {
-    expect(duelOutcome(mk('phuong-hoang', 'm'), mk('ma-mut-bang', 'o'))).toBe('attacker-wins');
-    expect(duelOutcome(mk('rong', 'm'), mk('ma-mut-bang', 'o'))).toBe('attacker-wins');
-  });
-
-  it('bị khắc → nước đi không hợp lệ (Đất khắc Lửa: Rồng không đánh được T-Rex)', () => {
-    expect(duelOutcome(mk('rong', 'm'), mk('t-rex', 'o'))).toBe('illegal');
-    const s = lstate(SPARE, [['rong', 'm', 4, 5], ['t-rex', 'o', 4, 4]], 'm');
-    expect(targets(s, 4, 5)).not.toContain('4,4');
-  });
-
-  it('không liên quan → so Uy lực: cao thắng; thấp hơn thì kẻ tấn công biến mất', () => {
-    // Ma mút (Băng 2) vs Rùa (Đất 1): Băng–Đất không liên quan, 2 > 1 → thắng
-    expect(duelOutcome(mk('ma-mut-bang', 'm'), mk('rua-co-dai', 'o'))).toBe('attacker-wins');
-    // Ma mút (Băng 2) vs T-Rex (Đất 3): 2 < 3 → tấn công tự biến mất [MẶC ĐỊNH]
-    expect(duelOutcome(mk('ma-mut-bang', 'm'), mk('t-rex', 'o'))).toBe('attacker-dies');
+describe('A1 — hồi quy bug T-Rex ăn Hổ ở lượt tồn tại cuối', () => {
+  it('T-Rex (tồn tại 1) ăn Hổ → T-Rex biến mất đúng, Hổ vào lostPieces VĨNH VIỄN', () => {
     const s = lstate(
-      [...SPARE],
-      [['ma-mut-bang', 'm', 4, 5], ['t-rex', 'o', 4, 4]],
+      [...SPARE, ['ho', 'o', 4, 4], ['meo', 'm', 0, 8], ['meo', 'o', 8, 2]],
+      [['t-rex', 'm', 4, 5, { lifetimeLeft: 1 }]],
       'm',
     );
-    const s2 = applyAction(s, { type: 'move', from: { c: 4, r: 5 }, to: { c: 4, r: 4 } });
-    expect(s2.pieces.some((p) => p.slug === 'ma-mut-bang')).toBe(false);
-    expect(piece(s2, 4, 4).slug).toBe('t-rex'); // T-Rex ở nguyên
+    // Nước ăn của T-Rex luôn mang path (ăn đơn = path 1 ô)
+    const eat = movesFrom(s, 4, 5).find(
+      (a) => a.type === 'move' && a.to.c === 4 && a.to.r === 4,
+    );
+    expect(eat?.type === 'move' ? eat.path : undefined).toEqual([{ c: 4, r: 4 }]);
+    let cur = applyAction(s, eat!);
+    expect(cur.pieces.some((p) => p.slug === 't-rex')).toBe(false); // hết tồn tại
+    expect(cur.pieces.some((p) => p.slug === 'ho')).toBe(false); // Hổ không sống lại
+    expect(cur.lostPieces.o).toContain('ho');
+    // Chơi thêm 2 ply: Hổ vẫn không xuất hiện lại ở bất kỳ đâu
+    cur = applyAction(cur, { type: 'move', from: { c: 8, r: 2 }, to: { c: 8, r: 3 } });
+    cur = applyAction(cur, { type: 'move', from: { c: 0, r: 8 }, to: { c: 0, r: 9 } });
+    expect(cur.pieces.some((p) => p.slug === 'ho')).toBe(false);
+    expect(cur.lostPieces.o).toContain('ho');
   });
 
-  it('cùng/khác hệ mà Uy lực bằng nhau → cả hai cùng biến mất', () => {
-    // Thương long (Nước 2) vs Phượng (Lửa 2): Lửa–Nước không liên quan, Uy lực bằng
-    expect(duelOutcome(mk('thuong-long', 'm'), mk('phuong-hoang', 'o'))).toBe('both-die');
-  });
-
-  it('đấu thắng: chiếm ô, KHÔNG tính ăn tối đa và KHÔNG trừ tồn tại vì ăn', () => {
+  it('Rồng (tồn tại 1) ăn Hổ → Hổ ở yên trong lostPieces sau khi Rồng biến mất', () => {
     const s = lstate(
-      SPARE,
-      [['rong', 'm', 4, 5], ['ma-mut-bang', 'o', 4, 4]],
+      [...SPARE, ['ho', 'o', 4, 4], ['meo', 'm', 0, 8], ['meo', 'o', 8, 2]],
+      [['rong', 'm', 4, 5, { lifetimeLeft: 1 }]],
       'm',
     );
-    const s2 = applyAction(s, { type: 'move', from: { c: 4, r: 5 }, to: { c: 4, r: 4 } });
-    const rong = piece(s2, 4, 4);
-    expect(rong.capturesUsed).toBe(0); // đấu không tính ăn tối đa
-    expect(rong.lifetimeLeft).toBe(3 - 1); // chỉ trừ cuối lượt, không trừ vì ăn
-    expect(s2.pieces.some((p) => p.slug === 'ma-mut-bang')).toBe(false);
+    let cur = applyAction(s, { type: 'move', from: { c: 4, r: 5 }, to: { c: 4, r: 4 } });
+    expect(cur.pieces.some((p) => p.slug === 'rong')).toBe(false);
+    expect(cur.pieces.some((p) => p.slug === 'ho')).toBe(false);
+    expect(cur.lostPieces.o).toContain('ho');
+    cur = applyAction(cur, { type: 'move', from: { c: 8, r: 2 }, to: { c: 8, r: 3 } });
+    cur = applyAction(cur, { type: 'move', from: { c: 0, r: 8 }, to: { c: 0, r: 9 } });
+    expect(cur.pieces.some((p) => p.slug === 'ho')).toBe(false);
+  });
+
+  it('T-Rex (tồn tại 1) ĂN CHUỖI 2 quân → cả hai quân ở yên trong lostPieces', () => {
+    const s = lstate(
+      [...SPARE, ['ho', 'o', 4, 6], ['bao', 'o', 5, 5], ['meo', 'm', 0, 8], ['meo', 'o', 8, 2]],
+      [['t-rex', 'm', 4, 8, { lifetimeLeft: 1 }]],
+      'm',
+    );
+    const chain = movesFrom(s, 4, 8).find(
+      (a) => a.type === 'move' && (a.path?.length ?? 0) === 2,
+    );
+    expect(chain).toBeDefined();
+    let cur = applyAction(s, chain!);
+    expect(cur.pieces.some((p) => p.slug === 't-rex')).toBe(false);
+    expect(cur.lostPieces.o).toEqual(expect.arrayContaining(['ho', 'bao']));
+    cur = applyAction(cur, { type: 'move', from: { c: 8, r: 2 }, to: { c: 8, r: 3 } });
+    cur = applyAction(cur, { type: 'move', from: { c: 0, r: 8 }, to: { c: 0, r: 9 } });
+    expect(cur.pieces.some((p) => p.slug === 'ho' || p.slug === 'bao')).toBe(false);
   });
 });
 
 // ============================================================
-// Kỹ năng (GDD §6.5)
+// D1 — Rồng: bay 3 + Phun lửa thiêu diệt 8 ô
 // ============================================================
 
-describe('kỹ năng — Rồng: Phun lửa', () => {
-  it('đốt 3 ô phía trước: cấm bước vào, quân địch trong lửa −2 cấp hiệu lực', () => {
+describe('D1 — Rồng', () => {
+  it('bay thẳng tối đa 3 ô, bay QUA quân cản và QUA sông; chỉ đáp ô đất', () => {
     const s = lstate(
-      [...SPARE, ['meo', 'o', 4, 4], ['cho', 'm', 3, 3]],
-      [['rong', 'm', 4, 5]],
+      [...SPARE, ['cho', 'm', 4, 7]],
+      [['rong', 'm', 4, 8]],
+      'm',
+    );
+    const t = targets(s, 4, 8);
+    expect(t).toContain('4,5'); // bay 3 ô qua đầu Chó ở (4,7)
+    expect(t).not.toContain('4,4'); // 4 ô — quá tầm bay
+    const s2 = lstate(SPARE, [['rong', 'm', 1, 3]], 'm');
+    const t2 = targets(s2, 1, 3);
+    expect(t2).not.toContain('1,4'); // sông — không đáp
+    expect(t2).not.toContain('1,6'); // sông — bay qua nhưng không đáp
+    expect(t2).toContain('4,3'); // đất phía ngang
+  });
+
+  it('phun lửa: TIÊU DIỆT ngay mọi quân trong 8 ô xung quanh — cả hai phe, gồm thần thú, trừ chính Rồng', () => {
+    const s = lstate(
+      [
+        ...SPARE,
+        ['voi', 'o', 4, 4], // địch kề
+        ['meo', 'm', 3, 4], // quân MÌNH kề — cũng bị thiêu
+        ['cho', 'o', 5, 6], // địch kề
+        ['ho', 'o', 4, 2], // xa hơn 1 ô — an toàn
+      ],
+      [
+        ['rong', 'm', 4, 5],
+        ['t-rex', 'o', 3, 5], // thần thú địch kề — cũng bị thiêu
+      ],
       'm',
     );
     const s2 = applyAction(s, { type: 'skill', at: { c: 4, r: 5 }, skill: 'phun-lua' });
-    expect(s2.burning.map((b) => `${b.c},${b.r}`).sort()).toEqual(['3,4', '4,4', '5,4']);
-    expect(s2.burning[0]!.turnsLeft).toBe(2);
-    // Mèo Đỏ (cấp 2) đứng trong lửa → cấp hiệu lực 0
-    expect(effectiveRank(s2, piece(s2, 4, 4))).toBe(0);
-    // Ô cháy cấm bước vào: Chó Xanh ở (3,3) không vào được ô cháy (3,4)… đang là lượt Đỏ,
-    // kiểm tra qua nước đi của quân Đỏ kề ô cháy: Voi Đỏ (8,0) không liên quan —
-    // dùng quân Đỏ khác: mèo trong lửa đi ra được, nhưng quân ngoài không vào được.
-    const s3 = lstate(
-      [...SPARE, ['su-tu', 'o', 3, 3]],
-      [['rong', 'm', 4, 5]],
-      'o',
-      { burning: [{ c: 3, r: 4, owner: 'm', turnsLeft: 2 }] },
-    );
-    expect(targets(s3, 3, 3)).not.toContain('3,4');
+    expect(piece(s2, 4, 5).slug).toBe('rong'); // Rồng không sao
+    expect(pieceAt(s2, 4, 4)).toBeUndefined(); // Voi địch kề bị thiêu (SPARE còn Voi ở xa)
+    expect(s2.pieces.some((p) => p.slug === 'meo' && p.side === 'm')).toBe(false);
+    expect(s2.pieces.some((p) => p.slug === 'cho')).toBe(false);
+    expect(s2.pieces.some((p) => p.slug === 't-rex')).toBe(false);
+    expect(s2.pieces.some((p) => p.slug === 'ho')).toBe(true); // ngoài vùng lửa
+    expect(s2.lostPieces.o).toEqual(expect.arrayContaining(['voi', 'cho']));
+    expect(s2.lostPieces.m).toContain('meo');
+    expect(s2.burning).toEqual([]); // v0.2: không còn ô cháy theo thời gian
   });
 
-  it('lửa cháy trong 2 lượt của đối thủ rồi tắt', () => {
+  it('phun lửa phá băng: ô sông đóng băng trong 8 ô → tan cả nhánh, quân không bơi trên băng bị loại', () => {
     const s = lstate(
-      [...SPARE, ['meo', 'o', 0, 2], ['cho', 'm', 0, 8]],
-      [['rong', 'm', 4, 5]],
-      'm',
-    );
-    let cur = applyAction(s, { type: 'skill', at: { c: 4, r: 5 }, skill: 'phun-lua' });
-    expect(cur.burning).toHaveLength(3);
-    cur = applyAction(cur, { type: 'move', from: { c: 0, r: 2 }, to: { c: 0, r: 3 } }); // Đỏ 1
-    expect(cur.burning[0]!.turnsLeft).toBe(1);
-    cur = applyAction(cur, { type: 'move', from: { c: 0, r: 8 }, to: { c: 0, r: 9 } }); // Xanh
-    expect(cur.burning[0]!.turnsLeft).toBe(1); // lượt chủ lửa không đếm
-    cur = applyAction(cur, { type: 'move', from: { c: 0, r: 3 }, to: { c: 0, r: 2 } }); // Đỏ 2
-    expect(cur.burning).toHaveLength(0); // tắt
-  });
-
-  it('lửa trúng ô băng → phá băng cả nhánh, quân không bơi trên băng bị loại', () => {
-    const s = lstate(
-      [...SPARE, ['cho', 'm', 1, 5], ['chuot', 'm', 2, 5]],
+      [...SPARE, ['cho', 'm', 2, 6], ['chuot', 'm', 1, 6]],
       [['rong', 'o', 1, 3], ['ma-mut-bang', 'o', 8, 2]],
       'o',
       {
@@ -364,11 +442,13 @@ describe('kỹ năng — Rồng: Phun lửa', () => {
         frozenBy: { L: 'o:legend:ma-mut-bang', R: null },
       },
     );
-    // Rồng Đỏ phun lửa xuống hàng 4: ô (1,4),(2,4) là băng nhánh L
+    // Rồng Đỏ ở (1,3): 8 ô xung quanh có (1,4),(2,4) là băng nhánh L → tan cả nhánh L.
+    // Chó Xanh đứng trên băng ở (2,6) (ngoài vùng lửa nhưng thuộc nhánh) → bị loại khi tan;
+    // Chuột ở (1,6) bơi được → sống.
     const s2 = applyAction(s, { type: 'skill', at: { c: 1, r: 3 }, skill: 'phun-lua' });
     expect(s2.frozen.L).toBe(false);
-    expect(s2.pieces.some((p) => p.slug === 'cho')).toBe(false); // Chó không bơi → bị loại
-    expect(s2.pieces.some((p) => p.slug === 'chuot')).toBe(true); // Chuột bơi được → sống
+    expect(s2.pieces.some((p) => p.slug === 'cho')).toBe(false);
+    expect(s2.pieces.some((p) => p.slug === 'chuot')).toBe(true);
   });
 
   it('phun lửa chỉ dùng 1 lần', () => {
@@ -381,222 +461,212 @@ describe('kỹ năng — Rồng: Phun lửa', () => {
   });
 });
 
-describe('kỹ năng — Phượng hoàng: Hồi sinh + Tái sinh', () => {
-  it('hồi sinh: đưa 1 quân thường đã mất về ô trống kề hang mình', () => {
-    const s = lstate(SPARE, [['phuong-hoang', 'm', 4, 5]], 'm', {
+// ============================================================
+// D2 — Phượng hoàng: bay 3 + triệu hồi kèm hồi sinh + bảo hộ Phượng
+// ============================================================
+
+describe('D2 — Phượng hoàng', () => {
+  it('bay thẳng 3 ô như Rồng (v0.1 chỉ bay 2)', () => {
+    const s = lstate(SPARE, [['phuong-hoang', 'm', 4, 8]], 'm');
+    expect(targets(s, 4, 8)).toContain('4,5');
+  });
+
+  it('triệu hồi kèm hồi sinh: quân đã mất về ô trống bất kỳ thuộc nửa bàn mình (trừ sông), nhận bảo hộ', () => {
+    const s = lstate(SPARE, [], 'm', {
+      ...SPIRIT(30),
       lostPieces: { m: ['cho'], o: [] },
     });
-    const acts = skillsFrom(s, 4, 5).filter((a) => a.skill === 'hoi-sinh');
-    expect(acts.length).toBeGreaterThan(0);
+    const acts = legalActions(s).filter(
+      (a): a is SummonAction => a.type === 'summon' && a.species === 'phuong-hoang',
+    );
+    expect(acts.some((a) => a.revive?.species === 'cho' && a.revive.at.c === 4 && a.revive.at.r === 9)).toBe(true);
+    expect(acts.some((a) => a.revive === undefined)).toBe(true); // gọi không hồi sinh vẫn được
     const s2 = applyAction(s, {
-      type: 'skill',
-      at: { c: 4, r: 5 },
-      skill: 'hoi-sinh',
-      species: 'cho',
-      target: { c: 4, r: 9 },
+      type: 'summon',
+      species: 'phuong-hoang',
+      at: { c: 1, r: 9 },
+      revive: { species: 'cho', at: { c: 4, r: 9 } },
     });
-    expect(piece(s2, 4, 9).slug).toBe('cho');
+    expect(piece(s2, 1, 9).slug).toBe('phuong-hoang');
+    const cho = piece(s2, 4, 9);
+    expect(cho.slug).toBe('cho');
+    expect(cho.guardedThroughPly).toBe(s.ply + 2); // bảo hộ tới hết lượt kế tiếp của chủ
     expect(s2.lostPieces.m).not.toContain('cho');
+    expect(s2.spirit.m).toBe(30 - 18);
   });
 
-  it('tái sinh: bị bá chủ hạ → chờ 2 lượt của chủ → về tế đàn với 2 lượt tồn tại, vẫn chiếm suất bá chủ', () => {
-    // Rồng Đỏ (Lửa 3) đấu Phượng Xanh (Lửa 2): cùng hệ, Uy lực cao hơn → Phượng bị hạ
-    const s = lstate(
-      [...SPARE, ['cho', 'm', 0, 8], ['meo', 'o', 8, 2]],
-      [['phuong-hoang', 'm', 4, 5], ['rong', 'o', 4, 4]],
-      'o',
-      SPIRIT(0, 30),
+  it('hồi sinh KHÔNG được trùng ô Phượng đáp (2 quân không chung 1 ô) — hồi quy bug chồng ô làm bot crash ở selfplay', () => {
+    const s = lstate(SPARE, [], 'm', {
+      ...SPIRIT(30),
+      lostPieces: { m: ['cho'], o: [] },
+    });
+    // legalActions không sinh combo hồi sinh trùng ô triệu hồi
+    const acts = legalActions(s).filter(
+      (a): a is SummonAction => a.type === 'summon' && a.species === 'phuong-hoang' && !!a.revive,
     );
-    let cur = applyAction(s, { type: 'move', from: { c: 4, r: 4 }, to: { c: 4, r: 5 } });
-    expect(cur.pieces.some((p) => p.slug === 'phuong-hoang')).toBe(false);
-    expect(cur.pendingRebirths).toHaveLength(1);
-    // Trong lúc chờ: Xanh không triệu hồi được con khác (vẫn chiếm suất)
-    const curM = { ...cur, spirit: { m: 30, o: 0 } };
-    expect(spawnCells(curM, 'm', 't-rex')).toEqual([]);
-    // Xanh đi 2 lượt (Phượng vắng mặt), Đỏ đi xen kẽ
-    cur = applyAction(cur, { type: 'move', from: { c: 0, r: 8 }, to: { c: 0, r: 9 } }); // Xanh 1
-    cur = applyAction(cur, { type: 'move', from: { c: 8, r: 2 }, to: { c: 8, r: 3 } }); // Đỏ
-    cur = applyAction(cur, { type: 'move', from: { c: 0, r: 9 }, to: { c: 0, r: 8 } }); // Xanh 2
-    expect(cur.pieces.some((p) => p.slug === 'phuong-hoang')).toBe(false);
-    cur = applyAction(cur, { type: 'move', from: { c: 8, r: 3 }, to: { c: 8, r: 2 } }); // Đỏ
-    // Đầu lượt Xanh thứ 3: Phượng tái sinh ở tế đàn trống với 2 lượt tồn tại
-    const ph = cur.pieces.find((p) => p.slug === 'phuong-hoang');
-    expect(ph).toBeDefined();
-    expect(ph!.lifetimeLeft).toBe(2);
-    expect(['1,9', '7,9']).toContain(`${ph!.c},${ph!.r}`);
-    expect(cur.pendingRebirths).toHaveLength(0);
+    expect(acts.length).toBeGreaterThan(0);
+    expect(acts.every((a) => !(a.revive!.at.c === a.at.c && a.revive!.at.r === a.at.r))).toBe(true);
+    // applyAction cũng chặn
+    expect(() =>
+      applyAction(s, {
+        type: 'summon',
+        species: 'phuong-hoang',
+        at: { c: 1, r: 9 },
+        revive: { species: 'cho', at: { c: 1, r: 9 } },
+      }),
+    ).toThrow();
   });
 
-  it('phượng đáp xuống ô băng → phá băng nhánh đó', () => {
+  it('hồi sinh sai ô đều bị chặn: ô sông, nửa bàn địch, ô đã có quân, quân chưa mất', () => {
+    const s = lstate([...SPARE, ['meo', 'm', 4, 9]], [], 'm', {
+      ...SPIRIT(30),
+      lostPieces: { m: ['cho'], o: [] },
+    });
+    const bad = (revive: { species: string; at: { c: number; r: number } }) => () =>
+      applyAction(s, { type: 'summon', species: 'phuong-hoang', at: { c: 1, r: 9 }, revive });
+    expect(bad({ species: 'cho', at: { c: 1, r: 5 } })).toThrow(); // ô sông
+    expect(bad({ species: 'cho', at: { c: 4, r: 2 } })).toThrow(); // nửa bàn địch
+    expect(bad({ species: 'cho', at: { c: 4, r: 9 } })).toThrow(); // ô đã có Mèo
+    expect(bad({ species: 'ho', at: { c: 3, r: 9 } })).toThrow(); // Hổ chưa mất
+  });
+
+  it('bảo hộ Phượng: qua trọn lượt đối thủ + lượt chủ kế tiếp thì không bị ăn; hết bảo hộ thì ăn được', () => {
     const s = lstate(
-      SPARE,
-      [['phuong-hoang', 'm', 1, 3]],
+      [...SPARE, ['ho', 'o', 4, 8], ['meo', 'o', 8, 2], ['cho', 'm', 0, 8]],
+      [],
       'm',
-      { frozen: { L: true, R: false } },
+      { ...SPIRIT(30), lostPieces: { m: ['soi'], o: [] } },
     );
-    const s2 = applyAction(s, { type: 'move', from: { c: 1, r: 3 }, to: { c: 1, r: 4 } });
-    expect(piece(s2, 1, 4).slug).toBe('phuong-hoang'); // Phượng bay → không bị tan băng loại
-    expect(s2.frozen.L).toBe(false);
+    // Xanh triệu hồi Phượng + hồi sinh Sói ở (4,9) — Hổ Đỏ đang kề ở (4,8)
+    let cur = applyAction(s, {
+      type: 'summon',
+      species: 'phuong-hoang',
+      at: { c: 1, r: 9 },
+      revive: { species: 'soi', at: { c: 4, r: 9 } },
+    });
+    // Lượt Đỏ (ngay sau hồi sinh): Hổ KHÔNG ăn được Sói đang được bảo hộ
+    expect(canCapture(cur, piece(cur, 4, 8), piece(cur, 4, 9))).toBe(false);
+    expect(targets(cur, 4, 8)).not.toContain('4,9');
+    cur = applyAction(cur, { type: 'move', from: { c: 8, r: 2 }, to: { c: 8, r: 3 } }); // Đỏ đi quân khác
+    cur = applyAction(cur, { type: 'move', from: { c: 0, r: 8 }, to: { c: 0, r: 9 } }); // lượt Xanh kế tiếp trôi qua
+    // Lượt Đỏ thứ hai: bảo hộ đã hết — Hổ ăn được Sói
+    expect(canCapture(cur, piece(cur, 4, 8), piece(cur, 4, 9))).toBe(true);
+    const done = applyAction(cur, { type: 'move', from: { c: 4, r: 8 }, to: { c: 4, r: 9 } });
+    expect(done.pieces.some((p) => p.slug === 'soi')).toBe(false);
+  });
+
+  it('bảo hộ Phượng chống cả tiêu diệt diện rộng (lửa Rồng)', () => {
+    const s = lstate(
+      [...SPARE, ['soi', 'm', 4, 4], ['meo', 'o', 3, 4]],
+      [['rong', 'o', 4, 5]],
+      'o',
+    );
+    const soi = piece(s, 4, 4);
+    const guarded: GameState = {
+      ...s,
+      pieces: s.pieces.map((p) => (p.id === soi.id ? { ...p, guardedThroughPly: 99 } : p)),
+    };
+    const s2 = applyAction(guarded, { type: 'skill', at: { c: 4, r: 5 }, skill: 'phun-lua' });
+    expect(s2.pieces.some((p) => p.slug === 'soi')).toBe(true); // được bảo hộ → sống
+    expect(s2.pieces.some((p) => p.slug === 'meo')).toBe(false); // quân thường kề khác vẫn bị thiêu
   });
 });
 
-describe('kỹ năng — T-Rex: Lao + Gầm', () => {
-  it('lao: đẩy quân địch đầu tiên thêm 1 ô cùng hướng, T-Rex chiếm ô của nó', () => {
-    const s = lstate(
-      [...SPARE, ['cho', 'o', 4, 5]],
-      [['t-rex', 'm', 3, 5]],
-      'm',
-    );
-    const s2 = applyAction(s, {
-      type: 'skill',
-      at: { c: 3, r: 5 },
-      skill: 'lao',
-      target: { c: 4, r: 5 },
-    });
-    expect(piece(s2, 5, 5).slug).toBe('cho'); // Chó bị đẩy (4,5) → (5,5)
-    expect(piece(s2, 4, 5).slug).toBe('t-rex');
-    expect(piece(s2, 4, 5).capturesUsed).toBe(0); // đẩy được thì không tính ăn
+// ============================================================
+// D3 — Thương Long: bất động, vùng diệt, dâng nước
+// ============================================================
+
+describe('D3 — Thương Long', () => {
+  it('không có nước di chuyển nào', () => {
+    const s = lstate(SPARE, [['thuong-long', 'm', 1, 5]], 'm');
+    expect(targets(s, 1, 5)).toEqual([]);
+    expect(movesFrom(s, 1, 5)).toHaveLength(0);
   });
 
-  it('lao: không đẩy được (có quân chặn sau) → quân đó bị ăn, tính vào ăn tối đa', () => {
-    const s = lstate(
-      [...SPARE, ['cho', 'o', 4, 5], ['meo', 'o', 5, 5]],
-      [['t-rex', 'm', 3, 5]],
-      'm',
-    );
-    const s2 = applyAction(s, {
-      type: 'skill',
-      at: { c: 3, r: 5 },
-      skill: 'lao',
-      target: { c: 4, r: 5 },
-    });
-    expect(s2.pieces.some((p) => p.slug === 'cho')).toBe(false);
-    expect(piece(s2, 4, 5).slug).toBe('t-rex');
-    expect(piece(s2, 4, 5).capturesUsed).toBe(1);
-  });
-
-  it('gầm khi xuất hiện: quân thường địch cấp ≤ 4 ở 8 ô kề bị đóng băng 1 lượt của chủ nó', () => {
+  it('vùng diệt: ngay khi xuất hiện, MỌI quân khác trên nhánh sông của nó bị tiêu diệt (cả hai phe, gồm thần thú)', () => {
     const s = lstate(
       [
-        ['voi', 'm', 8, 10],
-        ['meo', 'o', 2, 9], // cấp 2, kề tế đàn (1,9)
-        ['cho', 'o', 0, 9], // cấp 4, kề
-        ['voi', 'o', 2, 8], // cấp 8 → không bị
-        ['su-tu', 'o', 8, 0],
+        ...SPARE,
+        ['chuot', 'o', 2, 4], // địch trong nhánh L
+        ['chuot', 'm', 2, 6], // quân MÌNH trong nhánh L — cũng bị diệt
+        ['chuot', 'o', 6, 5], // nhánh R — an toàn
       ],
-      [],
+      [['ma-mut-bang', 'o', 1, 4]], // thần thú địch đang (giả lập) đứng trong nhánh L
       'm',
       SPIRIT(30),
     );
-    const s2 = applyAction(s, { type: 'summon', species: 't-rex', at: { c: 1, r: 9 } });
-    const meo = piece(s2, 2, 9);
-    const cho = piece(s2, 0, 9);
-    const voi = piece(s2, 2, 8);
-    expect(s2.frozenTurns[meo.id]).toBe(1);
-    expect(s2.frozenTurns[cho.id]).toBe(1);
-    expect(s2.frozenTurns[voi.id]).toBeUndefined();
-    // Lượt Đỏ: Mèo không đi được; Đỏ đi Voi, hết lượt thì băng của Mèo tan
-    expect(
-      legalActions(s2).filter((a) => 'from' in a && a.from.c === 2 && a.from.r === 9),
-    ).toHaveLength(0);
-    const s3 = applyAction(s2, { type: 'move', from: { c: 2, r: 8 }, to: { c: 2, r: 7 } });
-    expect(s3.frozenTurns[meo.id]).toBeUndefined();
+    const s2 = applyAction(s, { type: 'summon', species: 'thuong-long', at: { c: 1, r: 5 } });
+    expect(piece(s2, 1, 5).slug).toBe('thuong-long');
+    expect(s2.pieces.filter((p) => p.slug === 'chuot')).toHaveLength(1); // chỉ còn Chuột nhánh R
+    expect(s2.pieces.some((p) => p.slug === 'ma-mut-bang')).toBe(false);
+    expect(s2.lostPieces.o).toContain('chuot');
+    expect(s2.lostPieces.m).toContain('chuot');
   });
-});
 
-describe('kỹ năng — Rùa cổ đại: Hào quang', () => {
-  it('quân mình ở 8 ô kề Rùa không bị ăn — cả ăn thường lẫn bá chủ ăn', () => {
+  it('vùng diệt áp dụng sau MỌI hành động: quân bước xuống nhánh sông của nó là bị diệt ngay khi nước đi hoàn tất', () => {
     const s = lstate(
-      [...SPARE, ['cho', 'm', 4, 8], ['ho', 'o', 4, 7], ['cho', 'm', 0, 8], ['ho', 'o', 0, 7]],
-      [['rua-co-dai', 'm', 4, 9], ['t-rex', 'o', 5, 8]],
+      [...SPARE, ['chuot', 'm', 1, 3], ['meo', 'o', 8, 2]],
+      [['thuong-long', 'o', 1, 5]],
+      'm',
+    );
+    const s2 = applyAction(s, { type: 'move', from: { c: 1, r: 3 }, to: { c: 1, r: 4 } });
+    expect(s2.pieces.some((p) => p.slug === 'chuot' && p.side === 'm')).toBe(false);
+    expect(s2.lostPieces.m).toContain('chuot');
+    expect(piece(s2, 1, 5).slug).toBe('thuong-long'); // chính nó không sao
+  });
+
+  it('dâng nước: ô đất kề nhánh thành nước + mọi quân đang đứng đó bị diệt (kể cả Chuột); nước rút khi nó rời bàn', () => {
+    const s = lstate(
+      [
+        ...SPARE,
+        ['chuot', 'o', 0, 5], // đất kề sông nhánh L — Chuột cũng bị diệt, không ngoại lệ
+        ['ho', 'm', 1, 3], // đất kề sông, quân mình — cũng bị diệt
+        ['meo', 'o', 8, 2],
+      ],
+      [['thuong-long', 'm', 1, 5, { lifetimeLeft: 2 }]],
+      'm',
+    );
+    expect(isWaterCell(s, 0, 5)).toBe(false);
+    const acts = skillsFrom(s, 1, 5).filter((a) => a.skill === 'dang-nuoc');
+    expect(acts).toHaveLength(1);
+    expect(acts[0]!.branch).toBe('L'); // chỉ dâng quanh nhánh của chính nó
+    let cur = applyAction(s, acts[0]!); // cuối lượt: Thương Long còn 1, nước vẫn dâng
+    expect(isWaterCell(cur, 0, 5)).toBe(true);
+    expect(isWaterCell(cur, 1, 3)).toBe(true);
+    expect(cur.pieces.some((p) => p.slug === 'chuot' && p.side === 'o')).toBe(false);
+    expect(cur.pieces.some((p) => p.slug === 'ho')).toBe(false);
+    expect(cur.pieces.some((p) => p.slug === 'thuong-long')).toBe(true);
+    // Đỏ đi 1 nước, Xanh đi 1 nước → cuối lượt Xanh Thương Long hết hạn → nước rút
+    cur = applyAction(cur, { type: 'move', from: { c: 8, r: 2 }, to: { c: 8, r: 3 } });
+    cur = applyAction(cur, { type: 'move', from: { c: 0, r: 10 }, to: { c: 0, r: 9 } });
+    expect(cur.pieces.some((p) => p.slug === 'thuong-long')).toBe(false);
+    expect(isWaterCell(cur, 0, 5)).toBe(false);
+    expect(isWaterCell(cur, 1, 3)).toBe(false);
+  });
+
+  it('quân bước vào ô nước dâng (thuộc vùng diệt) cũng bị diệt', () => {
+    const s = lstate(
+      [...SPARE, ['chuot', 'o', 0, 4]],
+      [['thuong-long', 'm', 1, 5]],
       'o',
-    );
-    // Hổ Đỏ không ăn được Chó Xanh (4,8) cạnh Rùa…
-    expect(canCapture(s, piece(s, 4, 7), piece(s, 4, 8))).toBe(false);
-    expect(targets(s, 4, 7)).not.toContain('4,8');
-    // …nhưng ăn được Chó Xanh (0,8) ở xa Rùa
-    expect(targets(s, 0, 7)).toContain('0,8');
-    // T-Rex Đỏ cũng không ăn được quân được hào quang bảo vệ
-    expect(targets(s, 5, 8)).not.toContain('4,8');
-  });
-
-  it('rùa bất động: không có nước đi nào', () => {
-    const s = lstate(SPARE, [['rua-co-dai', 'm', 4, 9]], 'm');
-    expect(targets(s, 4, 9)).toEqual([]);
-  });
-});
-
-describe('kỹ năng — Thương long: nước, Đớp, Dâng nước, chết khi nhánh đóng băng', () => {
-  it('chỉ bơi trong nước ≤ 2 ô, không lên bờ', () => {
-    const s = lstate(SPARE, [['thuong-long', 'm', 1, 4]], 'm');
-    const t = targets(s, 1, 4);
-    expect(t.length).toBeGreaterThan(0);
-    expect(t).not.toContain('1,3'); // bờ
-    expect(t).not.toContain('0,4'); // bờ
-    for (const key of t) {
-      const [c, r] = key.split(',').map(Number) as [number, number];
-      expect(isWaterCell(s, c, r)).toBe(true);
-    }
-  });
-
-  it('đớp: ăn quân thường địch ở ô đất kề, Thương long ở yên', () => {
-    const s = lstate(
-      [...SPARE, ['cho', 'o', 0, 4]],
-      [['thuong-long', 'm', 1, 4]],
-      'm',
-    );
-    const acts = skillsFrom(s, 1, 4).filter((a) => a.skill === 'dop');
-    expect(acts.map((a) => `${a.target!.c},${a.target!.r}`)).toContain('0,4');
-    const s2 = applyAction(s, {
-      type: 'skill',
-      at: { c: 1, r: 4 },
-      skill: 'dop',
-      target: { c: 0, r: 4 },
-    });
-    expect(s2.pieces.some((p) => p.slug === 'cho')).toBe(false);
-    expect(piece(s2, 1, 4).slug).toBe('thuong-long'); // ở yên dưới nước
-    expect(piece(s2, 1, 4).capturesUsed).toBe(1);
-  });
-
-  it('dâng nước: 2 ô đất trên nhánh thành nước (Chuột ở đó vẫn ở yên), Thương long bơi vào được', () => {
-    const s = lstate(
-      [...SPARE, ['chuot', 'm', 1, 3]],
-      [['thuong-long', 'm', 1, 4]],
-      'm',
-    );
-    const s2 = applyAction(s, {
-      type: 'skill',
-      at: { c: 1, r: 4 },
-      skill: 'dang-nuoc',
-      branch: 'L',
-      target: { c: 1, r: 3 },
-    });
-    expect(isWaterCell(s2, 1, 3)).toBe(true);
-    expect(isWaterCell(s2, 2, 3)).toBe(true);
-    expect(piece(s2, 1, 3).slug).toBe('chuot'); // Chuột vẫn ở yên, đang ở nước
-    expect(targets(s2, 1, 4)).toContain('2,3'); // bơi lên ô nước dâng được
-  });
-
-  it('dâng nước rút khi Thương long rời bàn', () => {
-    const s = lstate(
-      SPARE,
-      [['thuong-long', 'm', 1, 4, { lifetimeLeft: 1 }]],
-      'm',
       {
-        floods: [{ legendId: 'm:legend:thuong-long', cells: ['1,3', '2,3'] }],
+        floods: [{ legendId: 'm:legend:thuong-long', cells: ['0,5'] }],
       },
     );
-    expect(isWaterCell(s, 1, 3)).toBe(true);
-    const s2 = applyAction(s, { type: 'move', from: { c: 1, r: 4 }, to: { c: 2, r: 4 } });
-    // Sau nước đi, cuối lượt tồn tại về 0 → Thương long biến mất → nước rút
-    expect(s2.pieces.some((p) => p.slug === 'thuong-long')).toBe(false);
-    expect(isWaterCell(s2, 1, 3)).toBe(false);
+    expect(isWaterCell(s, 0, 5)).toBe(true);
+    // Chuột Đỏ bơi vào ô nước dâng (0,5) — vào vùng diệt = diệt
+    const s2 = applyAction(s, { type: 'move', from: { c: 0, r: 4 }, to: { c: 0, r: 5 } });
+    expect(s2.pieces.some((p) => p.slug === 'chuot' && p.side === 'o')).toBe(false);
+    expect(s2.lostPieces.o).toContain('chuot');
   });
 
-  it('nhánh nó đang ở bị đóng băng → Thương long bị hạ', () => {
+  it('nhánh của nó bị đóng băng → nó bị diệt như mọi quân trên sông (xem thêm D4)', () => {
     const s = lstate(
       SPARE,
-      [['thuong-long', 'm', 1, 4], ['ma-mut-bang', 'o', 8, 2]],
+      [
+        ['thuong-long', 'm', 1, 5],
+        ['ma-mut-bang', 'o', 8, 2],
+      ],
       'o',
     );
     const s2 = applyAction(s, {
@@ -610,10 +680,36 @@ describe('kỹ năng — Thương long: nước, Đớp, Dâng nước, chết k
   });
 });
 
-describe('kỹ năng — Ma mút băng: Đóng băng sông/quân, tan băng', () => {
-  it('đóng băng sông: nhánh thành đất cho mọi quân (Sư tử đi bộ qua, không cần nhảy)', () => {
+// ============================================================
+// D4 — Ma Mút Băng: trượt 2, đóng băng sông diệt quân, aura băng
+// ============================================================
+
+describe('D4 — Ma Mút Băng', () => {
+  it('trượt thẳng tối đa 2 ô, bị quân chặn đường; không qua sông chưa đóng băng', () => {
+    const s = lstate(SPARE, [['ma-mut-bang', 'm', 4, 8]], 'm');
+    const t = targets(s, 4, 8);
+    expect(t).toContain('4,6'); // trượt 2 ô
+    expect(t).toContain('2,8');
+    expect(t).toContain('6,8');
+    const blocked = lstate(
+      [...SPARE, ['cho', 'm', 4, 7]],
+      [['ma-mut-bang', 'm', 4, 8]],
+      'm',
+    );
+    expect(targets(blocked, 4, 8)).not.toContain('4,6'); // bị Chó mình chặn
+    expect(targets(blocked, 4, 8)).not.toContain('4,7');
+    const river = lstate(SPARE, [['ma-mut-bang', 'm', 0, 5]], 'm');
+    expect(targets(river, 0, 5)).not.toContain('1,5'); // sông chưa đóng băng
+  });
+
+  it('đóng băng sông: TIÊU DIỆT mọi quân trên sông của nhánh (cả hai phe, gồm Chuột và thần thú), nhánh thành băng', () => {
     const s = lstate(
-      [...SPARE, ['su-tu', 'm', 0, 5]],
+      [
+        ...SPARE,
+        ['chuot', 'm', 1, 4], // Chuột mình trên sông — cũng bị diệt
+        ['chuot', 'o', 2, 6], // Chuột địch
+        ['ho', 'o', 6, 5], // nhánh R — không bị ảnh hưởng
+      ],
       [['ma-mut-bang', 'm', 8, 8]],
       'm',
     );
@@ -625,57 +721,293 @@ describe('kỹ năng — Ma mút băng: Đóng băng sông/quân, tan băng', ()
     });
     expect(s2.frozen.L).toBe(true);
     expect(s2.frozenBy.L).toBe('m:legend:ma-mut-bang');
-    // Tới lượt Xanh sau: Sư tử bước thường lên băng (1,5) thay vì nhảy qua sông
-    const s3 = applyAction(s2, { type: 'move', from: { c: 8, r: 0 }, to: { c: 8, r: 1 } });
-    expect(targets(s3, 0, 5)).toContain('1,5');
+    expect(s2.pieces.some((p) => p.slug === 'chuot')).toBe(false);
+    expect(s2.pieces.some((p) => p.slug === 'ho')).toBe(true);
+    expect(s2.lostPieces.m).toContain('chuot');
+    expect(s2.lostPieces.o).toContain('chuot');
   });
 
-  it('ma mút rời bàn (hết tồn tại) → băng tan, quân không bơi trên băng bị loại cả hai phe', () => {
+  it('băng tan khi Ma Mút rời bàn: quân không bơi ĐI LÊN BĂNG SAU ĐÓ bị loại, Chuột thì không', () => {
     const s = lstate(
-      [...SPARE, ['cho', 'm', 2, 5], ['chuot', 'm', 1, 6], ['meo', 'o', 1, 4]],
-      [['ma-mut-bang', 'o', 8, 2, { lifetimeLeft: 1 }]],
-      'o',
-      {
-        frozen: { L: true, R: false },
-        frozenBy: { L: 'o:legend:ma-mut-bang', R: null },
-      },
-    );
-    const s2 = applyAction(s, { type: 'move', from: { c: 8, r: 2 }, to: { c: 8, r: 3 } });
-    expect(s2.pieces.some((p) => p.slug === 'ma-mut-bang')).toBe(false); // hết tồn tại
-    expect(s2.frozen.L).toBe(false); // băng tan
-    expect(s2.pieces.some((p) => p.slug === 'cho')).toBe(false); // Chó Xanh trên băng bị loại
-    expect(s2.pieces.some((p) => p.slug === 'meo')).toBe(false); // Mèo Đỏ trên băng cũng bị loại
-    expect(s2.pieces.some((p) => p.slug === 'chuot')).toBe(true); // Chuột bơi được
-  });
-
-  it('đóng băng quân: quân địch kề bên đứng im 2 lượt của chủ nó', () => {
-    const s = lstate(
-      [...SPARE, ['ho', 'o', 4, 4], ['meo', 'o', 8, 2], ['cho', 'm', 0, 8]],
-      [['ma-mut-bang', 'm', 4, 5]],
+      [...SPARE, ['ho', 'm', 0, 5], ['chuot', 'm', 0, 6], ['meo', 'o', 8, 2]],
+      [['ma-mut-bang', 'm', 8, 8, { lifetimeLeft: 2 }]],
       'm',
     );
     let cur = applyAction(s, {
       type: 'skill',
-      at: { c: 4, r: 5 },
-      skill: 'dong-bang-quan',
-      target: { c: 4, r: 4 },
+      at: { c: 8, r: 8 },
+      skill: 'dong-bang-song',
+      branch: 'L',
+    }); // cuối lượt: Ma Mút còn 1
+    cur = applyAction(cur, { type: 'move', from: { c: 8, r: 2 }, to: { c: 8, r: 3 } }); // Đỏ
+    cur = applyAction(cur, { type: 'move', from: { c: 0, r: 5 }, to: { c: 1, r: 5 } }); // Hổ bước lên băng; cuối lượt Ma Mút hết hạn → tan băng
+    expect(cur.pieces.some((p) => p.slug === 'ma-mut-bang')).toBe(false);
+    expect(cur.frozen.L).toBe(false);
+    expect(cur.pieces.some((p) => p.slug === 'ho')).toBe(false); // Hổ không bơi → bị loại
+  });
+
+  it('aura băng: quân ĐỊCH đứng kề Ma Mút không có nước đi nào (đi thường, biến hình, kỹ năng); quân mình không bị; hết kề thì hết băng', () => {
+    const s = lstate(
+      [...SPARE, ['ho', 'm', 4, 5], ['ho', 'm', 4, 2]],
+      [['ma-mut-bang', 'o', 4, 4]],
+      'm',
+      { energy: { m: 9, o: 0 } },
+    );
+    // Hổ Xanh (4,5) kề Ma Mút Đỏ: không hành động nào từ (4,5)
+    expect(
+      legalActions(s).filter((a) => 'from' in a && a.from.c === 4 && a.from.r === 5),
+    ).toHaveLength(0);
+    expect(() =>
+      applyAction(s, { type: 'move', from: { c: 4, r: 5 }, to: { c: 4, r: 6 } }),
+    ).toThrow();
+    // Hổ Xanh (4,2) cách 2 ô: đi bình thường
+    expect(
+      legalActions(s).some((a) => 'from' in a && a.from.c === 4 && a.from.r === 2),
+    ).toBe(true);
+    // Quân của phe Ma Mút đứng kề không bị ảnh hưởng
+    const own = lstate(
+      [...SPARE, ['cho', 'o', 5, 4]],
+      [['ma-mut-bang', 'o', 4, 4]],
+      'o',
+    );
+    expect(
+      legalActions(own).some((a) => 'from' in a && a.from.c === 5 && a.from.r === 4),
+    ).toBe(true);
+    // Thần thú địch kề Ma Mút cũng bị aura: Rồng không đi/không phun lửa được
+    const legendFoe = lstate(
+      SPARE,
+      [
+        ['ma-mut-bang', 'm', 4, 4],
+        ['rong', 'o', 5, 5],
+      ],
+      'o',
+    );
+    expect(movesFrom(legendFoe, 5, 5)).toHaveLength(0);
+    expect(skillsFrom(legendFoe, 5, 5)).toHaveLength(0);
+  });
+});
+
+// ============================================================
+// D5 — Rùa Cổ Đại: đẩy lùi dây chuyền khi xuất hiện + hào quang
+// ============================================================
+
+describe('D5 — Rùa Cổ Đại', () => {
+  it('bất động: không có nước đi nào', () => {
+    const s = lstate(SPARE, [['rua-co-dai', 'm', 4, 9]], 'm');
+    expect(targets(s, 4, 9)).toEqual([]);
+  });
+
+  it('xuất hiện: đẩy mọi quân trong 8 ô xung quanh ra xa 1 ô, đẩy DÂY CHUYỀN', () => {
+    const s = lstate(
+      [
+        ['voi', 'm', 8, 10],
+        ['voi', 'o', 8, 0],
+        ['cho', 'o', 2, 9], // kề phải — bị đẩy sang (3,9)…
+        ['meo', 'o', 3, 9], // …và Mèo bị đẩy tiếp sang (4,9) theo dây chuyền
+        ['soi', 'm', 2, 8], // kề chéo — bị đẩy ra (3,7)
+      ],
+      [],
+      'm',
+      SPIRIT(30),
+    );
+    const s2 = applyAction(s, { type: 'summon', species: 'rua-co-dai', at: { c: 1, r: 9 } });
+    expect(piece(s2, 1, 9).slug).toBe('rua-co-dai');
+    expect(piece(s2, 3, 9).slug).toBe('cho');
+    expect(piece(s2, 4, 9).slug).toBe('meo');
+    expect(piece(s2, 3, 7).slug).toBe('soi');
+  });
+
+  it('đẩy: ô đích không hợp lệ (ngoài bàn) → quân đứng yên; thần thú cũng bị đẩy', () => {
+    const s = lstate(
+      [
+        ['voi', 'm', 8, 10],
+        ['voi', 'o', 8, 0],
+        ['cho', 'o', 0, 9], // kề trái tế đàn (1,9): ô đích (-1,9) ngoài bàn → đứng yên
+      ],
+      [['t-rex', 'o', 2, 8]], // thần thú kề chéo: bị đẩy ra (3,7)
+      'm',
+      SPIRIT(30),
+    );
+    const s2 = applyAction(s, { type: 'summon', species: 'rua-co-dai', at: { c: 1, r: 9 } });
+    expect(piece(s2, 0, 9).slug).toBe('cho');
+    expect(piece(s2, 3, 7).slug).toBe('t-rex');
+  });
+
+  it('đẩy: quân đầu chuỗi không đi được (đích là sông, quân không biết bơi) → cả chuỗi phía sau dừng', () => {
+    const s = lstate(
+      [
+        ['voi', 'm', 8, 10],
+        ['voi', 'o', 8, 0],
+        ['ho', 'o', 1, 8], // phía trên tế đàn (1,9), hướng đẩy (0,-1)
+        ['meo', 'o', 1, 7], // đầu chuỗi — ô đích của nó là (1,6)
+      ],
+      [],
+      'm',
+      SPIRIT(30),
+    );
+    // Hướng (0,-1) từ (1,9): dãy [Hổ (1,8), Mèo (1,7)]. Mèo bị đẩy tới (1,6) là
+    // SÔNG mà Mèo không biết bơi → Mèo đứng yên → Hổ phía sau nó cũng dừng theo.
+    const s2 = applyAction(s, { type: 'summon', species: 'rua-co-dai', at: { c: 1, r: 9 } });
+    expect(piece(s2, 1, 7).slug).toBe('meo');
+    expect(piece(s2, 1, 8).slug).toBe('ho');
+  });
+
+  it('hào quang: quân mình kề Rùa không bị ĂN trực tiếp (thường/biến hình/thần thú/ăn chuỗi/nhảy Đam) nhưng vẫn bị diện rộng', () => {
+    const s = lstate(
+      [
+        ...SPARE,
+        ['cho', 'm', 4, 8], // kề Rùa (4,9)
+        ['ho', 'o', 4, 7],
+        ['bao', 'o', 4, 6],
+        ['cho', 'm', 0, 8],
+        ['ho', 'o', 0, 7],
+      ],
+      [
+        ['rua-co-dai', 'm', 4, 9],
+        ['t-rex', 'o', 5, 7],
+      ],
+      'o',
+      { energy: { m: 0, o: 9 } },
+    );
+    // Ăn thường: Hổ Đỏ không ăn được Chó (4,8)
+    expect(canCapture(s, piece(s, 4, 7), piece(s, 4, 8))).toBe(false);
+    expect(targets(s, 4, 7)).not.toContain('4,8');
+    // …nhưng ăn được Chó (0,8) ở xa Rùa
+    expect(targets(s, 0, 7)).toContain('0,8');
+    // Biến hình Xe của Hổ cũng không ăn được
+    expect(
+      transformMovesForPiece(s, piece(s, 4, 7), 'xe').map((p) => `${p.c},${p.r}`),
+    ).not.toContain('4,8');
+    // T-Rex Đỏ ở (5,7) kề Chó (4,8) theo đường chéo: hào quang chặn cả nước ăn
+    // trực tiếp của T-Rex — (4,8) không nằm trong ô đích nào của nó.
+    expect(targets(s, 5, 7)).not.toContain('4,8');
+    // Nhảy Đam: Báo Đỏ ở (6,10) biến hình Đam — ô giữa (5,9)… dùng quân khác:
+    const damState = lstate(
+      [
+        ...SPARE,
+        ['cho', 'm', 5, 9], // kề Rùa (4,9)
+        ['bao', 'o', 6, 10],
+      ],
+      [['rua-co-dai', 'm', 4, 9]],
+      'o',
+      { energy: { m: 0, o: 9 } },
+    );
+    // Đam từ (6,10) nhảy qua Chó (5,9) đáp (4,8): Chó được hào quang bảo vệ → không nhảy được
+    expect(
+      transformMovesForPiece(damState, piece(damState, 6, 10), 'dam').map(
+        (p) => `${p.c},${p.r}`,
+      ),
+    ).not.toContain('4,8');
+    // Diện rộng thì KHÔNG bảo vệ: Rồng Đỏ phun lửa thiêu cả Chó đang kề Rùa
+    const fireState = lstate(
+      [...SPARE, ['cho', 'm', 4, 8]],
+      [
+        ['rua-co-dai', 'm', 4, 9],
+        ['rong', 'o', 4, 7],
+      ],
+      'o',
+    );
+    const burned = applyAction(fireState, {
+      type: 'skill',
+      at: { c: 4, r: 7 },
+      skill: 'phun-lua',
     });
-    const ho = piece(cur, 4, 4);
-    expect(cur.frozenTurns[ho.id]).toBe(2);
-    // Lượt Đỏ 1: Hổ không đi được
+    expect(burned.pieces.some((p) => p.slug === 'cho')).toBe(false);
+  });
+});
+
+// ============================================================
+// D6 — T-Rex: trượt 8 hướng ≤2 + ĂN CHUỖI
+// ============================================================
+
+describe('D6 — T-Rex', () => {
+  it('đi thường: trượt tối đa 2 ô theo 8 hướng (gồm chéo), bị quân chặn như slider ngắn', () => {
+    const s = lstate(SPARE, [['t-rex', 'm', 4, 8]], 'm');
+    const t = targets(s, 4, 8);
+    expect(t).toContain('6,10'); // chéo 2 ô
+    expect(t).toContain('2,10');
+    expect(t).toContain('4,6'); // thẳng 2 ô
+    expect(t).not.toContain('4,5'); // 3 ô — quá tầm
+    const blocked = lstate(
+      [...SPARE, ['cho', 'm', 5, 9]],
+      [['t-rex', 'm', 4, 8]],
+      'm',
+    );
+    expect(targets(blocked, 4, 8)).not.toContain('6,10'); // bị Chó mình chặn đường chéo
+  });
+
+  it('nước đi thường 2 ô chéo không ăn vẫn hợp lệ qua applyAction', () => {
+    const s = lstate(SPARE, [['t-rex', 'm', 4, 8]], 'm');
+    const s2 = applyAction(s, { type: 'move', from: { c: 4, r: 8 }, to: { c: 6, r: 10 } });
+    expect(piece(s2, 6, 10).slug).toBe('t-rex');
+  });
+
+  it('ĂN CHUỖI 2 và 3 quân trong 1 hành động; chuỗi dừng khi hết quân địch kề', () => {
+    const s = lstate(
+      [
+        ...SPARE,
+        ['ho', 'o', 4, 6], // mắt xích 1 (trượt thẳng 2 ô)
+        ['bao', 'o', 5, 5], // mắt xích 2 (chéo kề ô đáp 1)
+        ['meo', 'o', 5, 4], // mắt xích 3 (thẳng kề ô đáp 2)
+        ['soi', 'o', 7, 3], // xa hẳn — ngoài chuỗi
+      ],
+      [['t-rex', 'm', 4, 8]],
+      'm',
+    );
+    const acts = movesFrom(s, 4, 8);
+    const chain2 = acts.find((a) => a.type === 'move' && a.path?.length === 2);
+    const chain3 = acts.find((a) => a.type === 'move' && a.path?.length === 3);
+    expect(chain2).toBeDefined();
+    expect(chain3).toBeDefined();
+    expect(chain3!.type === 'move' ? chain3!.path : undefined).toEqual([
+      { c: 4, r: 6 },
+      { c: 5, r: 5 },
+      { c: 5, r: 4 },
+    ]);
+    const s2 = applyAction(s, chain3!);
+    expect(piece(s2, 5, 4).slug).toBe('t-rex');
+    expect(s2.lostPieces.o).toEqual(expect.arrayContaining(['ho', 'bao', 'meo']));
+    expect(s2.pieces.some((p) => p.slug === 'soi')).toBe(true); // ngoài tầm chuỗi → sống
+  });
+
+  it('chuỗi không ăn quân mình; nước ăn BẮT BUỘC mang path (đi tay không path vào ô địch bị chặn)', () => {
+    const s = lstate(
+      [...SPARE, ['ho', 'o', 4, 6], ['cho', 'm', 5, 5]],
+      [['t-rex', 'm', 4, 8]],
+      'm',
+    );
+    const acts = movesFrom(s, 4, 8);
+    // Sau khi ăn Hổ (4,6), Chó MÌNH ở (5,5) kề bên — không có chuỗi nào qua (5,5)
     expect(
-      legalActions(cur).filter((a) => 'from' in a && a.from.c === 4 && a.from.r === 4),
-    ).toHaveLength(0);
-    cur = applyAction(cur, { type: 'move', from: { c: 8, r: 2 }, to: { c: 8, r: 3 } }); // Đỏ đi Mèo
-    expect(cur.frozenTurns[ho.id]).toBe(1);
-    cur = applyAction(cur, { type: 'move', from: { c: 0, r: 8 }, to: { c: 0, r: 9 } }); // Xanh
-    // Lượt Đỏ 2: Hổ vẫn chưa đi được
-    expect(
-      legalActions(cur).filter((a) => 'from' in a && a.from.c === 4 && a.from.r === 4),
-    ).toHaveLength(0);
-    cur = applyAction(cur, { type: 'move', from: { c: 8, r: 3 }, to: { c: 8, r: 2 } }); // Đỏ đi Mèo
-    expect(cur.frozenTurns[ho.id]).toBeUndefined();
-    cur = applyAction(cur, { type: 'move', from: { c: 0, r: 9 }, to: { c: 0, r: 8 } }); // Xanh
-    expect(targets(cur, 4, 4).length).toBeGreaterThan(0); // Hổ đi lại được
+      acts.every(
+        (a) => a.type !== 'move' || !(a.path ?? []).some((p) => p.c === 5 && p.r === 5),
+      ),
+    ).toBe(true);
+    expect(() =>
+      applyAction(s, { type: 'move', from: { c: 4, r: 8 }, to: { c: 4, r: 6 } }),
+    ).toThrow(); // ăn mà không khai báo path
+  });
+
+  it('ăn chuỗi cả thần thú địch ở mắt xích sau', () => {
+    // Mắt xích 1 phải là THẦN THÚ (Ma Mút): nếu là quân thường thì nó sẽ được
+    // hào quang của Rùa (mắt xích 2, đứng kề ô đáp) bảo vệ — hào quang chỉ bảo
+    // vệ quân thường, không bảo vệ thần thú.
+    const s = lstate(
+      SPARE,
+      [
+        ['t-rex', 'm', 4, 8],
+        ['ma-mut-bang', 'o', 4, 6], // mắt xích 1 (trượt thẳng 2 ô)
+        ['rua-co-dai', 'o', 5, 5], // mắt xích 2 (chéo kề ô đáp 1)
+      ],
+      'm',
+    );
+    const chain = movesFrom(s, 4, 8).find(
+      (a) => a.type === 'move' && a.path?.length === 2,
+    );
+    expect(chain).toBeDefined();
+    const s2 = applyAction(s, chain!);
+    expect(s2.pieces.some((p) => p.slug === 'ma-mut-bang')).toBe(false);
+    expect(s2.pieces.some((p) => p.slug === 'rua-co-dai')).toBe(false);
+    expect(piece(s2, 5, 5).slug).toBe('t-rex');
   });
 });

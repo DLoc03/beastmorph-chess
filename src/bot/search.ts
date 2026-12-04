@@ -18,8 +18,6 @@
 import {
   applyAction,
   denOwnerAt,
-  duelOutcome,
-  elementBeats,
   legendDef,
   legalActions,
   otherSide,
@@ -37,27 +35,13 @@ import { evaluate } from './evaluate';
 export const WIN_SCORE = 1_000_000;
 
 /**
- * Điểm cộng "đáp trả ngay" CHỈ ở nút gốc: khi địch có bá chủ trên bàn, nước gọi
- * bá chủ KHẮC CHẾ được cộng thêm điểm này. Lý do: lượng giá tĩnh không thấy hết
- * giá trị của việc đáp trả trong lượt này — tìm kiếm sâu có xu hướng "hoãn"
- * triệu hồi sang lượt sau (hiệu ứng chân trời: hoãn thì bá chủ giữ nguyên tuổi
- * thọ mà quân thường vẫn tiến thêm được một bước) và cứ thế hoãn mãi tới khi bá
- * chủ địch hết hạn. Cộng điểm ở gốc phá vòng hoãn đó mà không méo tìm kiếm sâu.
+ * Điểm cộng "triệu hồi ngay" CHỈ ở nút gốc cho mọi nước summon (v0.2 tổng quát
+ * hoá từ cơ chế đáp trả khắc chế của GĐ4): lượng giá tĩnh vẫn chấm "quyền chọn
+ * triệu hồi" cho linh khí chưa tiêu, nên tìm kiếm sâu có xu hướng HOÃN triệu hồi
+ * mãi (hoãn thì thần thú giữ nguyên tuổi thọ mà quân thường vẫn tiến thêm được)
+ * tới khi quá muộn. Cộng điểm ở gốc phá vòng hoãn đó mà không méo tìm kiếm sâu.
  */
-const COUNTER_SUMMON_URGENCY = 30;
-
-/** Hành động `a` ở `state` có phải nước gọi bá chủ khắc chế bá chủ địch đang trên bàn? */
-function isCounterSummon(state: GameState, a: Action): boolean {
-  if (a.type !== 'summon') return false;
-  const def = legendDef(a.species);
-  if (!def) return false;
-  const foeLegend = state.pieces.find(
-    (p) => p.kind === 'legend' && p.side !== state.turn,
-  );
-  if (!foeLegend) return false;
-  const foeDef = legendDef(foeLegend.slug);
-  return !!foeDef && elementBeats(def.element, foeDef.element);
-}
+const SUMMON_URGENCY = 30;
 
 const TIMEOUT = Symbol('bot-timeout');
 
@@ -108,11 +92,10 @@ function orderScore(state: GameState, a: Action): number {
         return 100_000; // vào hang địch = thắng ngay
       }
       if (target) {
-        if (target.kind === 'legend' && mover?.kind === 'legend') {
-          const outcome = duelOutcome(mover, target);
-          if (outcome === 'attacker-wins') return 60_000;
-          if (outcome === 'both-die') return 5_000;
-          return -60_000; // attacker-dies — duyệt cuối
+        if (target.kind === 'legend') {
+          // v0.2: thần thú ăn thần thú là nước ăn thường — giá trị theo giá 🔮 của nạn nhân.
+          // (Ăn chuỗi của T-Rex: `to` là ô đáp cuối, nạn nhân ở đó vẫn là quân giá trị nhất thấy được.)
+          return (legendDef(target.slug)?.cost ?? 0) * 100 + 1_000;
         }
         return (pieceDef(target.slug)?.rank ?? 0) * 100 + 1_000; // ăn quân thường
       }
@@ -125,18 +108,12 @@ function orderScore(state: GameState, a: Action): number {
     case 'summon': {
       const def = legendDef(a.species);
       if (!def) return 0;
-      let s = 500 + def.power * 100;
-      // Gọi bá chủ KHẮC bá chủ địch đang trên bàn: ưu tiên duyệt rất cao.
-      const foeLegend = state.pieces.find((p) => p.kind === 'legend' && p.side === foe);
-      if (foeLegend) {
-        const foeDef = legendDef(foeLegend.slug);
-        if (foeDef && elementBeats(def.element, foeDef.element)) s += 50_000;
-      }
-      return s;
+      // v0.2: ưu tiên theo giá 🔮 (loài đắt = mạnh hơn); hồi sinh kèm theo cộng nhẹ.
+      return 500 + def.cost * 100 + (a.revive ? 200 : 0);
     }
     case 'skill':
-      // Đớp/Lao thường là nước tấn công (có thể ăn quân) — ưu tiên vừa; còn lại thấp.
-      return a.skill === 'dop' || a.skill === 'lao' ? 300 : 50;
+      // Phun lửa là nước tấn công diện rộng — ưu tiên vừa; còn lại thấp.
+      return a.skill === 'phun-lua' ? 300 : 100;
     case 'sacrifice':
       return -100; // hiến tế thường bất lợi tức thời — để tìm kiếm tự phán quyết
     default:
@@ -192,7 +169,7 @@ function rootOnce(state: GameState, actions: Action[], depth: number, ctx: Searc
   for (const a of orderActions(state, actions)) {
     const child = applyAction(state, a);
     let v = -negamax(child, depth - 1, -Infinity, -alpha, ctx);
-    if (isCounterSummon(state, a)) v += COUNTER_SUMMON_URGENCY;
+    if (a.type === 'summon') v += SUMMON_URGENCY;
     values.set(a, v);
     if (v > bestValue) {
       bestValue = v;
