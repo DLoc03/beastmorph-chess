@@ -289,4 +289,4 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
 - [x] VERSION/package/lock/rules.json → 0.3.0; CHANGELOG [0.3.0]; README
       cập nhật luật mới; ảnh v030-turtle-aura / v030-burning /
       v030-legend-tracker / v030-mobile.
-- [ ] Push GitHub + phát hành v0.3.0 — CHỜ chủ dự án duyệt.
+- [x] Push GitHub + phát hành v0.3.0 — XONG 2026-12-04: commit 68900bc, CI #16 + Deploy #11 success, trang live đã kiểm chứng (trần ⚡12 + đủ 8 giá trong cẩm nang), Release https://github.com/DLoc03/beastmorph-chess/releases/tag/v0.3.0. Chủ dự án chơi thử kiểm tra cân bằng trước khi bắt đầu bản online 2 người.
