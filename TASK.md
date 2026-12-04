@@ -214,4 +214,4 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
       assets/audio, mobile đầy đủ (bottom sheet), luồng Phượng hồi sinh /
       Thương Long / T-Rex ăn chuỗi; sửa 3 test UI — 178/178 PASS, build PASS;
       VERSION/package → 0.2.0, CHANGELOG [0.2.0] hoàn thiện, README cập nhật.
-- [ ] Push GitHub + phát hành v0.2.0: chờ chủ dự án duyệt (agent cha phụ trách).
+- [x] Push GitHub + phát hành v0.2.0 — XONG 2026-12-04: commit 1d54714, CI #6 + Deploy #4 success, trang live đã kiểm chứng (màn mở đầu + bố cục mới), Release https://github.com/DLoc03/beastmorph-chess/releases/tag/v0.2.0 (tag trỏ đúng 1d54714).
