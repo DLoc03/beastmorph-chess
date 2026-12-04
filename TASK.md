@@ -256,5 +256,4 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
 - [x] Test +8 (tests/v022-mobile.test.ts) → 208/208 PASS, build PASS;
       ảnh kiểm chứng v022-mobile-tap / v022-mobile-info / v022-desktop.
 - [x] VERSION/package/lock/rules.json → 0.2.2; CHANGELOG [0.2.2].
-- [ ] Push GitHub + phát hành v0.2.2 — CHỜ chủ dự án duyệt (đợt này chỉ
-      làm local, không push).
+- [x] Push GitHub + phát hành v0.2.2 — XONG 2026-12-04: commit bad74df, CI #13 + Deploy #9 success, trang live đã kiểm chứng (dòng hướng dẫn nhấn giữ/nút Thông tin đã hiện), Release https://github.com/DLoc03/beastmorph-chess/releases/tag/v0.2.2. Nhạc nền background.mp3 do chủ dự án gửi, tải lên qua web UI ở commit c0dba29 (đúng thư mục audio/), đã kiểm chứng phát được trên trang live (2:43).
