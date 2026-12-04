@@ -1,188 +1,402 @@
 {
-  "_ghi_chu": "Mọi con số cân bằng nằm ở đây. Engine KHÔNG được code cứng các số này. Khóa có hậu tố _CONFIRM là giá trị mặc định tạm, chờ anh Hùng xác nhận.",
-  "version": "0.2.0",
-
-  "board": {
-    "cols": 9,
-    "rows": 11,
-    "_toa_do": "(c, r): c = cột 0..8 trái→phải, r = hàng 0..10 trên→dưới. Hàng 0 = đáy phe Đỏ (o), hàng 10 = đáy phe Xanh (m). Hàng 5 = hàng giữa trung tính.",
-    "map": [
-      "...BHB...",
-      ".T..B..T.",
-      "RR.....RR",
-      ".........",
-      ".~~...~~.",
-      ".~~...~~.",
-      ".~~...~~.",
-      ".........",
-      "RR.....RR",
-      ".T..B..T.",
-      "...BHB..."
+ "_ghi_chu": "Mọi con số cân bằng nằm ở đây. Engine KHÔNG được code cứng các số này. Khóa có hậu tố _CONFIRM là giá trị mặc định tạm, chờ anh Hùng xác nhận.",
+ "version": "0.2.1",
+ "board": {
+  "cols": 9,
+  "rows": 11,
+  "_toa_do": "(c, r): c = cột 0..8 trái→phải, r = hàng 0..10 trên→dưới. Hàng 0 = đáy phe Đỏ (o), hàng 10 = đáy phe Xanh (m). Hàng 5 = hàng giữa trung tính.",
+  "map": [
+   "...BHB...",
+   ".T..B..T.",
+   "RR.....RR",
+   ".........",
+   ".~~...~~.",
+   ".~~...~~.",
+   ".~~...~~.",
+   ".........",
+   "RR.....RR",
+   ".T..B..T.",
+   "...BHB..."
+  ],
+  "legend": {
+   ".": "dat_trong",
+   "H": "hang",
+   "B": "bay",
+   "T": "te_dan",
+   "R": "rung",
+   "N": "nui",
+   "~": "song"
+  },
+  "owner_by_row": {
+   "o": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "neutral": [
+    5
+   ],
+   "m": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ]
+  },
+  "river_branches": {
+   "L": {
+    "cols": [
+     1,
+     2
     ],
-    "legend": {
-      ".": "dat_trong",
-      "H": "hang",
-      "B": "bay",
-      "T": "te_dan",
-      "R": "rung",
-      "N": "nui",
-      "~": "song"
-    },
-    "owner_by_row": { "o": [0, 1, 2, 3, 4], "neutral": [5], "m": [6, 7, 8, 9, 10] },
-    "river_branches": {
-      "L": { "cols": [1, 2], "rows": [4, 5, 6] },
-      "R": { "cols": [6, 7], "rows": [4, 5, 6] }
-    }
-  },
-
-  "pieces": {
-    "voi":   { "name": "Voi",   "rank": 8 },
-    "su-tu": { "name": "Sư tử", "rank": 7, "jumpRiver": true },
-    "ho":    { "name": "Hổ",    "rank": 6, "jumpRiver": true },
-    "bao":   { "name": "Báo",   "rank": 5 },
-    "cho":   { "name": "Chó",   "rank": 4 },
-    "soi":   { "name": "Sói",   "rank": 3 },
-    "meo":   { "name": "Mèo",   "rank": 2 },
-    "chuot": { "name": "Chuột", "rank": 1, "swim": true, "capturesElephant": true }
-  },
-
-  "startPosition_CONFIRM": {
-    "_ghi_chu": "Bố cục Cờ Thú chuẩn 7x9 dịch vào giữa bàn 9x11 (cột +1), đối xứng tâm. Ảnh demo tham chiếu là thế cờ giữa ván để xem giao diện, KHÔNG phải thế khai cuộc.",
-    "o": { "1,0": "su-tu", "7,0": "ho", "2,1": "cho", "6,1": "meo", "1,2": "chuot", "3,2": "bao", "5,2": "soi", "7,2": "voi" },
-    "m": { "7,10": "su-tu", "1,10": "ho", "6,9": "cho", "2,9": "meo", "7,8": "chuot", "5,8": "bao", "3,8": "soi", "1,8": "voi" }
-  },
-
-  "firstPlayer": "m",
-
-  "energy": {
-    "_ten": "Năng lượng ⚡ — dùng cho biến hình",
-    "max": 9,
-    "resetOnUse": true,
-    "gain": {
-      "normalMove": 1,
-      "captureFormula": "ceil(rankOfCaptured / 2)",
-      "ownNormalPieceLost": 1
-    },
-    "maxGainPerOwnTurn": 3,
-    "transformMoveGivesEnergy": false
-  },
-
-  "transform": {
-    "_v02": "v0.2: bỏ Mã cờ tướng (dư thừa); thêm Tốt ⚡4, Kim Tướng ⚡5, Đam ⚡5. Sông là rào cản tuyệt đối cho biến hình: ô đích phải CÙNG môi trường (nước/đất) với ô xuất phát, đường trượt không băng qua ô khác môi trường — NGOẠI LỆ DUY NHẤT: Pháo bay được qua sông.",
-    "tiers": {
-      "tot":         { "name": "Tốt (cờ tướng)", "cost": 4 },
-      "kim":         { "name": "Kim Tướng (Shogi)", "cost": 5 },
-      "dam":         { "name": "Đam (cờ đam)", "cost": 5 },
-      "ma-co-vua":   { "name": "Mã (cờ vua)",   "cost": 6 },
-      "tuong_CONFIRM": { "name": "Tượng (cờ vua — đi chéo không giới hạn)", "cost": 6 },
-      "xe":          { "name": "Xe",            "cost": 9 },
-      "phao":        { "name": "Pháo (cờ tướng)", "cost": 9 }
-    },
-    "ignoresRank": true,
-    "canCaptureLegends": false,
-    "canEnterEnemyDen": false,
-    "sameEnvironmentRequired": true,
-    "phaoFliesOverRiver": true,
-    "exhaustedOwnTurnsAfter": 1
-  },
-
-  "spirit": {
-    "_ten": "Linh khí 🔮 — dùng cho triệu hồi bá chủ",
-    "max": 30,
-    "deductExactPrice": true,
-    "gain": {
-      "captureRankAtLeast": 5,
-      "captureBonus": 3,
-      "sacrificeOnOwnAltar": "rankOfSacrificed",
-      "opponentSummonReaction": 3,
-      "convertEnergyToSpirit": { "energy": 2, "spirit": 1, "oneWay": true, "freeAction_CONFIRM": true },
-      "passivePerOwnTurn_CONFIRM": 1
-    },
-    "_ghi_chu_suoi": "Suối năng lượng (+2/+1 linh khí) đã bị bỏ khỏi bàn. passivePerOwnTurn là nguồn thay thế tạm, chờ anh chốt."
-  },
-
-  "summon": {
-    "oncePerSpeciesPerPlayer": true,
-    "maxLegendsOnBoardPerSide": 1,
-    "noEarlyTurnLock": true,
-    "noMatchLimit": true,
-    "consumesTurn": true,
-    "defaultSpawn": "own_altar_empty"
-  },
-
-  "elements": {
-    "_v02": "v0.2: BỎ cơ chế khắc chế hệ + đấu Uy lực — hệ chỉ còn là NHÃN hiển thị. Engine không còn đọc cycle; cycle+names giữ lại thuần cho UI hiển thị nhãn (đợt 2 UI sẽ dọn).",
-    "cycle": ["lua", "bang", "nuoc", "dat"],
-    "names": { "lua": "Lửa", "bang": "Băng", "nuoc": "Nước", "dat": "Đất" }
-  },
-
-  "_v02_legends": "v0.2: bỏ Uy lực (power) và ăn tối đa (maxCaptures); tồn tại tăng theo chốt chơi thử (thần thú thiên phòng thủ). Thần thú ăn nhau bằng cách đáp lên ô đối thủ như ăn quân thường.",
-  "legends": {
-    "rua-co-dai":   { "name": "Rùa cổ đại",   "element": "dat",  "cost": 12, "lifetime": 8 },
-    "ma-mut-bang":  { "name": "Ma mút băng",  "element": "bang", "cost": 15, "lifetime": 6 },
-    "thuong-long":  { "name": "Thương long",  "element": "nuoc", "cost": 16, "lifetime": 6 },
-    "phuong-hoang": { "name": "Phượng hoàng", "element": "lua",  "cost": 18, "lifetime": 5 },
-    "t-rex":        { "name": "T-Rex",        "element": "dat",  "cost": 20, "lifetime": 5 },
-    "rong":         { "name": "Rồng",         "element": "lua",  "cost": 25, "lifetime": 5 }
-  },
-
-  "legendCommon": {
-    "immuneToNormalPieces": true,
-    "canEnterDen": false,
-    "enemyTrapRootsTurns": 1,
-    "blockedByPieces": true,
-    "flyers": ["rong", "phuong-hoang"],
-    "lifetimeStartsNextOwnTurn": true
-  },
-
-  "legendDetails_CONFIRM": {
-    "rong": {
-      "move": { "type": "fly_straight", "maxSteps": 3, "cannotLandOn": ["song", "hang"] },
-      "fireBreath": { "uses": 1, "shape": "8 ô xung quanh Rồng", "effect": "TIÊU DIỆT ngay mọi quân trong 8 ô (thường + thần thú, cả hai phe, trừ chính Rồng; trừ quân đang được bảo hộ Phượng)", "breaksIce": true }
-    },
-    "phuong-hoang": {
-      "move": { "type": "fly_straight", "maxSteps": 3, "cannotLandOn": ["song", "hang"] },
-      "summonRevive": { "target": "1 quân thường đã mất của phe mình (tùy chọn khi triệu hồi)", "spawn": "bất kỳ ô trống thuộc nửa bàn phe mình, trừ ô sông", "guard": "quân hồi sinh bất khả xâm phạm (không bị ăn, không bị tiêu diệt diện rộng) tới hết lượt kế tiếp của chủ nó" }
-    },
-    "t-rex": {
-      "move": { "type": "slide8", "maxSteps": 2, "cannotEnter": ["song", "hang"] },
-      "chainCapture": { "range": 1, "effect": "sau khi ăn 1 quân, nếu còn quân địch trong tầm 1 ô (8 hướng) từ ô đáp thì được ăn tiếp, lặp lại không giới hạn trong cùng 1 hành động" }
-    },
-    "rua-co-dai": {
-      "move": { "type": "immobile" },
-      "spawn": "tế đàn phe mình HOẶC ô trống kề hang phe mình",
-      "summonPush": { "radius": 1, "effect": "khi xuất hiện: mọi quân (thường + thần thú, cả hai phe) trong 8 ô xung quanh bị đẩy ra xa Rùa 1 ô, đẩy dây chuyền; ô đích không hợp lệ (ngoài bàn / sông với quân không biết bơi / hang) thì quân đó đứng yên và chuỗi sau nó dừng" },
-      "aura": "quân thường phe mình ở 8 ô kề Rùa không bị ĂN trực tiếp (đi thường / biến hình / thần thú ăn / ăn chuỗi / nhảy Đam) — không chống tiêu diệt diện rộng"
-    },
-    "thuong-long": {
-      "move": { "type": "immobile" },
-      "spawn": "ô giữa (hàng 5) của một nhánh sông chưa đóng băng, ô trống",
-      "killZone": "mọi quân KHÁC (thường + thần thú, cả hai phe, không ngoại lệ trừ bảo hộ Phượng) đứng trên bất kỳ ô nào của NHÁNH SÔNG nó đang ở đều bị tiêu diệt — kiểm tra khi nó xuất hiện và sau mọi hành động",
-      "flood": { "uses": 1, "effect": "các ô ĐẤT kề (8 hướng) với các ô sông của nhánh nó ở thành nước tới khi nó rời bàn; các ô đó thuộc vùng diệt của nó" },
-      "diesIfBranchFrozen": true
-    },
-    "ma-mut-bang": {
-      "move": { "type": "slide", "maxSteps": 2, "canWalkOnIce": true, "cannotEnter": ["song_chua_dong_bang", "hang"] },
-      "freezeRiver": { "uses": 1, "target": "1 nhánh sông L hoặc R", "effect": "TIÊU DIỆT mọi quân đang trên các ô sông của nhánh (cả hai phe, gồm thần thú và Chuột — trừ bảo hộ Phượng); nhánh thành băng tới khi Ma Mút rời bàn hoặc bị lửa phá", "onMelt": "quân không biết bơi đang đứng trên băng bị loại" },
-      "freezeAura": { "radius": 1, "effect": "quân ĐỊCH đứng kề (8 ô) Ma Mút bị đóng băng: không có nước đi chừng nào còn kề (trạng thái theo vị trí hiện tại)" }
-    }
-  },
-
-  "winConditions": {
-    "normalPieceEntersEnemyDen": true,
-    "opponentHasNoNormalPieces": true,
-    "opponentHasNoLegalAction": true,
-    "turnLimit_CONFIRM": { "turnsPerSide": 100, "score": "tổng cấp quân thường còn lại", "tie": "hòa" }
-  },
-
-  "fogOfWarInForest_CONFIRM": false,
-
-  "bot": {
-    "levels": {
-      "de":  { "name": "Dễ",  "depth": 1, "randomness": 0.35 },
-      "vua": { "name": "Vừa", "depth": 2, "randomness": 0.1 },
-      "kho": { "name": "Khó", "depth": 3, "randomness": 0 }
-    },
-    "maxThinkMs": 1500
+    "rows": [
+     4,
+     5,
+     6
+    ]
+   },
+   "R": {
+    "cols": [
+     6,
+     7
+    ],
+    "rows": [
+     4,
+     5,
+     6
+    ]
+   }
   }
+ },
+ "pieces": {
+  "voi": {
+   "name": "Voi",
+   "rank": 8
+  },
+  "su-tu": {
+   "name": "Sư tử",
+   "rank": 7,
+   "jumpRiver": true
+  },
+  "ho": {
+   "name": "Hổ",
+   "rank": 6,
+   "jumpRiver": true
+  },
+  "bao": {
+   "name": "Báo",
+   "rank": 5
+  },
+  "cho": {
+   "name": "Chó",
+   "rank": 4
+  },
+  "soi": {
+   "name": "Sói",
+   "rank": 3
+  },
+  "meo": {
+   "name": "Mèo",
+   "rank": 2
+  },
+  "chuot": {
+   "name": "Chuột",
+   "rank": 1,
+   "swim": true,
+   "capturesElephant": true
+  }
+ },
+ "startPosition_CONFIRM": {
+  "_ghi_chu": "Bố cục Cờ Thú chuẩn 7x9 dịch vào giữa bàn 9x11 (cột +1), đối xứng tâm. Ảnh demo tham chiếu là thế cờ giữa ván để xem giao diện, KHÔNG phải thế khai cuộc.",
+  "o": {
+   "1,0": "su-tu",
+   "7,0": "ho",
+   "2,1": "cho",
+   "6,1": "meo",
+   "1,2": "chuot",
+   "3,2": "bao",
+   "5,2": "soi",
+   "7,2": "voi"
+  },
+  "m": {
+   "7,10": "su-tu",
+   "1,10": "ho",
+   "6,9": "cho",
+   "2,9": "meo",
+   "7,8": "chuot",
+   "5,8": "bao",
+   "3,8": "soi",
+   "1,8": "voi"
+  }
+ },
+ "firstPlayer": "m",
+ "energy": {
+  "_ten": "Năng lượng ⚡ — dùng cho biến hình",
+  "max": 9,
+  "resetOnUse": true,
+  "gain": {
+   "normalMove": 1,
+   "captureFormula": "ceil(rankOfCaptured / 2)",
+   "ownNormalPieceLost": 1
+  },
+  "maxGainPerOwnTurn": 3,
+  "transformMoveGivesEnergy": false
+ },
+ "transform": {
+  "_v02": "v0.2: bỏ Mã cờ tướng (dư thừa); thêm Tốt ⚡4, Kim Tướng ⚡5, Đam ⚡5. Sông là rào cản tuyệt đối cho biến hình: ô đích phải CÙNG môi trường (nước/đất) với ô xuất phát, đường trượt không băng qua ô khác môi trường — NGOẠI LỆ DUY NHẤT: Pháo bay được qua sông.",
+  "tiers": {
+   "tot": {
+    "name": "Tốt (cờ tướng)",
+    "cost": 4
+   },
+   "kim": {
+    "name": "Kim Tướng (Shogi)",
+    "cost": 5
+   },
+   "dam": {
+    "name": "Đam (cờ đam)",
+    "cost": 5
+   },
+   "ma-co-vua": {
+    "name": "Mã (cờ vua)",
+    "cost": 6
+   },
+   "tuong_CONFIRM": {
+    "name": "Tượng (cờ vua — đi chéo không giới hạn)",
+    "cost": 6
+   },
+   "xe": {
+    "name": "Xe",
+    "cost": 9
+   },
+   "phao": {
+    "name": "Pháo (cờ tướng)",
+    "cost": 9
+   }
+  },
+  "ignoresRank": true,
+  "canCaptureLegends": false,
+  "canEnterEnemyDen": false,
+  "sameEnvironmentRequired": true,
+  "phaoFliesOverRiver": true,
+  "exhaustedOwnTurnsAfter": 1
+ },
+ "spirit": {
+  "_ten": "Linh khí 🔮 — dùng cho triệu hồi bá chủ",
+  "max": 30,
+  "deductExactPrice": true,
+  "gain": {
+   "captureRankAtLeast": 5,
+   "captureBonus": 3,
+   "sacrificeOnOwnAltar": "rankOfSacrificed",
+   "opponentSummonReaction": 3,
+   "convertEnergyToSpirit": {
+    "energy": 2,
+    "spirit": 1,
+    "oneWay": true,
+    "freeAction_CONFIRM": true
+   },
+   "passivePerOwnTurn_CONFIRM": 1
+  },
+  "_ghi_chu_suoi": "Suối năng lượng (+2/+1 linh khí) đã bị bỏ khỏi bàn. passivePerOwnTurn là nguồn thay thế tạm, chờ anh chốt."
+ },
+ "summon": {
+  "oncePerSpeciesPerPlayer": true,
+  "maxLegendsOnBoardPerSide": 1,
+  "noEarlyTurnLock": true,
+  "noMatchLimit": true,
+  "consumesTurn": true,
+  "defaultSpawn": "own_altar_empty"
+ },
+ "elements": {
+  "_v02": "v0.2: BỎ cơ chế khắc chế hệ + đấu Uy lực — hệ chỉ còn là NHÃN hiển thị. Engine không còn đọc cycle; cycle+names giữ lại thuần cho UI hiển thị nhãn (đợt 2 UI sẽ dọn).",
+  "cycle": [
+   "lua",
+   "bang",
+   "nuoc",
+   "dat"
+  ],
+  "names": {
+   "lua": "Lửa",
+   "bang": "Băng",
+   "nuoc": "Nước",
+   "dat": "Đất"
+  }
+ },
+ "_v02_legends": "v0.2: bỏ Uy lực (power) và ăn tối đa (maxCaptures); tồn tại tăng theo chốt chơi thử (thần thú thiên phòng thủ). Thần thú ăn nhau bằng cách đáp lên ô đối thủ như ăn quân thường.",
+ "legends": {
+  "rua-co-dai": {
+   "name": "Rùa cổ đại",
+   "element": "dat",
+   "cost": 12,
+   "lifetime": 8
+  },
+  "ma-mut-bang": {
+   "name": "Ma mút băng",
+   "element": "bang",
+   "cost": 15,
+   "lifetime": 6
+  },
+  "thuong-long": {
+   "name": "Thương long",
+   "element": "nuoc",
+   "cost": 16,
+   "lifetime": 6
+  },
+  "phuong-hoang": {
+   "name": "Phượng hoàng",
+   "element": "lua",
+   "cost": 18,
+   "lifetime": 5
+  },
+  "t-rex": {
+   "name": "T-Rex",
+   "element": "dat",
+   "cost": 20,
+   "lifetime": 5
+  },
+  "rong": {
+   "name": "Rồng",
+   "element": "lua",
+   "cost": 25,
+   "lifetime": 5
+  }
+ },
+ "legendCommon": {
+  "immuneToNormalPieces": true,
+  "canEnterDen": false,
+  "enemyTrapRootsTurns": 1,
+  "blockedByPieces": true,
+  "flyers": [
+   "rong",
+   "phuong-hoang"
+  ],
+  "lifetimeStartsNextOwnTurn": true
+ },
+ "legendDetails_CONFIRM": {
+  "rong": {
+   "move": {
+    "type": "fly_straight",
+    "maxSteps": 3,
+    "cannotLandOn": [
+     "song",
+     "hang"
+    ]
+   },
+   "fireBreath": {
+    "uses": 1,
+    "shape": "2 chế độ: Vây quanh — 8 ô xung quanh Rồng; Đường thẳng — 4 ô liên tiếp theo 1 trong 4 hướng ngang/dọc, bắt đầu từ ô kề Rồng (ra ngoài bàn thì cắt ngắn)",
+    "effect": "TIÊU DIỆT ngay mọi quân trên các ô bị thiêu (thường + thần thú, cả hai phe, trừ chính Rồng; trừ quân đang được bảo hộ Phượng)",
+    "breaksIce": true,
+    "lineRange": 4
+   }
+  },
+  "phuong-hoang": {
+   "move": {
+    "type": "fly_straight",
+    "maxSteps": 3,
+    "cannotLandOn": [
+     "song",
+     "hang"
+    ]
+   },
+   "summonRevive": {
+    "target": "1 quân thường đã mất của phe mình (tùy chọn khi triệu hồi)",
+    "spawn": "bất kỳ ô trống thuộc nửa bàn phe mình, trừ ô sông",
+    "guard": "quân hồi sinh bất khả xâm phạm (không bị ăn, không bị tiêu diệt diện rộng) chừng nào Phượng hoàng còn trên bàn — Phượng rời bàn là bảo hộ mất ngay"
+   }
+  },
+  "t-rex": {
+   "move": {
+    "type": "slide8",
+    "maxSteps": 2,
+    "cannotEnter": [
+     "song",
+     "hang"
+    ]
+   },
+   "chainCapture": {
+    "range": 1,
+    "effect": "sau khi ăn 1 quân, nếu còn quân địch trong tầm 1 ô (8 hướng) từ ô đáp thì được ăn tiếp, lặp lại không giới hạn trong cùng 1 hành động"
+   }
+  },
+  "rua-co-dai": {
+   "move": {
+    "type": "immobile"
+   },
+   "spawn": "tế đàn phe mình HOẶC ô trống kề hang phe mình",
+   "summonPush": {
+    "radius": 1,
+    "effect": "khi xuất hiện: mọi quân (thường + thần thú, cả hai phe) trong 8 ô xung quanh bị đẩy ra xa Rùa 1 ô, đẩy dây chuyền; ô đích không hợp lệ (ngoài bàn / sông với quân không biết bơi / hang) thì quân đó đứng yên và chuỗi sau nó dừng"
+   },
+   "aura": "quân thường phe mình ở 8 ô kề Rùa không bị ĂN trực tiếp (đi thường / biến hình / thần thú ăn / ăn chuỗi / nhảy Đam) — không chống tiêu diệt diện rộng"
+  },
+  "thuong-long": {
+   "move": {
+    "type": "immobile"
+   },
+   "spawn": "ô giữa (hàng 5) của một nhánh sông chưa đóng băng, ô trống",
+   "killZone": "mọi quân KHÁC (thường + thần thú, cả hai phe, không ngoại lệ trừ bảo hộ Phượng) đứng trên bất kỳ ô nào của NHÁNH SÔNG nó đang ở đều bị tiêu diệt — kiểm tra khi nó xuất hiện và sau mọi hành động",
+   "flood": {
+    "uses": 1,
+    "effect": "các ô ĐẤT kề (8 hướng) với các ô sông của nhánh nó ở thành nước tới khi nó rời bàn; các ô đó thuộc vùng diệt của nó"
+   },
+   "diesIfBranchFrozen": true
+  },
+  "ma-mut-bang": {
+   "move": {
+    "type": "slide",
+    "maxSteps": 2,
+    "canWalkOnIce": true,
+    "cannotEnter": [
+     "song_chua_dong_bang",
+     "hang"
+    ]
+   },
+   "freezeRiver": {
+    "uses": 1,
+    "target": "1 nhánh sông L hoặc R",
+    "effect": "TIÊU DIỆT mọi quân đang trên các ô sông của nhánh (cả hai phe, gồm thần thú và Chuột — trừ bảo hộ Phượng); nhánh thành băng tới khi Ma Mút rời bàn hoặc bị lửa phá",
+    "onMelt": "quân không biết bơi đang đứng trên băng bị loại"
+   },
+   "freezeAura": {
+    "radius": 1,
+    "effect": "quân ĐỊCH đứng kề (8 ô) Ma Mút bị đóng băng: không có nước đi chừng nào còn kề (trạng thái theo vị trí hiện tại)"
+   }
+  }
+ },
+ "winConditions": {
+  "normalPieceEntersEnemyDen": true,
+  "opponentHasNoNormalPieces": true,
+  "opponentHasNoLegalAction": true,
+  "turnLimit_CONFIRM": {
+   "turnsPerSide": 100,
+   "score": "tổng cấp quân thường còn lại",
+   "tie": "hòa"
+  }
+ },
+ "fogOfWarInForest_CONFIRM": false,
+ "bot": {
+  "levels": {
+   "de": {
+    "name": "Dễ",
+    "depth": 1,
+    "randomness": 0.35
+   },
+   "vua": {
+    "name": "Vừa",
+    "depth": 2,
+    "randomness": 0.1
+   },
+   "kho": {
+    "name": "Khó",
+    "depth": 3,
+    "randomness": 0
+   }
+  },
+  "maxThinkMs": 1500
+ }
 }

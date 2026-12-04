@@ -46,8 +46,9 @@ Chơi được trên cả máy tính và điện thoại (giao diện mobile đ�
   phân cấp, không Uy lực, không vòng khắc chế hệ** (hệ chỉ là nhãn): trong tầm
   tấn công ăn được mọi quân, năng lực riêng có thể hại cả quân mình. Tồn tại:
   Rùa 8, Ma Mút 6, Thương Long 6, Phượng 5, T-Rex 5, Rồng 5 lượt. Năng lực:
-  Rồng **phun lửa** diệt 8 ô xung quanh; Phượng **hồi sinh** 1 quân đã mất khi
-  triệu hồi (quân hồi sinh có bảo hộ 1 lượt); Thương Long **vùng diệt** cả
+  Rồng **phun lửa** (1 lần, 2 chế độ: thiêu 8 ô xung quanh, hoặc thiêu 4 ô
+  liên tiếp theo một hướng thẳng); Phượng **hồi sinh** 1 quân đã mất khi
+  triệu hồi (quân hồi sinh được bảo hộ chừng nào Phượng còn trên bàn); Thương Long **vùng diệt** cả
   nhánh sông + **dâng nước**; Ma Mút **đóng băng sông** diệt quân trên sông +
   hào quang băng kề bên; Rùa **đẩy lùi dây chuyền** khi xuất hiện + hào quang
   bảo vệ; T-Rex **ăn chuỗi** liên tiếp trong 1 hành động.

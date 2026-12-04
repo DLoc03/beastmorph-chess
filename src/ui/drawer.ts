@@ -3,7 +3,7 @@
 // (mobile ≤820px: bottom sheet trượt từ dưới lên — xem board.css).
 // Phong cách HUD theo UI_SPEC §5: viền mảnh màu theo phe (cyan Xanh / đỏ Đỏ),
 // nền rgba(4,14,22,.75), font Montserrat. Style nằm ở cuối board.css (.drawer...).
-// Nội dung: quân thường → mô tả loài + ăn được + biến hình (+ hình đang mang nếu có);
+// Nội dung: quân thường → mô tả loài + ăn được + biến hình;
 //           thần thú  → hệ (nhãn) + giá + tồn tại + cách đi/kỹ năng theo luật v0.2
 //           (v0.2 đã bỏ Uy lực và vòng khắc chế hệ).
 // Số liệu luôn đọc từ config/rules.json (qua rules.ts); phần chữ ở pieceInfo.ts.
@@ -15,7 +15,6 @@ import {
   DESCRIPTIONS,
   LEGEND_NOTES,
   LEGEND_SKILLS,
-  TRANSFORM_GLYPHS,
   TRANSFORM_MOVES,
   TRANSFORM_NOTES,
   TRANSFORM_SHORT_NAMES,
@@ -27,13 +26,13 @@ import {
 
 export interface PieceDrawer {
   element: HTMLElement;
-  open: (slug: string, side: Side, opts?: { form?: string }) => void;
+  open: (slug: string, side: Side) => void;
   close: () => void;
   readonly isOpen: boolean;
   readonly currentSlug: string | null;
 }
 
-function normalBody(slug: string, side: Side, form?: string): string {
+function normalBody(slug: string, side: Side): string {
   const def = rules.pieces[slug]!;
   const chips = capturesOf(slug)
     .map((e) => `<span class="chip">${e.name} · cấp ${e.rank}</span>`)
@@ -47,14 +46,12 @@ function normalBody(slug: string, side: Side, form?: string): string {
     )
     .join('');
   const tfNotes = TRANSFORM_NOTES.map((n) => `<p class="note">${n}</p>`).join('');
-  const formBlock = form
-    ? `<div class="form-now"><span class="tf-badge">${TRANSFORM_GLYPHS[form] ?? '?'}</span> Đang mang hình <b>${TRANSFORM_SHORT_NAMES[form] ?? form}</b> — huy hiệu trên token là hình nó vừa biến thành ở nước biến hình gần nhất.</div>`
-    : '';
+  // v0.2.1: bỏ dòng "Đang mang hình…" — hình biến hình chỉ hiện thoáng qua
+  // trên token lúc đi nước biến hình; muốn xem lại thì xem Nhật ký nước đi.
   return `
     <img class="drawer-art" alt="${def.name}" src="${pieceImage(slug, side, false)}">
     <h2>${def.name}</h2>
     <div class="meta">Cấp ${def.rank} · ${sideName(side)}</div>
-    ${formBlock}
     <h3>Mô tả</h3>
     <p>${DESCRIPTIONS[slug] ?? ''}</p>
     <h3>Ăn được</h3>
@@ -103,14 +100,12 @@ export function createPieceDrawer(): PieceDrawer {
 
   const drawer: PieceDrawer = {
     element: el,
-    open(slug, side, opts) {
+    open(slug, side) {
       current = slug;
       el.classList.toggle('side-o', side === 'o');
       el.classList.toggle('side-m', side === 'm');
       body.innerHTML =
-        slug in rules.legends
-          ? legendBody(slug, side)
-          : normalBody(slug, side, opts?.form);
+        slug in rules.legends ? legendBody(slug, side) : normalBody(slug, side);
       body.scrollTop = 0;
       el.classList.add('open');
       el.setAttribute('aria-hidden', 'false');

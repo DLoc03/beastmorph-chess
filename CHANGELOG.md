@@ -2,6 +2,40 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.2.1] — 2026-12-04
+
+Bản vá theo phản hồi chơi thử sau v0.2.0 (engine + UI trong một đợt):
+
+1. **Bảo hộ Phượng đổi thời hạn:** quân được Phượng hồi sinh được bảo hộ
+   **chừng nào chính con Phượng đó còn trên bàn** (hết tồn tại hoặc bị tiêu
+   diệt là mất ngay) — thay cơ chế đếm ply của v0.2 (`guardedThroughPly` →
+   `guardedById`). Khiên vàng trên token vẫn hiện khi đang được bảo hộ.
+2. **Điều tra "Voi ăn được Ma Mút":** rà soát toàn bộ đường sinh nước ăn +
+   viết test tổng lực (mỗi loài thường × mỗi thần thú × nhiều thế cờ, gồm
+   thần thú đứng trên bẫy địch) — engine và tầng UI đều KHÔNG có đường nào
+   cho quân thường ăn thần thú; xem mục riêng trong báo cáo v0.2.1.
+3. **Lửa Rồng 2 chế độ** (vẫn chỉ dùng 1 lần): **Vây quanh** — thiêu 8 ô
+   xung quanh (như v0.2); **Đường thẳng** — thiêu 4 ô liên tiếp theo 1 trong
+   4 hướng ngang/dọc từ ô kề Rồng. UI: bấm Phun lửa → chọn chế độ/hướng;
+   nhật ký ghi rõ chế độ; cẩm nang + drawer Rồng cập nhật.
+4. **Nhãn biến hình không còn dính trên token:** huy hiệu + nhãn hình chỉ
+   hiện thoáng qua (~1,2s) cùng thông báo biến hình rồi token trở lại nguyên
+   dạng thú; bỏ dòng "Đang mang hình…" trong drawer (nhật ký vẫn ghi).
+5. **Dải gợi ý biến hình:** liệt kê quân của phe tới lượt có nước biến hình
+   hợp lệ ("Tên quân → các hình đủ ⚡"); bấm một mục để chọn quân và mở menu
+   biến hình. Cổ điển thì ẩn; không quân nào đủ ⚡ thì hiện dòng mờ.
+6. **Desktop ≥1024px — cột trái:** thanh tác vụ + dải gợi ý + nhật ký nước
+   đi chuyển sang cột trái ~300px (nhật ký cuộn trong cột); bàn ở giữa,
+   drawer bên phải như cũ. Mobile giữ bố cục v0.2.
+7. **Mobile — bàn bị cắt:** chẩn đoán bằng Playwright — mép dưới bàn bị
+   phối cảnh (rotateX + perspective) phóng đại ~6% vượt khỏi màn hình
+   360/390px. Đã đổi công thức `--cell` ở ≤820px để chừa hao phối cảnh:
+   toàn bộ bàn 9×11 nằm trọn trong bề ngang, không cuộn ngang, bấm vẫn
+   trúng ô (hit-test theo tọa độ ô).
+8. **Desktop — hàng HUD chung:** bảng ⚡/🔮 và thanh thần thú nằm CÙNG MỘT
+   HÀNG ngay dưới thanh trên; ô thần thú thu nhỏ (thumbnail 30px, thẻ gọn)
+   để hàng thấp và vừa bề ngang, không đè lên bàn. Mobile giữ nguyên.
+
 ## [0.2.0] — 2026-12-04
 
 Thiết kế lại theo phản hồi chơi thử của chủ dự án (chốt 2026-12-04): đợt 1 làm

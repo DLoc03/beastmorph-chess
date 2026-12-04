@@ -215,3 +215,28 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
       Thương Long / T-Rex ăn chuỗi; sửa 3 test UI — 178/178 PASS, build PASS;
       VERSION/package → 0.2.0, CHANGELOG [0.2.0] hoàn thiện, README cập nhật.
 - [x] Push GitHub + phát hành v0.2.0 — XONG 2026-12-04: commit 1d54714, CI #6 + Deploy #4 success, trang live đã kiểm chứng (màn mở đầu + bố cục mới), Release https://github.com/DLoc03/beastmorph-chess/releases/tag/v0.2.0 (tag trỏ đúng 1d54714).
+
+## v0.2.1 — Bản vá theo phản hồi chơi thử sau v0.2.0 — ✅ HOÀN THÀNH (2026-12-04)
+
+- [x] 1. Bảo hộ Phượng: gắn với chính con Phượng hồi sinh (`guardedById`) —
+      còn bảo hộ chừng nào Phượng còn trên bàn; test viết lại theo luật mới.
+- [x] 2. Điều tra "Voi ăn Ma Mút": test tổng lực thường × thần thú × nhiều
+      thế cờ (gồm bẫy địch) + test tầng UI — engine/UI đều không có lỗ hổng.
+- [x] 3. Lửa Rồng 2 chế độ (Vây quanh / Đường thẳng 4 ô, dùng chung 1 lần):
+      engine (mode + dir trong SkillAction) + UI chọn chế độ + nhật ký ghi
+      chế độ + cẩm nang/drawer/rules.json cập nhật.
+- [x] 4. Huy hiệu/nhãn biến hình chỉ hiện thoáng qua ~1,2s cùng thông báo;
+      bỏ huy hiệu bền trên token + bỏ dòng "Đang mang hình…" ở drawer.
+- [x] 5. Dải gợi ý biến hình (quân → các hình đủ ⚡), bấm để chọn quân + mở
+      menu; cột trái desktop / dưới thanh thần thú ở mobile; Cổ điển ẩn.
+- [x] 6. Desktop ≥1024px: cột trái ~300px (tác vụ + gợi ý + nhật ký cuộn
+      trong cột) | bàn giữa | drawer phải; mobile giữ bố cục v0.2.
+- [x] 7. Mobile: sửa bàn bị cắt — công thức `--cell` ≤820px chừa hao phóng
+      đại phối cảnh của mép dưới bàn; kiểm chứng Playwright 390×844 +
+      360×740 (bàn trọn 4 góc, không cuộn ngang).
+- [x] 8. Desktop: ⚡/🔮 + thanh thần thú cùng một hàng dưới thanh trên, ô
+      thần thú thu nhỏ (30px); mobile giữ nguyên.
+- [x] VERSION/package/lock/rules.json → 0.2.1; CHANGELOG [0.2.1]; README
+      cập nhật 2 điểm luật (bảo hộ Phượng, lửa Rồng 2 chế độ).
+- [ ] Push GitHub + phát hành v0.2.1 — chờ chủ dự án duyệt (đợt này chỉ làm
+      local, không push).

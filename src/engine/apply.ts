@@ -39,6 +39,7 @@ import {
   captureEnergyGain,
   inBounds,
   legendDef,
+  legendDetailNumber,
   pieceDef,
   riverBranchAt,
   riverCells,
@@ -60,6 +61,7 @@ import {
   type MoveAction,
   type PendingRebirth,
   type PieceState,
+  type Pos,
   type SacrificeAction,
   type Side,
   type SkillAction,
@@ -75,7 +77,7 @@ import {
 interface Draft {
   mode: GameState['mode'];
   actor: Side;
-  /** `ply` của state gốc — dùng để xét bảo hộ Phượng trong lúc xử lý draft. */
+  /** `ply` của state gốc (giữ để đối chiếu khi xử lý draft). */
   ply: number;
   pieces: PieceState[];
   energy: Record<Side, number>;
@@ -150,9 +152,17 @@ function draftPieceAt(d: Draft, c: number, r: number): PieceState | undefined {
   return d.pieces.find((p) => p.c === c && p.r === r);
 }
 
-/** Quân có đang được bảo hộ Phượng tại thời điểm của draft không (miễn nhiễm diện rộng). */
+/**
+ * Quân có đang được bảo hộ Phượng tại thời điểm của draft không (miễn nhiễm
+ * diện rộng) — v0.2.1: còn bảo hộ chừng nào con Phượng đã hồi sinh nó
+ * (guardedById) còn trong draft; Phượng bị tiêu diệt ngay trong cùng hành
+ * động (vd bị lửa thiêu trước) thì bảo hộ mất ngay từ thời điểm đó.
+ */
 function guardedInDraft(d: Draft, piece: PieceState): boolean {
-  return piece.guardedThroughPly !== undefined && d.ply <= piece.guardedThroughPly;
+  return (
+    piece.guardedById !== undefined &&
+    d.pieces.some((p) => p.id === piece.guardedById)
+  );
 }
 
 /** Cộng năng lượng thuộc diện trần +3/lượt của phe hành động (đi thường / ăn quân). */
@@ -627,9 +637,8 @@ function applySummon(state: GameState, action: SummonAction): GameState {
     turtleSummonPush(state, d, legend);
   }
 
-  // Phượng hoàng: hồi sinh quân đã chọn — nhận bảo hộ Phượng tới hết lượt KẾ
-  // TIẾP của chủ nó (qua trọn 1 lượt đối thủ + lượt chủ tiếp theo):
-  // được bảo hộ trong mọi state có ply <= ply lúc triệu hồi + 2.
+  // Phượng hoàng: hồi sinh quân đã chọn — nhận bảo hộ Phượng GẮN VỚI CHÍNH
+  // con Phượng này (v0.2.1): bảo hộ còn chừng nào Phượng còn trên bàn.
   if (action.revive) {
     const slug = action.revive.species;
     const idx = d.lostPieces[side].indexOf(slug);
@@ -647,7 +656,7 @@ function applySummon(state: GameState, action: SummonAction): GameState {
       kind: 'normal',
       c: action.revive.at.c,
       r: action.revive.at.r,
-      guardedThroughPly: state.ply + 2,
+      guardedById: legend.id,
     });
   }
   return transition(state, d);
@@ -715,7 +724,10 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       (a.target?.c ?? -1) === (action.target?.c ?? -1) &&
       (a.target?.r ?? -1) === (action.target?.r ?? -1) &&
       a.branch === action.branch &&
-      a.species === action.species,
+      a.species === action.species &&
+      a.mode === action.mode &&
+      (a.dir?.c ?? -99) === (action.dir?.c ?? -99) &&
+      (a.dir?.r ?? -99) === (action.dir?.r ?? -99),
   );
   if (!legal) {
     throw new Error(`Kỹ năng "${action.skill}" không hợp lệ trong thế cờ này.`);
@@ -730,32 +742,45 @@ function applySkill(state: GameState, action: SkillAction): GameState {
   switch (action.skill) {
     case 'phun-lua': {
       useSkill('phun-lua');
-      // Thiêu diệt TỨC THÌ mọi quân trong 8 ô xung quanh (thường + thần thú, cả
-      // hai phe, trừ chính Rồng và trừ quân đang được bảo hộ Phượng).
-      for (let dc = -1; dc <= 1; dc++) {
-        for (let dr = -1; dr <= 1; dr++) {
-          if (dc === 0 && dr === 0) continue;
-          const c = legend.c + dc;
-          const r = legend.r + dr;
-          if (!inBounds(c, r)) continue;
-          const occ = draftPieceAt(d, c, r);
-          if (occ && !guardedInDraft(d, occ)) destroyPiece(d, occ);
+      // v0.2.1 — 2 chế độ (dùng chung 1 lượt dùng):
+      //  'vung-quanh': 8 ô xung quanh Rồng (luật v0.2).
+      //  'duong-thang': fireBreath.lineRange ô LIÊN TIẾP theo hướng `dir`, bắt
+      //  đầu từ ô kề Rồng; ra khỏi bàn thì cắt ngắn.
+      const fireCells: Pos[] = [];
+      if (action.mode === 'duong-thang' && action.dir) {
+        const range = legendDetailNumber('rong', 'fireBreath', 'lineRange') ?? 4;
+        for (let s = 1; s <= range; s++) {
+          const c = legend.c + action.dir.c * s;
+          const r = legend.r + action.dir.r * s;
+          if (!inBounds(c, r)) break;
+          fireCells.push({ c, r });
+        }
+      } else {
+        for (let dc = -1; dc <= 1; dc++) {
+          for (let dr = -1; dr <= 1; dr++) {
+            if (dc === 0 && dr === 0) continue;
+            const c = legend.c + dc;
+            const r = legend.r + dr;
+            if (inBounds(c, r)) fireCells.push({ c, r });
+          }
         }
       }
-      // Lửa vẫn phá băng: có ô sông đóng băng trong 8 ô → tan băng cả nhánh đó
-      // (kèm hệ quả tan băng: quân không biết bơi đang đứng trên băng bị loại).
+      // Thiêu diệt TỨC THÌ mọi quân trên các ô bị thiêu (thường + thần thú, cả
+      // hai phe, trừ chính Rồng — ô của Rồng không bao giờ nằm trong vùng lửa —
+      // và trừ quân đang được bảo hộ Phượng).
+      for (const { c, r } of fireCells) {
+        const occ = draftPieceAt(d, c, r);
+        if (occ && !guardedInDraft(d, occ)) destroyPiece(d, occ);
+      }
+      // Lửa vẫn phá băng: có ô sông đóng băng trong vùng lửa → tan băng cả
+      // nhánh đó (kèm hệ quả tan băng: quân không biết bơi đứng trên băng bị loại).
       const melted = new Set<RiverBranch>();
-      for (let dc = -1; dc <= 1; dc++) {
-        for (let dr = -1; dr <= 1; dr++) {
-          if (dc === 0 && dr === 0) continue;
-          const c = legend.c + dc;
-          const r = legend.r + dr;
-          if (!inBounds(c, r) || terrainAt(c, r) !== 'song') continue;
-          const branch = riverBranchAt(c, r);
-          if (branch && d.frozen[branch] && !melted.has(branch)) {
-            melted.add(branch);
-            meltBranch(d, branch);
-          }
+      for (const { c, r } of fireCells) {
+        if (terrainAt(c, r) !== 'song') continue;
+        const branch = riverBranchAt(c, r);
+        if (branch && d.frozen[branch] && !melted.has(branch)) {
+          melted.add(branch);
+          meltBranch(d, branch);
         }
       }
       break;

@@ -23,13 +23,13 @@ export const DESCRIPTIONS: Record<string, string> = {
 export const LEGEND_SKILLS: Record<string, string[]> = {
   rong: [
     'Bay thẳng tối đa 3 ô, bay qua mọi vật cản; chỉ đáp xuống ô đất (không đáp sông, không vào hang).',
-    'Phun lửa (1 lần): thiêu diệt NGAY mọi quân trong 8 ô xung quanh — quân thường lẫn thần thú, của CẢ HAI PHE (trừ quân đang có bảo hộ Phượng).',
+    'Phun lửa (1 lần, chọn 1 trong 2 chế độ): VÂY QUANH — thiêu diệt NGAY mọi quân trong 8 ô xung quanh; ĐƯỜNG THẲNG — thiêu 4 ô liên tiếp theo 1 trong 4 hướng ngang/dọc, bắt đầu từ ô kề Rồng. Quân thường lẫn thần thú, của CẢ HAI PHE (trừ quân đang có bảo hộ Phượng).',
     'Lửa phun trúng nhánh sông đang đóng băng sẽ phá băng cả nhánh.',
   ],
   'phuong-hoang': [
     'Bay thẳng tối đa 3 ô, bay qua mọi vật cản; chỉ đáp xuống ô đất.',
     'Triệu hồi kèm hồi sinh (tùy chọn): chọn 1 quân thường đã mất của mình, đặt vào bất kỳ ô trống thuộc nửa bàn phe mình, trừ ô sông.',
-    'Quân hồi sinh nhận BẢO HỘ PHƯỢNG: không thể bị ăn và miễn nhiễm tiêu diệt diện rộng tới hết lượt kế tiếp của chủ nó.',
+    'Quân hồi sinh nhận BẢO HỘ PHƯỢNG: không thể bị ăn và miễn nhiễm tiêu diệt diện rộng CHỪNG NÀO Phượng hoàng còn trên bàn — Phượng rời bàn (hết tồn tại hoặc bị tiêu diệt) là bảo hộ mất ngay.',
   ],
   't-rex': [
     'Trượt tối đa 2 ô theo cả 8 hướng (ngang, dọc và chéo), bị chặn bởi quân trên đường.',

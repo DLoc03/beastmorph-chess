@@ -166,7 +166,7 @@ describe('luồng triệu hồi qua click (GĐ3)', () => {
 });
 
 describe('thanh kỹ năng + hiến tế + đổi (GĐ3)', () => {
-  it('chọn thần thú → nút kỹ năng hiện; bấm Phun lửa → diệt NGAY quân kề, KHÔNG còn ô cháy (v0.2)', async () => {
+  it('chọn thần thú → nút kỹ năng hiện; bấm Phun lửa → CHỌN CHẾ ĐỘ (v0.2.1) → Vây quanh diệt NGAY quân kề, KHÔNG còn ô cháy', async () => {
     const { view, game } = buildFreshGame();
     // Hổ Đỏ đứng kề Rồng tại (5,5) — trong 8 ô xung quanh Rồng (4,5)
     game.loadState(bmState([...SPARE, ['ho', 'o', 5, 5]], [['rong', 'm', 4, 5]]));
@@ -177,16 +177,52 @@ describe('thanh kỹ năng + hiến tế + đổi (GĐ3)', () => {
     expect(bar.textContent).toContain('tồn tại còn 5');
     const btn = bar.querySelector('button[data-skill="phun-lua"]') as HTMLButtonElement;
     expect(btn).not.toBeNull();
-    btn.click();
+    btn.click(); // v0.2.1: mới chỉ MỞ lựa chọn chế độ — chưa phun
+    await tick();
+    expect(game.getState().pieces.some((p) => p.slug === 'ho' && p.side === 'o')).toBe(true);
+    expect(bar.textContent).toContain('chọn chế độ');
+    // Có đủ: Vây quanh + 4 nút hướng đường thẳng
+    expect(bar.querySelector('button[data-fire-mode="vung-quanh"]')).not.toBeNull();
+    expect(bar.querySelectorAll('button[data-fire-mode="duong-thang"]')).toHaveLength(4);
+    (bar.querySelector('button[data-fire-mode="vung-quanh"]') as HTMLButtonElement).click();
     await tick();
     const s = game.getState();
-    // v0.2: Phun lửa thiêu diệt ngay lập tức — Hổ kề bên biến mất, không để lại ô cháy
+    // Phun lửa thiêu diệt ngay lập tức — Hổ kề bên biến mất, không để lại ô cháy
     expect(s.pieces.some((p) => p.slug === 'ho' && p.side === 'o')).toBe(false);
     expect(s.pieces.some((p) => p.slug === 'rong')).toBe(true);
     expect(s.burning).toHaveLength(0);
     expect(view.element.querySelector('.fireov')).toBeNull();
     expect(s.turn).toBe('o');
-    expect(document.getElementById('movelog')!.textContent).toContain('Phun lửa');
+    const log = document.getElementById('movelog')!.textContent;
+    expect(log).toContain('Phun lửa');
+    expect(log).toContain('vây quanh'); // nhật ký ghi rõ chế độ (v0.2.1)
+  });
+
+  it('phun lửa ĐƯỜNG THẲNG qua UI: chọn hướng → thiêu 4 ô thẳng, nhật ký ghi hướng (v0.2.1)', async () => {
+    const { view, game } = buildFreshGame();
+    // Rồng Xanh (4,5); Hổ Đỏ (4,2) cách 3 ô phía trên — chỉ đường thẳng mới với tới;
+    // Báo Đỏ (5,5) kề chéo — đường thẳng hướng lên KHÔNG thiêu.
+    game.loadState(
+      bmState(
+        [...SPARE, ['ho', 'o', 4, 2], ['bao', 'o', 5, 5]],
+        [['rong', 'm', 4, 5]],
+      ),
+    );
+    await tick();
+    tokAt(view, 5, 4).click(); // chọn Rồng (4,5)
+    const bar = document.getElementById('skillbar')!;
+    (bar.querySelector('button[data-skill="phun-lua"]') as HTMLButtonElement).click();
+    await tick();
+    const up = bar.querySelector(
+      'button[data-fire-mode="duong-thang"][data-fire-dir="0,-1"]',
+    ) as HTMLButtonElement;
+    expect(up).not.toBeNull();
+    up.click();
+    await tick();
+    const s = game.getState();
+    expect(s.pieces.some((p) => p.slug === 'ho')).toBe(false); // trong đường thẳng → bị thiêu
+    expect(s.pieces.some((p) => p.slug === 'bao')).toBe(true); // ngoài đường thẳng → sống
+    expect(document.getElementById('movelog')!.textContent).toContain('đường thẳng');
   });
 
   it('chọn quân mình trên tế đàn → nút Hiến tế; bấm → mất quân, +🔮 bằng cấp', async () => {

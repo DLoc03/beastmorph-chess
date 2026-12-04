@@ -44,11 +44,13 @@ export interface PieceState {
    */
   capturesUsed?: number;
   /**
-   * Chỉ quân thường được Phượng hoàng hồi sinh (v0.2): số `ply` cuối cùng mà quân
-   * còn được BẢO HỘ PHƯỢNG — không thể bị ăn và miễn nhiễm tiêu diệt diện rộng
-   * trong mọi state có `ply <= guardedThroughPly` (hết lượt kế tiếp của chủ nó).
+   * Chỉ quân thường được Phượng hoàng hồi sinh: id của con Phượng hoàng đã hồi
+   * sinh quân này (v0.2.1 — thay cơ chế đếm ply của v0.2). Quân được BẢO HỘ
+   * PHƯỢNG — không thể bị ăn và miễn nhiễm tiêu diệt diện rộng — CHỪNG NÀO con
+   * Phượng đó còn trên bàn; Phượng rời bàn (hết tồn tại / bị tiêu diệt) là bảo
+   * hộ mất ngay (xem moves.isPhoenixGuarded).
    */
-  guardedThroughPly?: number;
+  guardedById?: string;
   /** Chỉ bá chủ: số lần đã dùng từng kỹ năng, theo khóa kỹ năng (vd 'phun-lua'). */
   skillsUsed?: Readonly<Record<string, number>>;
   /**
@@ -191,7 +193,8 @@ export interface TransformAction {
  * (tế đàn trống của mình; ngoại lệ Rùa/Thương long xem §6.5). Tốn trọn 1 lượt.
  * Riêng Phượng hoàng (v0.2): kèm tùy chọn `revive` — hồi sinh 1 quân thường đã
  * mất của mình vào ô `revive.at` (ô trống thuộc nửa bàn phe mình, trừ ô sông);
- * quân hồi sinh nhận bảo hộ Phượng (xem PieceState.guardedThroughPly).
+ * quân hồi sinh nhận bảo hộ Phượng gắn với chính con Phượng đó
+ * (xem PieceState.guardedById).
  */
 export interface SummonAction {
   type: 'summon';
@@ -211,7 +214,7 @@ export interface SacrificeAction {
 
 /**
  * Nước dùng kỹ năng bá chủ: bá chủ tại ô `at` dùng kỹ năng `skill`. Tốn trọn 1 lượt.
- * Khóa kỹ năng v0.2: 'phun-lua' (Rồng — thiêu diệt 8 ô xung quanh),
+ * Khóa kỹ năng v0.2: 'phun-lua' (Rồng — v0.2.1 có 2 chế độ, xem `mode`/`dir`),
  * 'dang-nuoc' (Thương long, `branch` = nhánh của chính nó — dâng nước quanh nhánh),
  * 'dong-bang-song' (Ma mút, `branch` — diệt mọi quân trên sông của nhánh + đóng băng).
  */
@@ -222,6 +225,14 @@ export interface SkillAction {
   target?: Pos;
   branch?: RiverBranch;
   species?: string;
+  /**
+   * Chỉ 'phun-lua' (v0.2.1): chế độ phun — 'vung-quanh' = thiêu 8 ô xung quanh
+   * Rồng (luật v0.2); 'duong-thang' = thiêu các ô liên tiếp theo 1 hướng.
+   * Cả 2 chế độ dùng chung 1 lượt dùng duy nhất của Phun lửa.
+   */
+  mode?: 'vung-quanh' | 'duong-thang';
+  /** Chỉ 'phun-lua' chế độ 'duong-thang': vector hướng đơn vị (1 trong 4 hướng ngang/dọc). */
+  dir?: Pos;
 }
 
 /**

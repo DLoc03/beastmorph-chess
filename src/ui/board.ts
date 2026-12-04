@@ -245,8 +245,12 @@ export interface BoardView {
    * thay cho ô đi thường; truyền null để quay lại ô đi thường. Không có lựa chọn thì bỏ qua.
    */
   showTransformTargets: (form: string | null) => void;
-  /** GĐ2: chớp vàng kim quanh quân ở (c, r) + nhãn hình dạng hiện tạm trên token. */
-  flashTransform: (c: number, r: number, label: string) => void;
+  /**
+   * GĐ2 + v0.2.1: chớp vàng kim quanh quân ở (c, r) + HUY HIỆU ký hiệu và NHÃN
+   * của hình `form` hiện THOÁNG QUA (~1,2s) trên token rồi tự gỡ — token
+   * không mang huy hiệu bền sau nước biến hình.
+   */
+  flashTransform: (c: number, r: number, form: string) => void;
   /**
    * Hiệu ứng đi quân trên DOM hiện tại (chưa sync): quân bị ăn (nếu có) tan thành hạt
    * theo màu phe, quân đi trượt sang ô đích trong ~220ms (UI_SPEC §6).
@@ -365,9 +369,6 @@ export function buildBoard(board: HTMLElement): BoardView {
     }
   }
 
-  // Hình biến hình đang mang theo vị trí — để drawer hiện "đang ở hình nào".
-  const formAtPos = new Map<string, string>();
-
   // Vẽ lại toàn bộ quân từ dữ liệu (engine là nguồn sự thật từ GĐ1)
   function syncPiecesInternal(
     pieces: readonly {
@@ -378,11 +379,9 @@ export function buildBoard(board: HTMLElement): BoardView {
       exhausted?: boolean;
       frozen?: boolean;
       rooted?: boolean;
-      form?: string;
       guarded?: boolean;
     }[],
   ): void {
-    formAtPos.clear();
     for (const row of cells) {
       for (const cell of row) {
         cell.querySelectorAll(':scope > .tok').forEach((t) => t.remove());
@@ -393,21 +392,6 @@ export function buildBoard(board: HTMLElement): BoardView {
       const cell = cells[p.r]![p.c]!;
       cell.classList.add('occ');
       const tok = buildPiece(p.slug, p.side);
-      if (p.form) {
-        // v0.2: huy hiệu ký hiệu + nhãn hình biến hình trên token (giữ tới khi quân bị ăn)
-        formAtPos.set(posKey(p.c, p.r), p.form);
-        tok.classList.add('transformed');
-        const badge = formBadge(p.form);
-        const b = document.createElement('span');
-        b.className = 'tf-badge';
-        b.textContent = badge.glyph;
-        b.title = `Đã biến hình thành ${TRANSFORM_SHORT_NAMES[p.form] ?? p.form}`;
-        tok.appendChild(b);
-        const lab = document.createElement('span');
-        lab.className = 'tf-formlabel';
-        lab.textContent = badge.label;
-        tok.appendChild(lab);
-      }
       if (p.guarded) {
         // v0.2: khiên vàng — quân đang có BẢO HỘ PHƯỢNG (bất khả xâm phạm)
         const g = document.createElement('span');
@@ -594,7 +578,7 @@ export function buildBoard(board: HTMLElement): BoardView {
         selPos = { c, r };
         selSide = side;
         tok.classList.add('sel');
-        drawer.open(slug, side, { form: formAtPos.get(posKey(c, r)) });
+        drawer.open(slug, side);
         gameHooks.onSelectionChange?.({ c, r, slug, side });
         for (const t of gameHooks.targetsFor(c, r)) {
           targetKeys.add(posKey(t.c, t.r));
@@ -612,7 +596,7 @@ export function buildBoard(board: HTMLElement): BoardView {
       }
       // Quân không thuộc lượt đi: chỉ mở drawer xem thông tin, giữ nguyên lựa chọn đi hiện tại
       if (slug && (side === 'm' || side === 'o')) {
-        drawer.open(slug, side, { form: formAtPos.get(posKey(c, r)) });
+        drawer.open(slug, side);
       }
       return;
     }
@@ -627,7 +611,7 @@ export function buildBoard(board: HTMLElement): BoardView {
     sel = tok;
     tok.classList.add('sel');
     if (slug && (side === 'm' || side === 'o')) {
-      drawer.open(slug, side, { form: formAtPos.get(posKey(c, r)) });
+      drawer.open(slug, side);
     }
     for (const [dr, dc] of [
       [1, 0],
@@ -1006,19 +990,27 @@ export function buildBoard(board: HTMLElement): BoardView {
     }
   }
 
-  // Chớp vàng kim khi biến hình (UI_SPEC §6): vòng sáng vàng quanh token +
-  // nhãn tên hình dạng ("Mã", "Xe"…) hiện tạm trên token rồi tự tắt.
-  function flashTransformImpl(c: number, r: number, label: string): void {
+  // Chớp vàng kim khi biến hình (UI_SPEC §6 + v0.2.1): vòng sáng vàng quanh
+  // token + HUY HIỆU ký hiệu và NHÃN của hình vừa biến thành hiện THOÁNG QUA
+  // trên token (~1,2s, cùng lúc với thông báo biến hình của game.ts) rồi tự
+  // gỡ — sau đó token trở lại nguyên dạng quân thú, không mang nhãn bền.
+  function flashTransformImpl(c: number, r: number, form: string): void {
     const tok = cells[r]![c]!.querySelector(':scope > .tok') as HTMLElement | null;
     if (!tok) return;
+    const badge = formBadge(form);
     tok.classList.add('tf-flash');
-    const tag = document.createElement('span');
-    tag.className = 'tf-tag';
-    tag.textContent = label;
-    tok.appendChild(tag);
+    const b = document.createElement('span');
+    b.className = 'tf-badge';
+    b.textContent = badge.glyph;
+    tok.appendChild(b);
+    const lab = document.createElement('span');
+    lab.className = 'tf-formlabel';
+    lab.textContent = badge.label;
+    tok.appendChild(lab);
     setTimeout(() => {
       tok.classList.remove('tf-flash');
-      tag.remove();
+      b.remove();
+      lab.remove();
     }, 1200);
   }
 

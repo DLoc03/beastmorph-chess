@@ -61,12 +61,14 @@ export function isProtectedByAura(state: GameState, piece: PieceState): boolean 
 }
 
 /**
- * Bảo hộ Phượng (v0.2): quân này có đang được Phượng hoàng bảo hộ không —
- * không thể bị ăn và miễn nhiễm tiêu diệt diện rộng khi `state.ply <= guardedThroughPly`
- * (bảo hộ kéo dài tới hết lượt kế tiếp của chủ quân sau lượt hồi sinh).
+ * Bảo hộ Phượng (v0.2.1): quân này có đang được Phượng hoàng bảo hộ không —
+ * không thể bị ăn và miễn nhiễm tiêu diệt diện rộng. Bảo hộ KHÔNG tính theo
+ * thời gian: còn hiệu lực chừng nào chính con Phượng đã hồi sinh quân này
+ * (piece.guardedById) còn trên bàn; Phượng rời bàn là mất ngay.
  */
 export function isPhoenixGuarded(state: GameState, piece: PieceState): boolean {
-  return piece.guardedThroughPly !== undefined && state.ply <= piece.guardedThroughPly;
+  if (piece.guardedById === undefined) return false;
+  return state.pieces.some((p) => p.id === piece.guardedById);
 }
 
 /**

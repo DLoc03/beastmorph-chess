@@ -22,6 +22,9 @@
   <button id="newGameBtn" class="iconbtn wide primary" type="button" title="Mở màn hình ván mới"><i data-lucide="swords"></i><span>Ván mới</span></button>
 </header>
 
+<!-- Hàng HUD (v0.2.1): desktop ≥1024px bảng ⚡/🔮 và thanh thần thú CÙNG MỘT HÀNG;
+     mobile xếp dọc như v0.2 -->
+<div id="hudRow">
 <!-- Thanh năng lượng ⚡ + linh khí 🔮 2 phe (chế độ Beastmorph) -->
 <div id="energyPanel" hidden>
 <div class="erow o"><span class="elab">⚡ Đỏ</span><div class="ebar" id="ebarO"></div><span class="enum" id="enumO">0/9</span></div>
@@ -35,19 +38,14 @@
 <div class="lgt" id="legendTitle">THẦN THÚ — LƯỢT XANH</div>
 <div id="legendSlots"></div>
 </div>
+</div>
 
-<div id="logpanel"><button id="logToggle" aria-expanded="true">Nhật ký nước đi</button><ol id="movelog"></ol></div>
-
-<div id="stage"><div id="persp"><div id="tilt" class="board-tilt"><div id="board"><span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span><div class="scan"></div></div></div></div></div>
-<canvas id="fx" aria-hidden="true"></canvas><div id="flash"></div>
-<!-- Toast lý do: hiện khi nước đi không khả dụng, tự tắt ~3 giây -->
-<div id="toast" hidden><i data-lucide="triangle-alert"></i><span id="toastText"></span></div>
-<!-- Thông báo biến hình giữa bàn -->
-<div id="tfbanner" hidden><i data-lucide="sparkles"></i><span id="tfbText"></span></div>
-<div id="sbanner" aria-live="polite"><div class="k">TRIỆU HỒI THẦN THÚ</div><div class="n" id="sbName"></div><div class="d" id="sbInfo"></div></div>
-<div id="banner" hidden><div class="bk">KẾT THÚC VÁN</div><div class="bn" id="bannerTitle"></div><div class="bd" id="bannerReason"></div><button id="bannerNew">Ván mới</button></div>
-
-<!-- Thanh thao tác dưới bàn -->
+<!-- Khu chính (v0.2.1): desktop ≥1024px thành 3 vùng — cột trái (tác vụ + gợi ý
+     biến hình + nhật ký) | bàn cờ | drawer (fixed như cũ). Mobile: gợi ý ngay
+     dưới thanh thần thú, bàn, rồi tác vụ + nhật ký ở dưới bàn như v0.2. -->
+<div id="mainRow">
+<aside id="leftCol">
+<!-- Thanh thao tác (dưới bàn ở mobile, cột trái ở desktop) -->
 <div id="boardbar">
   <button id="tfBtn" type="button" disabled>Biến hình</button>
   <button id="convertBtn" type="button" disabled title="Đổi 2 năng lượng lấy 1 linh khí — thao tác miễn phí, không tốn lượt">Đổi 2⚡ → 1🔮</button>
@@ -57,6 +55,23 @@
   <button id="scanBtn" type="button" aria-pressed="true" title="Bật/tắt quét sáng hologram của địa hình">Quét sáng: bật</button>
   <button id="glowBtn" type="button" aria-pressed="false" title="Bật/tắt phát sáng quanh hình thú">Phát sáng thú: tắt</button>
 </div>
+<!-- Dải gợi ý biến hình (v0.2.1): quân của phe tới lượt biến hình được -->
+<div id="tfHints" hidden>
+<div class="tfh-title">GỢI Ý BIẾN HÌNH — LƯỢT <span id="tfHintSide">XANH</span></div>
+<div id="tfHintList"></div>
+</div>
+<div id="logpanel"><button id="logToggle" aria-expanded="true">Nhật ký nước đi</button><ol id="movelog"></ol></div>
+</aside>
+<div id="stage"><div id="persp"><div id="tilt" class="board-tilt"><div id="board"><span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span><div class="scan"></div></div></div></div></div>
+</div>
+<canvas id="fx" aria-hidden="true"></canvas><div id="flash"></div>
+<!-- Toast lý do: hiện khi nước đi không khả dụng, tự tắt ~3 giây -->
+<div id="toast" hidden><i data-lucide="triangle-alert"></i><span id="toastText"></span></div>
+<!-- Thông báo biến hình giữa bàn -->
+<div id="tfbanner" hidden><i data-lucide="sparkles"></i><span id="tfbText"></span></div>
+<div id="sbanner" aria-live="polite"><div class="k">TRIỆU HỒI THẦN THÚ</div><div class="n" id="sbName"></div><div class="d" id="sbInfo"></div></div>
+<div id="banner" hidden><div class="bk">KẾT THÚC VÁN</div><div class="bn" id="bannerTitle"></div><div class="bd" id="bannerReason"></div><button id="bannerNew">Ván mới</button></div>
+
 <div id="tfmenu" hidden></div>
 <div id="skillbar" hidden></div>
 <div id="summonbar" hidden></div>

@@ -84,6 +84,14 @@ const SKILL_LABELS: Record<string, string> = {
 
 const BRANCH_LABEL: Record<string, string> = { L: 'Trái', R: 'Phải' };
 
+/** v0.2.1: nhãn hướng phun lửa đường thẳng theo vector hướng (khóa "dc,dr"). */
+const FIRE_DIR_LABEL: Record<string, string> = {
+  '0,-1': '↑ lên',
+  '0,1': '↓ xuống',
+  '-1,0': '← trái',
+  '1,0': '→ phải',
+};
+
 /** Mốc năng lượng thấp nhất để biến hình (mốc rẻ nhất trong transform.tiers). */
 const MIN_TF_COST = Math.min(...Object.values(rules.transform.tiers).map((t) => t.cost));
 /** Tên ngắn của hình dạng để hiện trên token + nhật ký: "Mã (cờ vua)" → "Mã". */
@@ -137,6 +145,9 @@ export function createGame(view: BoardView): GameController {
   const sndBtn = $('sndBtn') as HTMLButtonElement | null;
   const toastEl = $('toast');
   const toastText = $('toastText');
+  const tfHintsEl = $('tfHints');
+  const tfHintList = $('tfHintList');
+  const tfHintSide = $('tfHintSide');
   const tfbEl = $('tfbanner');
   const tfbText = $('tfbText');
 
@@ -224,8 +235,11 @@ export function createGame(view: BoardView): GameController {
     reviveSpecies: string | null;
     spawnAt: Pos | null;
   } | null = null;
-  /** Hình biến hình mỗi quân đang mang (id quân → khóa hình) — cho huy hiệu token. */
-  const formByPieceId = new Map<string, string>();
+  /**
+   * v0.2.1: vị trí Rồng đang mở LỰA CHỌN CHẾ ĐỘ phun lửa trong thanh kỹ năng
+   * (chưa chọn chế độ thì chỉ hiện nút "Phun lửa"); null = chưa mở lựa chọn.
+   */
+  let fireChoice: Pos | null = null;
   /** Khóa ván đã phát tiếng thắng/thua (tránh phát lại mỗi lần render). */
   let endSoundKey: string | null = null;
 
@@ -597,8 +611,46 @@ export function createGame(view: BoardView): GameController {
             b.addEventListener('click', () => void doSkill(a));
             skillbar.appendChild(b);
           }
+        } else if (skill === 'phun-lua' && fireChoice && fireChoice.c === p.c && fireChoice.r === p.r) {
+          // v0.2.1: đang mở LỰA CHỌN CHẾ ĐỘ phun lửa — Vây quanh hoặc Đường
+          // thẳng theo 1 trong 4 hướng; chọn xong mới phun (vẫn chỉ 1 lần dùng).
+          const hint = document.createElement('span');
+          hint.className = 'sk-hint';
+          hint.textContent = 'Phun lửa — chọn chế độ:';
+          skillbar.appendChild(hint);
+          for (const a of list) {
+            const b = document.createElement('button');
+            b.dataset.skill = skill;
+            if (a.mode === 'duong-thang' && a.dir) {
+              b.dataset.fireMode = 'duong-thang';
+              b.dataset.fireDir = `${a.dir.c},${a.dir.r}`;
+              b.textContent = `Đường thẳng ${FIRE_DIR_LABEL[`${a.dir.c},${a.dir.r}`] ?? ''} (4 ô)`;
+            } else {
+              b.dataset.fireMode = 'vung-quanh';
+              b.textContent = 'Vây quanh (8 ô)';
+            }
+            b.addEventListener('click', () => void doSkill(a));
+            skillbar.appendChild(b);
+          }
+          const cancel = document.createElement('button');
+          cancel.textContent = 'Hủy';
+          cancel.addEventListener('click', () => {
+            fireChoice = null;
+            renderSkillbar();
+          });
+          skillbar.appendChild(cancel);
+        } else if (skill === 'phun-lua') {
+          // v0.2.1: bấm nút Phun lửa → mở lựa chọn 2 chế độ (chưa phun ngay)
+          const b = document.createElement('button');
+          b.dataset.skill = skill;
+          b.textContent = `${label} (1 lần)`;
+          b.addEventListener('click', () => {
+            fireChoice = { c: p.c, r: p.r };
+            renderSkillbar();
+          });
+          skillbar.appendChild(b);
         } else {
-          // phun-lua / dang-nuoc: hành động không cần chọn đích — bấm là dùng
+          // dang-nuoc: hành động không cần chọn đích — bấm là dùng
           const b = document.createElement('button');
           b.dataset.skill = skill;
           b.textContent = `${label} (1 lần)`;
@@ -633,6 +685,69 @@ export function createGame(view: BoardView): GameController {
     refreshConvertBtn();
     renderLegendBar();
     renderSkillbar();
+    renderTfHints();
+  }
+
+  /**
+   * v0.2.1 — DẢI GỢI Ý BIẾN HÌNH: liệt kê các quân của phe đang tới lượt có ít
+   * nhất một nước biến hình hợp lệ (đủ ⚡ + có ô đích, lấy thẳng từ
+   * legalActions), mỗi mục "Tên quân → các hình đủ ⚡" xếp theo giá ⚡ tăng
+   * dần. Bấm một mục → chọn quân đó trên bàn và mở menu Biến hình.
+   * Chế độ Cổ điển: ẩn toàn bộ dải. Không quân nào biến hình được: hiện dòng
+   * mờ "Chưa có quân nào đủ ⚡ để biến hình".
+   */
+  function renderTfHints(): void {
+    if (!tfHintsEl || !tfHintList) return;
+    if (state.mode !== 'beastmorph') {
+      tfHintsEl.hidden = true;
+      return;
+    }
+    tfHintsEl.hidden = false;
+    if (tfHintSide) tfHintSide.textContent = SIDE_LABEL[state.turn].toUpperCase();
+    const byPiece = new Map<string, { piece: PieceState; forms: string[] }>();
+    for (const a of legalActions(state)) {
+      if (a.type !== 'transform') continue;
+      const p = pieceAt(state, a.from.c, a.from.r);
+      if (!p) continue;
+      const entry = byPiece.get(p.id) ?? { piece: p, forms: [] };
+      if (!entry.forms.includes(a.form)) entry.forms.push(a.form);
+      byPiece.set(p.id, entry);
+    }
+    tfHintList.innerHTML = '';
+    const entries = [...byPiece.values()];
+    if (entries.length === 0) {
+      const d = document.createElement('div');
+      d.className = 'tfh-none';
+      d.textContent = 'Chưa có quân nào đủ ⚡ để biến hình';
+      tfHintList.appendChild(d);
+      return;
+    }
+    for (const { piece, forms } of entries) {
+      forms.sort(
+        (x, y) =>
+          (rules.transform.tiers[x]?.cost ?? 99) - (rules.transform.tiers[y]?.cost ?? 99),
+      );
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tfh-item';
+      b.dataset.c = String(piece.c);
+      b.dataset.r = String(piece.r);
+      const name = document.createElement('b');
+      name.textContent = pieceName(piece.slug);
+      const arr = document.createElement('span');
+      arr.textContent = ` → ${forms.map(formShortName).join(', ')}`;
+      b.append(name, arr);
+      b.addEventListener('click', () => {
+        if (animating || state.winner) return;
+        const tok = view.cells[piece.r]?.[piece.c]?.querySelector('.tok') as
+          | HTMLElement
+          | null;
+        if (!tok) return;
+        tok.click(); // chọn quân (hooks onSelectionChange cập nhật `selected`)
+        openTfMenu();
+      });
+      tfHintList.appendChild(b);
+    }
   }
 
   function renderLog(): void {
@@ -669,11 +784,6 @@ export function createGame(view: BoardView): GameController {
   }
 
   function syncBoard(): void {
-    // Dọn huy hiệu của quân đã rời bàn
-    const alive = new Set(state.pieces.map((p) => p.id));
-    for (const id of [...formByPieceId.keys()]) {
-      if (!alive.has(id)) formByPieceId.delete(id);
-    }
     view.syncPieces(
       state.pieces.map((p) => ({
         slug: p.slug,
@@ -683,7 +793,6 @@ export function createGame(view: BoardView): GameController {
         exhausted: state.exhausted.includes(p.id),
         frozen: (state.frozenTurns[p.id] ?? 0) > 0,
         rooted: state.rooted.includes(p.id),
-        form: formByPieceId.get(p.id),
         guarded: isPhoenixGuarded(state, p),
       })),
     );
@@ -816,6 +925,7 @@ export function createGame(view: BoardView): GameController {
   function resetInteraction(): void {
     targeting = null;
     summonFlow = null;
+    fireChoice = null;
     if (summonbar) summonbar.hidden = true;
     selected = null;
     tfForm = null;
@@ -840,7 +950,6 @@ export function createGame(view: BoardView): GameController {
     moveNo = 0;
     moveMarks = [];
     animating = false;
-    formByPieceId.clear();
     endSoundKey = null;
     resetInteraction();
     syncBoard();
@@ -886,7 +995,6 @@ export function createGame(view: BoardView): GameController {
     moveNo = 0;
     moveMarks = [];
     animating = false;
-    formByPieceId.clear();
     // Nạp state dev/test: không phát tiếng thắng/thua cho ván đã kết thúc sẵn
     endSoundKey = state.winner ? `${state.winner.winner}:${state.ply}` : null;
     resetInteraction();
@@ -984,8 +1092,6 @@ export function createGame(view: BoardView): GameController {
     animating = true;
     if (recordHistory) pushHistory();
     state = next;
-    // v0.2: quân mang hình vừa biến — huy hiệu ở lại trên token tới khi quân bị ăn
-    formByPieceId.set(moving.id, form);
     logLine(
       `${SIDE_LABEL[moving.side]} · ${pieceName(moving.slug)} ` +
         `biến hình ${formShortName(form)} (${from.c},${from.r}) → (${to.c},${to.r})` +
@@ -998,8 +1104,10 @@ export function createGame(view: BoardView): GameController {
     audio.play('transformation');
     await view.animateMove(from, to);
     syncBoard();
-    // Chớp vàng kim quanh token vừa biến hình (huy hiệu hình nằm cố định qua syncBoard)
-    view.flashTransform(to.c, to.r, formShortName(form));
+    // v0.2.1: huy hiệu + nhãn hình chỉ hiện THOÁNG QUA (~1,2s) cùng thông báo
+    // biến hình rồi token trở lại nguyên dạng thú (chỉ còn kiệt sức như cũ) —
+    // KHÔNG còn huy hiệu bền trên token như v0.2.
+    view.flashTransform(to.c, to.r, form);
     animating = false;
     renderHud();
     renderBanner();
@@ -1042,6 +1150,7 @@ export function createGame(view: BoardView): GameController {
 
   async function doSkill(action: SkillAction, recordHistory = true): Promise<void> {
     if (animating || state.winner) return;
+    fireChoice = null; // đã chốt kỹ năng — đóng lựa chọn chế độ phun lửa nếu đang mở
     const before = state;
     const legend = pieceAt(state, action.at.c, action.at.r);
     if (!legend) return;
@@ -1066,7 +1175,11 @@ export function createGame(view: BoardView): GameController {
         ? ` nhánh ${BRANCH_LABEL[action.branch]}`
         : action.skill === 'dang-nuoc' && action.branch
           ? ` nhánh ${BRANCH_LABEL[action.branch]}`
-          : '';
+          : action.skill === 'phun-lua'
+            ? action.mode === 'duong-thang' && action.dir
+              ? ` (đường thẳng hướng ${FIRE_DIR_LABEL[`${action.dir.c},${action.dir.r}`] ?? ''})`
+              : ' (vây quanh)'
+            : '';
     const goneText =
       gone.length > 0
         ? ` — tiêu diệt ${gone.map((p) => pieceName(p.slug)).join(', ')}`
@@ -1275,6 +1388,7 @@ export function createGame(view: BoardView): GameController {
       selected = sel;
       // Đổi/bỏ lựa chọn quân → hủy chế độ chọn hình (bàn đã tự khôi phục ô đi thường)
       tfForm = null;
+      fireChoice = null;
       closeTfMenu();
       refreshTfBtn();
       renderSkillbar();
@@ -1308,7 +1422,13 @@ export function createGame(view: BoardView): GameController {
     },
     onPieceBlocked: (c, r) => {
       const p = pieceAt(state, c, r);
-      if (p && p.side === state.turn && !state.winner) showToast(blockedReason(p));
+      if (!p || p.side !== state.turn || state.winner) return;
+      // Quân không có nước đi thường nhưng BIẾN HÌNH được thì không báo "bị
+      // chặn" — người chơi vẫn còn đường biến hình (dải gợi ý/mục 5 dẫn tới).
+      const hasTf = legalActions(state).some(
+        (a) => a.type === 'transform' && a.from.c === c && a.from.r === r,
+      );
+      if (!hasTf) showToast(blockedReason(p));
     },
     onTargetRejected: (from, c, r) => {
       const attacker = pieceAt(state, from.c, from.r);
