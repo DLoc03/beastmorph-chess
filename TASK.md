@@ -238,5 +238,4 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
       thần thú thu nhỏ (30px); mobile giữ nguyên.
 - [x] VERSION/package/lock/rules.json → 0.2.1; CHANGELOG [0.2.1]; README
       cập nhật 2 điểm luật (bảo hộ Phượng, lửa Rồng 2 chế độ).
-- [ ] Push GitHub + phát hành v0.2.1 — chờ chủ dự án duyệt (đợt này chỉ làm
-      local, không push).
+- [x] Push GitHub + phát hành v0.2.1 — XONG 2026-12-04: commit e1effed, CI #9 + Deploy #6 success, trang live đã kiểm chứng (hàng HUD chung + cột trái), Release https://github.com/DLoc03/beastmorph-chess/releases/tag/v0.2.1 (tag trỏ đúng e1effed).
