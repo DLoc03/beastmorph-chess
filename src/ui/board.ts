@@ -27,7 +27,11 @@ import {
   type Side,
 } from './rules';
 import { createPieceDrawer, type PieceDrawer } from './drawer';
-import { TRANSFORM_GLYPHS, TRANSFORM_SHORT_NAMES } from './pieceInfo';
+import {
+  TRANSFORM_GLYPHS,
+  TRANSFORM_SHORT_NAMES,
+  formArtSrc,
+} from './pieceInfo';
 
 /** Huy hiệu hình biến hình trên token: ký hiệu + nhãn ngắn của hình đích. */
 export function formBadge(form: string): { glyph: string; label: string } {
@@ -222,7 +226,11 @@ export interface BoardView {
       exhausted?: boolean;
       frozen?: boolean;
       rooted?: boolean;
-      /** v0.2: hình biến hình quân đang mang (huy hiệu + nhãn trên token). */
+      /**
+       * Hình biến hình quân đang mang. v0.5.1 (E3): figure hiện ĐÚNG hình
+       * quân đích (nếu hình đó có thiết kế riêng) — game.ts chỉ truyền khi
+       * quân còn trong thời gian biến hình/kiệt sức.
+       */
       form?: string;
       /** v0.2: quân đang có BẢO HỘ PHƯỢNG (khiên vàng trên token — v0.3: khiên TO + vòng sáng). */
       guarded?: boolean;
@@ -452,6 +460,7 @@ export function buildBoard(board: HTMLElement): BoardView {
       rooted?: boolean;
       guarded?: boolean;
       auraProtected?: boolean;
+      form?: string;
     }[],
   ): void {
     // E2 (v0.5): chụp lại các THẦN THÚ đang sống trên DOM TRƯỚC khi xóa —
@@ -491,6 +500,36 @@ export function buildBoard(board: HTMLElement): BoardView {
       cell.classList.add('occ');
       const tok = buildPiece(p.slug, p.side);
       applyArtView(tok);
+      if (p.form) {
+        // v0.5.1 (E3): quân đang mang hình biến hình → figure hiện ĐÚNG hình
+        // quân đích đã duyệt (1 mặt, nền trong suốt) trong suốt thời gian
+        // biến hình; game.ts chỉ truyền `form` khi quân còn kiệt sức nên
+        // hết kiệt sức là figure tự trở lại hình thú ở lần sync kế. Hình
+        // chưa có thiết kế riêng ('alfil', 'kim' legacy) → formArtSrc trả
+        // null → giữ nguyên hình thú + chỉ dấu như trước v0.5.1. Phân biệt
+        // phe giữ nguyên qua class fig theo phe (glow) + màu token.
+        const art = formArtSrc(p.form);
+        const img = tok.querySelector('.fig img') as HTMLImageElement | null;
+        if (art && img) {
+          tok.classList.add('in-form');
+          img.classList.add('form-art');
+          img.alt = formBadge(p.form).label;
+          // Phòng hờ: file hình đích lỗi/404 (vd chưa kịp tải lên repo) →
+          // quay về đúng ảnh thú theo góc nhìn hiện tại, không để ô trống.
+          const animalSrc = img.getAttribute('src') ?? '';
+          img.addEventListener(
+            'error',
+            () => {
+              img.classList.remove('form-art');
+              tok.classList.remove('in-form');
+              if (img.getAttribute('src') !== animalSrc)
+                img.setAttribute('src', animalSrc);
+            },
+            { once: true },
+          );
+          img.setAttribute('src', art);
+        }
+      }
       if (p.auraProtected) {
         // v0.3: vòng sáng dưới token — quân đang được HÀO QUANG RÙA bảo vệ tuyệt đối
         tok.classList.add('aura-prot');
@@ -1239,8 +1278,22 @@ export function buildBoard(board: HTMLElement): BoardView {
   // trên token (~1,2s, cùng lúc với thông báo biến hình của game.ts) rồi tự
   // gỡ — sau đó token trở lại nguyên dạng quân thú, không mang nhãn bền.
   function flashTransformImpl(c: number, r: number, form: string): void {
-    const tok = cells[r]![c]!.querySelector(':scope > .tok') as HTMLElement | null;
+    const cell = cells[r]![c]!;
+    const tok = cell.querySelector(':scope > .tok') as HTMLElement | null;
     if (!tok) return;
+    // v0.5.1 (E3): hiệu ứng BIẾN HÌNH ngắn (~0,75s) ngay tại ô — chớp sáng +
+    // hai vòng năng lượng hologram bung ra — để ĐỐI THỦ kịp nhận ra có quân
+    // vừa biến hình, chạy cùng thông báo biến hình của game.ts. Gắn vào Ô
+    // (không gắn vào token) để không bị lần sync kế xóa giữa chừng; tôn
+    // trọng prefers-reduced-motion (bỏ qua hẳn, huy hiệu/nhãn vẫn hiện).
+    if (!prefersReduced()) {
+      const burst = document.createElement('div');
+      burst.className = 'tf-burst';
+      burst.setAttribute('aria-hidden', 'true');
+      burst.innerHTML = '<span class="ring r1"></span><span class="ring r2"></span><span class="flash"></span>';
+      cell.appendChild(burst);
+      setTimeout(() => burst.remove(), 850);
+    }
     const badge = formBadge(form);
     tok.classList.add('tf-flash');
     const b = document.createElement('span');

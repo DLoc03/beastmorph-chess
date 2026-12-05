@@ -419,3 +419,37 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
 - [x] Worker beastmorph-online bundle + deploy lại; E2E online
       production PASS; VERSION/package/lock/rules.json → 0.5.0;
       CHANGELOG [0.5.0].
+
+## v0.5.1 — E3: hình quân đích thật + hiệu ứng biến hình — 2026-12-05
+
+- [x] Tối ưu 11 hình thiết kế đã duyệt (PNG trong suốt ở
+      beastmorph-form-designs/transparent) → WebP 512px, 41–132 KB/hình,
+      đặt ở public/assets/forms/ (xe, tuong-vua, ma, vua, tot-vua, phao,
+      tuong-tuong, si, tot-tuong, dam, huong-xa).
+- [x] Ánh xạ form → hình đích ở pieceInfo.TRANSFORM_ART + formArtSrc();
+      Alfil (tạm thêm) và Kim (legacy) KHÔNG có thiết kế → null → giữ
+      hiển thị hình thú như trước.
+- [x] board.syncPieces nhận `form`: figure thay bằng hình quân đích
+      (class in-form/form-art), token + glow theo phe giữ nguyên; CSS
+      chặn lật gương cho hình đích ở mọi góc nhìn (giữ đúng chữ Hán);
+      ảnh đích lỗi tải thì tự quay về ảnh thú.
+- [x] game.ts: bản đồ trình diễn lastFormByPieceId ghi ở doTransform
+      (đủ cả 3 đường: người chơi, bot, snapshot online); syncBoard chỉ
+      truyền form khi quân còn trong state.exhausted → figure giữ hình
+      đích suốt kiệt sức, hết kiệt sức tự về hình thú; start/loadState
+      dọn bản đồ.
+- [x] Hiệu ứng biến hình: flashTransform thêm .tf-burst (chớp sáng +
+      2 vòng năng lượng ~0,75s tại ô đích), tôn trọng
+      prefers-reduced-motion; huy hiệu + nhãn thoáng qua và thông báo
+      biến hình giữ nguyên.
+- [x] Test: 306/306 PASS (thêm tests/v051.test.ts — 10 test: ánh xạ,
+      figure theo trạng thái ở board, luồng game thật Xe/Mã qua UI);
+      typecheck chính + worker sạch; build PASS.
+- [x] Kiểm chứng trình duyệt thật (bản build local, Playwright lái UI):
+      v051-transform-xe.png (hình Xe sau biến hình),
+      v051-exhausted-xe.png (còn kiệt sức — vẫn hình Xe + huy hiệu z),
+      v051-transform-ma.png (hình Mã + băng rôn), v051-transform-burst.png
+      + v051-transform-burst-crop.png (vòng năng lượng tại ô đích).
+- [x] VERSION/package/lock/rules.json → 0.5.1; CHANGELOG [0.5.1].
+      File WebP là nhị phân — tải lên repo qua GitHub web UI (connector
+      push-files chỉ đẩy được file text).

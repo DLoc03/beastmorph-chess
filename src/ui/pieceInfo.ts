@@ -174,6 +174,34 @@ export function captureNotes(slug: string): string[] {
   return notes;
 }
 
+/**
+ * v0.5.1 (E3): hình HOLOGRAM của quân ĐÍCH cho từng hình biến hình — bộ
+ * thiết kế đã được chủ dự án duyệt (mỗi quân 1 mặt, nền trong suốt, WebP ở
+ * public/assets/forms/). Khóa là khóa hình trong rules.transform.tiers,
+ * giá trị là tên file (không đuôi). Hình KHÔNG có thiết kế riêng thì vắng
+ * mặt ở đây: 'alfil' (tạm thêm ở v0.5, chủ đích chưa thiết kế) và 'kim'
+ * (legacy) → quân giữ nguyên hiển thị hình thú như trước v0.5.1.
+ */
+export const TRANSFORM_ART: Record<string, string> = {
+  'tot-vua': 'tot-vua',
+  tot: 'tot-tuong',
+  si: 'si',
+  dam: 'dam',
+  vua: 'vua',
+  'tuong-tuong': 'tuong-tuong',
+  'ma-co-vua': 'ma',
+  'huong-xa': 'huong-xa',
+  tuong_CONFIRM: 'tuong-vua',
+  xe: 'xe',
+  phao: 'phao',
+};
+
+/** Đường dẫn hình quân đích của `form`, hoặc null nếu hình đó chưa có thiết kế riêng. */
+export function formArtSrc(form: string): string | null {
+  const file = TRANSFORM_ART[form];
+  return file ? `assets/forms/${file}.webp` : null;
+}
+
 /** Đường dẫn ảnh linh thú đúng phe, cùng quy tắc createPiece()/legendPiece() trong board.ts. */
 export function pieceImage(slug: string, side: Side, legend: boolean): string {
   const view = side === 'o' ? 'front' : 'back';

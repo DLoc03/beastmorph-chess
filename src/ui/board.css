@@ -244,6 +244,27 @@ button:disabled{opacity:.45;cursor:not-allowed}
   background:rgba(4,14,22,.92);border:1px solid rgba(255,215,106,.9);color:#ffd76a;
   font-size:12px;font-weight:700;line-height:16px;text-align:center;pointer-events:none}
 #board .tok.exhausted .fig{filter:brightness(.6) saturate(.5)}
+/* v0.5.1 (E3): hình quân ĐÍCH trên figure của quân đang biến hình. Thiết kế
+   duyệt 1 mặt duy nhất → TUYỆT ĐỐI không lật gương (chữ Hán trên quân cờ
+   tướng/Shogi sẽ bị ngược); ghi đè cả rule lật của spectral (.fig.o) lẫn
+   rule lật theo góc nhìn Đỏ (.view-o .fig.m). Phân biệt phe vẫn qua glow
+   theo class fig + màu token như quân thú. */
+#board .fig.o img.form-art{transform:none}
+#board.view-o .fig.m img.form-art{transform:none}
+/* v0.5.1 (E3): hiệu ứng biến hình ngắn tại ô — chớp sáng hologram + 2 vòng
+   năng lượng bung ra (~0,75s, board.ts tự gỡ phần tử sau 850ms). */
+#board .cell .tf-burst{position:absolute;inset:0;z-index:6;pointer-events:none;overflow:visible}
+#board .cell .tf-burst .flash{position:absolute;inset:8%;border-radius:50%;
+  background:radial-gradient(circle,rgba(190,245,255,.85) 0%,rgba(95,227,255,.35) 45%,rgba(95,227,255,0) 72%);
+  animation:tfburst-flash .75s ease-out both}
+#board .cell .tf-burst .ring{position:absolute;left:50%;top:50%;width:30%;aspect-ratio:1;border-radius:50%;
+  border:2px solid rgba(140,235,255,.9);box-shadow:0 0 12px rgba(95,227,255,.75),inset 0 0 8px rgba(95,227,255,.5);
+  transform:translate(-50%,-50%) scale(.4);opacity:0;animation:tfburst-ring .75s ease-out both}
+#board .cell .tf-burst .ring.r2{animation-delay:.12s;border-color:rgba(255,215,106,.85);
+  box-shadow:0 0 12px rgba(255,200,80,.7),inset 0 0 8px rgba(255,200,80,.45)}
+@keyframes tfburst-flash{0%{opacity:0;transform:scale(.55)}18%{opacity:1}100%{opacity:0;transform:scale(1.25)}}
+@keyframes tfburst-ring{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}22%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(2.6)}}
+@media(prefers-reduced-motion:reduce){#board .cell .tf-burst{display:none}}
 @media(prefers-reduced-motion:reduce){#board .tok.tf-flash{box-shadow:0 0 0 2px rgba(255,215,106,.7)!important}}
 
 /* ===== Triệu hồi bá chủ (GĐ3 — port nguyên khối FX của reference, #banner→#sbanner) ===== */

@@ -2,6 +2,49 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.5.1] — 2026-12-05
+
+**E3 — Hình quân đích thật khi biến hình + hiệu ứng biến hình:**
+
+1. **Figure hiện đúng hình quân đích:** quân đang trong thời gian biến
+   hình (kể cả khi **kiệt sức**) thì hình dựng đứng của nó là ĐÚNG hình
+   quân đích — biến thành Xe thì hiện hình Xe, thành Mã thì hiện hình
+   Mã… — theo bộ thiết kế hologram đã được chủ dự án duyệt (11 hình:
+   Xe, Tượng vua, Mã, Vua, Tốt vua, Pháo, Tượng tướng, Sĩ, Tốt tướng,
+   Đam, Hương Xa; mỗi quân **1 mặt**, nền trong suốt, tối ưu WebP
+   41–132 KB/hình ở `public/assets/forms/`). Hết kiệt sức (hết thời
+   gian biến hình) là figure tự trở lại hình thú gốc. Áp dụng ở cả 3
+   chế độ chơi (offline, vs bot, online — đối thủ biến hình cũng thấy
+   hình đích qua đường trình diễn snapshot).
+2. **Phân biệt phe giữ nguyên:** hình quân đích nằm trong cùng khung
+   figure theo phe (glow cyan/đỏ) + màu token theo phe như quân thú;
+   hình **không bị lật gương** ở bất kỳ góc nhìn nào (giữ đúng chữ Hán
+   trên các quân cờ tướng/Shogi — thiết kế duyệt 1 mặt).
+3. **Hiệu ứng biến hình ngắn:** ngay lúc một quân biến hình, tại ô
+   đích có chớp sáng hologram + hai vòng năng lượng bung ra (~0,75s)
+   chạy cùng thông báo biến hình và huy hiệu hình thoáng qua như cũ —
+   đối thủ kịp nhận ra có biến hình vừa xảy ra. Tôn trọng
+   `prefers-reduced-motion` (bỏ hiệu ứng, huy hiệu/nhãn vẫn hiện).
+4. **Ngoại lệ theo chủ đích:** **Alfil** (hình tạm thêm ở v0.5) và
+   **Kim** (legacy) chưa có thiết kế riêng → quân biến thành hai hình
+   này giữ nguyên hiển thị hình thú + chỉ dấu như trước v0.5.1.
+5. **Cách lắp:** engine không đổi (nước biến hình vẫn là tức thời) —
+   lớp trình diễn ghi lại hình vừa biến của từng quân và chỉ hiện hình
+   đích trong đúng khoảng quân còn kiệt sức (`state.exhausted`), nên
+   thời gian hiển thị khớp tuyệt đối với luật. Nếu file hình đích lỗi
+   tải, figure tự quay về ảnh thú (không để ô trống). Nạp lại trang/
+   reconnect giữa ván: quân đang kiệt sức hiện hình thú như trước
+   v0.5.1 cho tới khi hết kiệt sức (chỉ là hiển thị).
+6. **Kiểm chứng:** 306/306 test PASS (thêm 10 test ở
+   `tests/v051.test.ts`: ánh xạ 11 hình + Alfil/Kim → null, figure
+   theo trạng thái ở tầng board, và luồng game thật — Hổ biến hình Xe/
+   Mã qua UI, figure giữ hình đích qua lượt đối thủ, hết kiệt sức thì
+   về hình thú). Typecheck chính + worker sạch; build PASS. Kiểm
+   chứng trình duyệt thật trên bản build local (Playwright lái biến
+   hình qua UI): ảnh `v051-transform-xe.png`, `v051-exhausted-xe.png`,
+   `v051-transform-ma.png`, `v051-transform-burst(-crop).png` trong
+   thư mục ảnh kiểm chứng.
+
 ## [0.5.0] — 2026-12-05
 
 **Đợt cân bằng + mở rộng biến hình theo kế hoạch đã duyệt (PLAN-v050 mục H):**

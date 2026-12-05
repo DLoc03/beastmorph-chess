@@ -263,6 +263,17 @@ export function createGame(view: BoardView): GameController {
   let animating = false;
   let selected: { c: number; r: number; slug: string; side: Side } | null = null;
   let tfForm: string | null = null;
+  /**
+   * v0.5.1 (E3): id quân → hình biến hình gần nhất của nó, ghi ở lớp trình
+   * diễn mỗi khi một nước biến hình được áp (người chơi / bot / snapshot
+   * online đều qua doTransform). syncBoard chỉ hiện hình quân đích khi id
+   * còn nằm trong state.exhausted — đúng khoảng "biến hình + kiệt sức";
+   * hết kiệt sức là tự dọn mục và figure trở lại hình thú. Engine không
+   * lưu hình đang mang (nước biến hình là tức thời) nên đây là dữ liệu
+   * hiển thị thuần; nạp state từ ngoài (loadState/reconnect) thì bản đồ
+   * trống và quân kiệt sức hiện hình thú như trước v0.5.1.
+   */
+  const lastFormByPieceId = new Map<string, string>();
   /** Chế độ chọn đích đang mở (triệu hồi / kỹ năng cần chọn ô): ô → hành động hoặc bước tiếp. */
   let targeting: { map: Map<string, Action | (() => void)> } | null = null;
   /** Luồng triệu hồi Phượng nhiều bước (chọn hồi sinh → ô đáp → ô đặt quân hồi sinh). */
@@ -1068,17 +1079,27 @@ export function createGame(view: BoardView): GameController {
 
   function syncBoard(): void {
     view.syncPieces(
-      state.pieces.map((p) => ({
-        slug: p.slug,
-        side: p.side,
-        c: p.c,
-        r: p.r,
-        exhausted: state.exhausted.includes(p.id),
-        frozen: (state.frozenTurns[p.id] ?? 0) > 0,
-        rooted: state.rooted.includes(p.id),
-        guarded: isPhoenixGuarded(state, p),
-        auraProtected: isProtectedByAura(state, p),
-      })),
+      state.pieces.map((p) => {
+        // v0.5.1 (E3): figure hiện hình quân đích trong đúng khoảng quân
+        // còn kiệt sức sau nước biến hình; ngoài khoảng đó thì dọn bản đồ
+        // (tự lành khi hoàn tác / quân bị ăn) và hiện hình thú.
+        const form = state.exhausted.includes(p.id)
+          ? lastFormByPieceId.get(p.id)
+          : undefined;
+        if (form === undefined) lastFormByPieceId.delete(p.id);
+        return {
+          slug: p.slug,
+          side: p.side,
+          c: p.c,
+          r: p.r,
+          exhausted: state.exhausted.includes(p.id),
+          frozen: (state.frozenTurns[p.id] ?? 0) > 0,
+          rooted: state.rooted.includes(p.id),
+          guarded: isPhoenixGuarded(state, p),
+          auraProtected: isProtectedByAura(state, p),
+          form,
+        };
+      }),
     );
     view.setRiverFrozen('L', state.frozen.L);
     view.setRiverFrozen('R', state.frozen.R);
@@ -1257,6 +1278,7 @@ export function createGame(view: BoardView): GameController {
     moveNo = 0;
     moveMarks = [];
     animating = false;
+    lastFormByPieceId.clear(); // v0.5.1: ván mới — không còn quân nào đang mang hình
     endSoundKey = null;
     resetInteraction();
     syncBoard();
@@ -1303,6 +1325,7 @@ export function createGame(view: BoardView): GameController {
     moveNo = 0;
     moveMarks = [];
     animating = false;
+    lastFormByPieceId.clear(); // v0.5.1: state nạp từ ngoài không kèm lịch sử biến hình
     // Nạp state dev/test: không phát tiếng thắng/thua cho ván đã kết thúc sẵn
     endSoundKey = state.winner ? `${state.winner.winner}:${state.ply}` : null;
     resetInteraction();
@@ -1417,6 +1440,9 @@ export function createGame(view: BoardView): GameController {
     animating = true;
     if (recordHistory) pushHistory();
     state = next;
+    // v0.5.1 (E3): ghi hình vừa biến thành cho quân này — syncBoard ngay
+    // dưới sẽ dựng figure quân đích và giữ suốt thời gian kiệt sức.
+    lastFormByPieceId.set(moving.id, form);
     logLine(
       `${SIDE_LABEL[moving.side]} · ${pieceName(moving.slug)} ` +
         `biến hình ${formShortName(form)} (${from.c},${from.r}) → (${to.c},${to.r})` +
