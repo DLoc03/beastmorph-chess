@@ -2,6 +2,30 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.4.1] — 2026-12-05
+
+**Vá lỗi hiện diện online + khép kiểm chứng claim_timeout:**
+
+1. **Lỗi:** một người chơi đóng tab/rớt mạng thì đối thủ **không** nhận
+   được cập nhật mất kết nối — chấm hiện diện không tắt, nút **Nhận
+   thắng** không bao giờ hiện. Nguyên nhân: trong sự kiện đóng socket
+   của Durable Object, socket đang đóng vẫn còn được đếm là đang kết
+   nối nên máy chủ tưởng ghế vẫn còn người. Đã sửa ở `worker/worker.ts`
+   (loại socket đang đóng và mọi socket không còn OPEN khỏi phép đếm);
+   tái hiện bằng probe 2 client trước khi sửa và xác nhận hết lỗi sau
+   khi sửa, cả local lẫn production.
+2. **Kiểm chứng sống nút Nhận thắng** bằng
+   `scripts/e2e-claim-timeout-live.ts` (chờ thật 65 giây): nhận thắng
+   khi đối thủ còn kết nối → bị từ chối; chưa đủ 60 giây → bị từ chối;
+   sau 65 giây → thành công (`winner` = phe còn lại, `reason` timeout,
+   `state.winner` vẫn null). PASS trên production; E2E online tổng
+   (`scripts/e2e-online.ts`) chạy lại trên production: PASS toàn bộ.
+3. `scripts/deploy-worker.py`: tự thử lại không kèm migration khi
+   class Durable Object đã tồn tại (API trả lỗi 10074 ở mọi lần deploy
+   sau lần đầu tiên).
+4. Đồng bộ trường `version` trong `config/rules.json`: 0.3.0 → 0.4.0
+   (trong bản 0.4.0, theo ý chủ dự án) và → 0.4.1 ở bản này.
+
 ## [0.4.0] — 2026-12-05
 
 **Chế độ CHƠI ONLINE 2 NGƯỜI** — bản online đầu tiên, máy chủ là trọng tài:

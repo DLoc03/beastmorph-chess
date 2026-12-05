@@ -331,5 +331,27 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
 - [x] Push GitHub — XONG 2026-12-05: commit 1da7d66, CI #25 + Deploy
       #19 success, trang live đã kiểm chứng (màn hình mở đầu có thẻ
       "Chơi online"), Worker production đã chạy E2E PASS.
-- [ ] Phát hành Release v0.4.0 trên GitHub (tạo qua web UI như các bản
-      trước — connector MCP không có tool tạo release).
+- [x] Phát hành Release v0.4.0 trên GitHub — XONG 2026-12-05: tạo qua
+      web UI (connector MCP không có tool tạo release), tag trỏ đúng
+      7ac661e: https://github.com/DLoc03/beastmorph-chess/releases/tag/v0.4.0
+- [x] Đồng bộ trường "version" trong config/rules.json 0.3.0 → 0.4.0
+      theo ý chủ dự án — commit 2ff8108, 254/254 test vẫn PASS.
+
+## v0.4.1 — Vá lỗi hiện diện online + khép kiểm chứng claim_timeout — 2026-12-05
+
+- [x] BUG (phát hiện khi chạy kiểm chứng claim_timeout LIVE): người chơi
+      đóng tab/rớt mạng thì đối thủ KHÔNG nhận được cập nhật mất kết nối —
+      chấm hiện diện không tắt, nút Nhận thắng không bao giờ hiện. Nguyên
+      nhân ở worker/worker.ts: trong handler webSocketClose, socket ĐANG
+      đóng vẫn còn nằm trong ctx.getWebSockets(side) (readyState CLOSING)
+      nên phép đếm "ghế còn socket nào không" không bao giờ về 0. Đã sửa:
+      loại chính socket đang đóng + mọi socket không còn OPEN khỏi phép
+      đếm. Tái hiện và kiểm chứng bằng probe 2 client trước/sau khi sửa.
+- [x] E2E claim_timeout LIVE (scripts/e2e-claim-timeout-live.ts, chờ thật
+      65s): PASS cả local lẫn production — còn kết nối → từ chối; chưa đủ
+      60s → từ chối; quá 60s → result winner=phe còn lại, reason=timeout,
+      state.winner vẫn null. E2E online tổng chạy lại trên production sau
+      khi deploy bản vá: PASS toàn bộ.
+- [x] scripts/deploy-worker.py: tự thử lại KHÔNG kèm migration khi class
+      DO đã tồn tại (API trả lỗi 10074 ở mọi lần deploy sau lần đầu).
+- [x] VERSION/package/lock/rules.json → 0.4.1; CHANGELOG [0.4.1].

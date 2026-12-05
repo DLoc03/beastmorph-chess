@@ -222,8 +222,14 @@ export class Room {
     const side = attachment?.side;
     if (side !== 'm' && side !== 'o') return;
     // Chỉ đánh dấu mất kết nối khi ghế không còn socket nào khác (reconnect
-    // chớp nhoáng mở socket mới trước khi socket cũ đóng hẳn).
-    if (this.ctx.getWebSockets(side).length === 0) {
+    // chớp nhoáng mở socket mới trước khi socket cũ đóng hẳn). LƯU Ý: khi
+    // webSocketClose chạy, socket ĐANG đóng vẫn còn nằm trong getWebSockets
+    // (readyState CLOSING) — phải loại chính nó (và mọi socket không còn
+    // OPEN) khỏi phép đếm, nếu không presence không bao giờ tắt.
+    const remaining = this.ctx
+      .getWebSockets(side)
+      .filter((s) => s !== ws && s.readyState === 1);
+    if (remaining.length === 0) {
       this.core.setConnected(side, false, Date.now());
       await this.persist();
       this.broadcast();
