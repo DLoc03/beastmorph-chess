@@ -453,3 +453,24 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
 - [x] VERSION/package/lock/rules.json → 0.5.1; CHANGELOG [0.5.1].
       File WebP là nhị phân — tải lên repo qua GitHub web UI (connector
       push-files chỉ đẩy được file text).
+
+## v0.5.2 — Vá lỗi menu chọn biến hình bị header che (laptop) — 2026-12-05
+
+- [x] Nguyên nhân: `#tfmenu` z-index 8 < `#topbar` (header sticky)
+      z-index 30; menu neo bottom:96px, cao ~670px (12 hình) → trên
+      viewport 768px phần trên của menu (gồm Tốt vua — lựa chọn đầu
+      danh sách) chui dưới header, không bấm được.
+- [x] Sửa ở `src/ui/board.css` (chỉ CSS): z-index #tfmenu 8 → 36 (trên
+      header 30 + tfbanner 35; dưới toast 40, ngdlg 45, cẩm nang 50,
+      drag-ghost 60) + `max-height: calc(100dvh - 190px)` +
+      `overflow-y:auto` + `overscroll-behavior:contain` để menu cuộn
+      nội bộ trên màn hình thấp.
+- [x] Test: 306/306 PASS; typecheck chính + worker sạch; build PASS.
+- [x] Kiểm chứng trình duyệt thật (Playwright, build local): 1366×768
+      menu trọn dưới header (top y=94 > header bottom y=65),
+      elementFromPoint tại tâm nút Tốt vua = chính nút; 1280×720 menu
+      cuộn nội bộ (528/624px), Pháo (cuối danh sách) với tới được sau
+      khi cuộn; bấm thật Tốt vua → biến hình diễn ra (log + figure
+      hình Tốt + nhãn). Ảnh: v052-menu-1366x768.png,
+      v052-menu-1280x720.png, v052-transformed-tot-vua.png.
+- [x] VERSION/package/lock/rules.json → 0.5.2; CHANGELOG [0.5.2].

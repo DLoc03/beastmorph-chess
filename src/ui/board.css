@@ -221,8 +221,18 @@ button.hot{background:rgba(95,227,255,.28);border-color:#bff6ff;font-weight:700}
 .erow.o .ebar i.on{background:rgba(var(--op),.8);border-color:rgb(var(--op));box-shadow:0 0 6px rgba(var(--op),.85)}
 .erow .enum{font-size:13px;font-weight:700;color:#d8f6ff;width:36px}
 @media(max-width:760px){#energyPanel{left:10px;bottom:86px;padding:6px 8px}.ebar i{width:9px;height:12px}}
-/* Menu chọn hình biến hình: panel hologram viền vàng kim, nổi trên thanh điều khiển */
-#tfmenu{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:8;width:min(430px,94vw);
+/* Menu chọn hình biến hình: panel hologram viền vàng kim, nổi trên thanh điều khiển.
+   v0.5.2 — VÁ LỖI BỊ HEADER CHE TRÊN MÀN LAPTOP: trước đây z-index:8 THẤP HƠN
+   #topbar (header sticky, z-index:30) mà menu lại neo bottom + cao ~670px
+   (12 hình) → trên viewport thấp (768px) mép trên của menu chui xuống dưới
+   header, lựa chọn đầu danh sách (Tốt vua) bị che, không bấm được. Nay:
+   (1) z-index:36 — trên header (30) và tfbanner (35), vẫn dưới toast lý do
+   (40, phải luôn thấy khi bấm hình bị khóa ⚡), hộp thoại ván mới (45),
+   cẩm nang (50) và drag-ghost (60); (2) max-height + cuộn TRONG menu →
+   mép trên không bao giờ chạm header và mọi lựa chọn đều với tới được
+   trên màn hình thấp. */
+#tfmenu{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:36;width:min(430px,94vw);
+  max-height:calc(100vh - 190px);max-height:calc(100dvh - 190px);overflow-y:auto;overscroll-behavior:contain;
   padding:12px 14px;border:1px solid rgba(255,215,106,.65);border-radius:10px;
   background:rgba(4,14,22,.94);box-shadow:0 0 24px rgba(255,200,80,.3)}
 #tfmenu[hidden]{display:none}

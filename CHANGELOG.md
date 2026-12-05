@@ -2,6 +2,33 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.5.2] — 2026-12-05
+
+**Vá lỗi menu chọn biến hình bị header che trên màn hình laptop:**
+
+1. **Nguyên nhân:** menu chọn hình (`#tfmenu`) có z-index 8, THẤP HƠN
+   header sticky (`#topbar`, z-index 30); menu neo ở đáy và cao ~670px
+   (12 hình) nên trên viewport thấp (laptop 1366×768) phần trên của
+   menu — gồm lựa chọn đầu danh sách là **Tốt vua** — chui xuống dưới
+   header, không bấm được (chủ dự án gặp trực tiếp khi chơi thử).
+2. **Cách sửa (chỉ CSS ở `src/ui/board.css`; không đổi luật/engine,
+   màu sắc hay bố cục khác):** z-index của menu nâng lên **36** — trên
+   header (30) và băng rôn biến hình (35), vẫn dưới toast lý do (40,
+   phải luôn thấy khi bấm hình bị khóa ⚡), hộp thoại ván mới (45),
+   cẩm nang (50) và drag-ghost (60); thêm `max-height:
+   calc(100dvh - 190px)` + cuộn bên trong menu (`overflow-y:auto`,
+   `overscroll-behavior:contain`) → mép trên của menu không bao giờ
+   chạm header và mọi lựa chọn đều với tới được trên màn hình thấp.
+3. **Kiểm chứng:** 306/306 test PASS; typecheck chính + worker sạch;
+   build PASS. Trình duyệt thật (Playwright, bản build local): ở
+   1366×768 menu nằm trọn dưới header (mép trên menu y=94, header kết
+   thúc y=65), điểm bấm tại tâm nút Tốt vua trúng đúng nút; ở 1280×720
+   menu cuộn nội bộ (hiển thị 528/624px) và lựa chọn cuối (Pháo) với
+   tới được sau khi cuộn; bấm thật Tốt vua → biến hình diễn ra thật
+   (nhật ký ghi "biến hình Tốt", figure hiện hình Tốt + nhãn Tốt vua).
+   Ảnh: `v052-menu-1366x768.png`, `v052-menu-1280x720.png`,
+   `v052-transformed-tot-vua.png` trong thư mục ảnh kiểm chứng.
+
 ## [0.5.1] — 2026-12-05
 
 **E3 — Hình quân đích thật khi biến hình + hiệu ứng biến hình:**
