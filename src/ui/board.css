@@ -133,9 +133,20 @@ button:hover{background:rgba(var(--h),.18)}button:focus-visible{outline:2px soli
 /* ===== Drawer thông tin quân (HUD mới theo UI_SPEC §5 — bổ sung sau khi duyệt GĐ0) =====
    Panel fixed trượt từ cạnh phải, KHÔNG nằm trong khối port nguyên văn ở trên.
    --dc = màu viền/nhấn theo phe của quân đang xem: cyan (Xanh) / đỏ (Đỏ). */
-.drawer{--dc:var(--me);position:fixed;top:0;right:0;height:100%;width:min(340px,92vw);z-index:8;
+/* v0.5.2 (quy ước đứng): drawer desktop KHÔNG còn cao toàn màn hình —
+   chừa hở 12px trên/dưới (thấy nền quanh panel), bo góc trái + viền
+   trên/dưới cho trọn khung; .drawer-body vốn đã cuộn nội bộ. z-index
+   8 → 34: trước đây góc trên phải của drawer (gồm NÚT ĐÓNG) chui dưới
+   #topbar (z-index 30) — cùng họ lỗi với menu biến hình; nay drawer
+   nằm trên header, vẫn dưới tfmenu (36), toast (40), hộp thoại ván
+   mới (45) và cẩm nang (50). Mobile là bottom sheet max-height:72vh
+   riêng ở media query bên dưới (đã đạt quy ước). */
+.drawer{--dc:var(--me);position:fixed;top:12px;right:0;height:calc(100vh - 24px);height:calc(100dvh - 24px);
+  width:min(340px,92vw);z-index:34;
   transform:translateX(105%);transition:transform .3s ease;display:flex;flex-direction:column;
   background:rgba(4,14,22,.75);border-left:1px solid rgba(var(--dc),.6);
+  border-top:1px solid rgba(var(--dc),.6);border-bottom:1px solid rgba(var(--dc),.6);
+  border-radius:14px 0 0 14px;
   box-shadow:0 0 24px rgba(var(--dc),.25),-12px 0 32px rgba(0,0,0,.5);color:#d8f6ff}
 .drawer.side-o{--dc:var(--op)}
 .drawer.open{transform:translateX(0)}
@@ -181,6 +192,9 @@ button.hot{background:rgba(95,227,255,.28);border-color:#bff6ff;font-weight:700}
 #movelog:empty::after{content:"Chưa có nước đi nào.";display:block;color:rgba(var(--h),.65);font-size:13px}
 @media(max-width:1100px){#logpanel{display:none}}
 #banner{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%);z-index:9;text-align:center;width:min(620px,94vw);
+  /* v0.5.2 (quy ước đứng): chặn chiều cao + cuộn nội bộ — nội dung banner
+     vốn ngắn nên chỉ là lưới an toàn cho viewport rất thấp. */
+  max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain;
   padding:26px 20px 22px;border:1px solid rgba(var(--h),.55);border-radius:12px;background:rgba(4,14,22,.88);
   box-shadow:0 0 30px rgba(var(--h),.35)}
 #banner .bk{font-size:13px;letter-spacing:.45em;color:rgba(var(--h),.95);font-weight:700}
@@ -189,8 +203,15 @@ button.hot{background:rgba(95,227,255,.28);border-color:#bff6ff;font-weight:700}
 #banner .bd{margin:8px 0 16px;font-size:15px;color:rgba(216,246,255,.92)}
 #ngdlg{position:fixed;inset:0;z-index:10;background:rgba(1,4,7,.6);display:flex;align-items:center;justify-content:center}
 #ngdlg[hidden]{display:none}
+/* QUY ƯỚC ĐỨNG (v0.5.2, chủ dự án chốt): MỌI dialog/panel trong game phải
+   (1) bị chặn chiều cao dưới chiều cao viewport, chừa khoảng hở trên/dưới
+   để luôn thấy nền quanh dialog — KHÔNG dialog nào cao bằng/toàn màn hình;
+   (2) cuộn nội dung BÊN TRONG dialog khi nội dung dài; (3) phần đầu/nút
+   hành động (nếu có) giữ cố định để luôn bấm được. Áp dụng tại: .ngbox
+   (dưới đây), .book-box, .drawer, #tfmenu, #banner, #skillbar, #summonbar. */
 .ngbox{width:min(430px,92vw);padding:20px 22px;border:1px solid rgba(var(--h),.55);border-radius:12px;
-  background:rgba(4,14,22,.92);box-shadow:0 0 30px rgba(var(--h),.3)}
+  background:rgba(4,14,22,.92);box-shadow:0 0 30px rgba(var(--h),.3);
+  max-height:calc(100vh - 44px);max-height:calc(100dvh - 44px);overflow-y:auto;overscroll-behavior:contain}
 .ngt{font-size:16px;font-weight:700;letter-spacing:.35em;color:var(--hot);margin-bottom:12px}
 .ngbox fieldset{border:1px solid rgba(var(--h),.35);border-radius:8px;margin:0 0 12px;padding:10px 12px}
 .ngbox legend{font-size:12px;letter-spacing:.2em;color:rgba(var(--h),.9);padding:0 6px}
@@ -330,6 +351,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:1100px){#legendPanel{display:none}}
 /* Thanh kỹ năng / hiến tế: nổi giữa dưới, trên thanh điều khiển */
 #skillbar{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:8;display:flex;flex-wrap:wrap;
+  /* v0.5.2 (quy ước đứng): chặn chiều cao + cuộn nội bộ cho thanh hành động */
+  max-height:calc(100vh - 190px);max-height:calc(100dvh - 190px);overflow-y:auto;overscroll-behavior:contain;
   align-items:center;justify-content:center;gap:8px;width:max-content;max-width:94vw;padding:10px 12px;
   border:1px solid rgba(255,215,106,.6);border-radius:10px;background:rgba(4,14,22,.92);
   box-shadow:0 0 22px rgba(255,200,80,.28)}
@@ -466,6 +489,8 @@ header{position:static}
 
 /* ——— Thanh triệu hồi Phượng nhiều bước ——— */
 #summonbar{position:fixed;left:50%;bottom:158px;transform:translateX(-50%);z-index:9;display:flex;flex-wrap:wrap;
+  /* v0.5.2 (quy ước đứng): chặn chiều cao + cuộn nội bộ cho thanh hành động */
+  max-height:calc(100vh - 220px);max-height:calc(100dvh - 220px);overflow-y:auto;overscroll-behavior:contain;
   align-items:center;justify-content:center;gap:8px;width:max-content;max-width:94vw;padding:10px 12px;
   border:1px solid rgba(255,150,220,.6);border-radius:10px;background:rgba(4,14,22,.94);
   box-shadow:0 0 22px rgba(255,120,200,.3)}
@@ -602,8 +627,11 @@ header{position:static}
   .drawer-grip{display:block;width:46px;height:5px;border-radius:3px;background:rgba(216,246,255,.45);
     margin:8px auto 0;flex:none;touch-action:none}
   .drawer-art{width:44%}
-  .book-overlay{padding:0}
-  .book-box{width:100%;max-height:100vh;height:100%;border-radius:0;border:0}
+  /* v0.5.2 (quy ước đứng): cẩm nang mobile KHÔNG còn full-screen 100vh —
+     chặn ở 100dvh − 24px, chừa nền quanh dialog, pane trong cuộn như cũ. */
+  .book-overlay{padding:12px}
+  .book-box{width:100%;max-height:calc(100dvh - 24px);height:auto;border-radius:14px;
+    border:1px solid rgba(var(--h),.55)}
   .modecards{grid-template-columns:1fr}
   #ngdlg{padding:12px 6px}
 }

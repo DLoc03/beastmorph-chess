@@ -4,30 +4,57 @@ Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VER
 
 ## [0.5.2] — 2026-12-05
 
-**Vá lỗi menu chọn biến hình bị header che trên màn hình laptop:**
+**Vá lỗi dialog bị header che + QUY ƯỚC ĐỨNG về chiều cao dialog:**
 
-1. **Nguyên nhân:** menu chọn hình (`#tfmenu`) có z-index 8, THẤP HƠN
-   header sticky (`#topbar`, z-index 30); menu neo ở đáy và cao ~670px
-   (12 hình) nên trên viewport thấp (laptop 1366×768) phần trên của
-   menu — gồm lựa chọn đầu danh sách là **Tốt vua** — chui xuống dưới
-   header, không bấm được (chủ dự án gặp trực tiếp khi chơi thử).
-2. **Cách sửa (chỉ CSS ở `src/ui/board.css`; không đổi luật/engine,
-   màu sắc hay bố cục khác):** z-index của menu nâng lên **36** — trên
-   header (30) và băng rôn biến hình (35), vẫn dưới toast lý do (40,
-   phải luôn thấy khi bấm hình bị khóa ⚡), hộp thoại ván mới (45),
-   cẩm nang (50) và drag-ghost (60); thêm `max-height:
-   calc(100dvh - 190px)` + cuộn bên trong menu (`overflow-y:auto`,
-   `overscroll-behavior:contain`) → mép trên của menu không bao giờ
-   chạm header và mọi lựa chọn đều với tới được trên màn hình thấp.
-3. **Kiểm chứng:** 306/306 test PASS; typecheck chính + worker sạch;
-   build PASS. Trình duyệt thật (Playwright, bản build local): ở
-   1366×768 menu nằm trọn dưới header (mép trên menu y=94, header kết
-   thúc y=65), điểm bấm tại tâm nút Tốt vua trúng đúng nút; ở 1280×720
-   menu cuộn nội bộ (hiển thị 528/624px) và lựa chọn cuối (Pháo) với
-   tới được sau khi cuộn; bấm thật Tốt vua → biến hình diễn ra thật
-   (nhật ký ghi "biến hình Tốt", figure hiện hình Tốt + nhãn Tốt vua).
+1. **Lỗi gốc (chủ dự án gặp trực tiếp khi chơi thử trên laptop):** menu
+   chọn hình biến hình (`#tfmenu`) có z-index 8, THẤP HƠN header sticky
+   (`#topbar`, z-index 30); menu neo ở đáy và cao ~670px (12 hình) nên
+   trên viewport thấp (1366×768) phần trên của menu — gồm lựa chọn đầu
+   danh sách là **Tốt vua** — chui xuống dưới header, không bấm được.
+2. **QUY ƯỚC ĐỨNG (chủ dự án chốt trong đợt này, áp dụng từ nay):**
+   MỌI dialog/panel trong game phải (1) bị **chặn chiều cao** dưới
+   chiều cao viewport với khoảng hở trên/dưới hợp lý — không dialog
+   nào cao bằng/toàn màn hình, luôn nhìn thấy nền quanh dialog; (2)
+   **cuộn nội dung bên trong dialog** khi nội dung dài; (3) phần
+   đầu/nút hành động (nếu có) giữ cố định để **luôn bấm được**.
+3. **Áp dụng (chỉ CSS ở `src/ui/board.css`; không đổi luật/engine,
+   màu sắc hay bố cục khác):**
+   - `#tfmenu`: z-index 8 → **36** (trên header 30 và băng rôn biến
+     hình 35; dưới toast lý do 40, hộp thoại ván mới 45, cẩm nang 50,
+     drag-ghost 60) + `max-height: calc(100dvh - 190px)` + cuộn nội bộ.
+   - `.drawer` (thông tin quân/thần thú): z-index 8 → **34** — kiểm
+     chứng phát hiện góc trên phải của drawer (gồm **nút đóng**) cũng
+     bị topbar che, cùng họ lỗi; chiều cao desktop 100% toàn màn hình
+     → `calc(100dvh - 24px)` chừa hở 12px trên/dưới, bo góc trái
+     (`.drawer-body` vốn cuộn nội bộ; mobile bottom sheet 72vh đã đạt).
+   - `.ngbox` (màn mở đầu / ván mới / tạo–vào phòng online): thêm
+     `max-height: calc(100dvh - 44px)` + cuộn BÊN TRONG hộp (trước đây
+     hộp cao tùy nội dung và lớp phủ ngoài cuộn thay).
+   - Cẩm nang `.book-box`: desktop vốn 92vh + pane cuộn (đã đạt);
+     **mobile bỏ chế độ full-screen 100vh** → `calc(100dvh - 24px)`,
+     lớp phủ chừa đệm 12px quanh hộp.
+   - `#banner` (thắng/thua), `#skillbar`, `#summonbar`: thêm chặn
+     chiều cao an toàn + cuộn nội bộ (nội dung vốn ngắn, hiển thị
+     không đổi). Đã đạt sẵn, không phải sửa: nhật ký nước đi
+     (`#movelog`) và dải gợi ý biến hình (vốn có max-height + cuộn).
+     Toast và các băng rôn thông báo KHÔNG phải dialog (tự ẩn, không
+     tương tác) nên ngoài phạm vi; các panel HUD nằm trong luồng trang
+     cũng vậy.
+4. **Kiểm chứng:** 306/306 test PASS; typecheck chính + worker sạch;
+   build PASS. Trình duyệt thật (Playwright, bản build local):
+   - 1366×768: menu biến hình nằm trọn dưới header (mép trên y=94,
+     header kết thúc y=65), điểm bấm tại tâm nút Tốt vua trúng đúng
+     nút; 1280×720: menu cuộn nội bộ (528/624px), lựa chọn cuối (Pháo)
+     với tới được; bấm thật Tốt vua → biến hình diễn ra thật (nhật ký
+     "biến hình Tốt", figure hiện hình Tốt + nhãn Tốt vua).
+   - 1366×600: hộp thoại mở đầu bị chặn ở 556px (y 22→578), cuộn trong
+     hộp, nút BẮT ĐẦU tới được; cẩm nang chặn ở 552px (92vh), pane
+     cuộn, thẻ cuối tới được; drawer chặn ở 576px (y 12→588), thân
+     cuộn nội bộ, nút đóng bấm được (trước sửa bị header che).
    Ảnh: `v052-menu-1366x768.png`, `v052-menu-1280x720.png`,
-   `v052-transformed-tot-vua.png` trong thư mục ảnh kiểm chứng.
+   `v052-transformed-tot-vua.png`, `v052-start-1366x600.png`,
+   `v052-book-1366x600.png`, `v052-drawer-1366x600.png` trong thư mục
+   ảnh kiểm chứng.
 
 ## [0.5.1] — 2026-12-05
 

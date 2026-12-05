@@ -473,4 +473,19 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
       khi cuộn; bấm thật Tốt vua → biến hình diễn ra (log + figure
       hình Tốt + nhãn). Ảnh: v052-menu-1366x768.png,
       v052-menu-1280x720.png, v052-transformed-tot-vua.png.
+- [x] MỞ RỘNG (chủ dự án chốt thêm trong đợt): QUY ƯỚC ĐỨNG — mọi
+      dialog/panel bị chặn chiều cao (< viewport, hở nền quanh) + cuộn
+      nội dung bên trong + đầu/nút hành động luôn bấm được. Đã áp:
+      .drawer z-index 8 → 34 (nút đóng từng bị topbar che — cùng họ
+      lỗi) + height 100% → calc(100dvh − 24px); .ngbox (mở đầu/ván
+      mới/phòng online) max-height calc(100dvh − 44px) + cuộn trong
+      hộp; cẩm nang mobile bỏ full-screen 100vh → calc(100dvh − 24px)
+      (desktop 92vh đã đạt); #banner/#skillbar/#summonbar chặn an
+      toàn. Đã đạt sẵn: #movelog, dải gợi ý biến hình. Ngoài phạm vi:
+      toast/băng rôn tự ẩn + panel HUD trong luồng trang.
+- [x] Kiểm chứng mở rộng ở 1366×600 (Playwright): hộp mở đầu chặn
+      556px + cuộn trong hộp + nút BẮT ĐẦU tới được; cẩm nang chặn
+      552px + pane cuộn + thẻ cuối tới được; drawer chặn 576px + thân
+      cuộn + nút đóng bấm được. Ảnh: v052-start-1366x600.png,
+      v052-book-1366x600.png, v052-drawer-1366x600.png.
 - [x] VERSION/package/lock/rules.json → 0.5.2; CHANGELOG [0.5.2].
