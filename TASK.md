@@ -375,3 +375,47 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
       v042-seat-red trong ~/workspace/beastmorph-screenshots/), Đỏ đi
       bấm + kéo–thả đúng ô, đồng bộ sang máy Xanh.
 - [x] VERSION/package/lock/rules.json → 0.4.2; CHANGELOG [0.4.2].
+
+## v0.5.0 — Đợt cân bằng + mở rộng biến hình (PLAN-v050 mục H) + vá cẩm nang — 2026-12-05
+
+- [x] A1: hình trượt vô hạn (Xe, Tượng vua, Hương Xa, Pháo pha đi thường)
+      không đáp/trượt qua BẪY ĐỊCH; đường ăn Pháo không đổi; test đáp +
+      băng qua cả hai phe.
+- [x] A2: nhãn nhánh Ma Mút + hướng phun Rồng theo góc nhìn người bấm
+      (viewSide) — ghế Đỏ không còn ngược trái/phải; hành động vẫn tuyệt
+      đối; test cả hai ghế. (Thương Long không có chọn nhánh/hướng tay.)
+- [x] B1: Rồng phun đường thẳng 8 hướng, dài 5 ô, 2 lần dùng.
+- [x] B2: Mã 8 → 10⚡.
+- [x] B3: bỏ Kim khỏi roster/UI/cẩm nang/gợi ý; giữ luật Kim legacy trong
+      engine (transformMovesForPiece + applyTransform qua
+      LEGACY_TRANSFORM_TIERS) cho ván đang dở.
+- [x] C1 Vua ⚡7; C2 Tượng tướng ⚡8 (chặn điểm + nửa bàn mình); C3 Sĩ ⚡5
+      (nửa bàn mình); C4a Hương Xa ⚡11 (trượt về trước, chịu A1); C4b
+      Alfil ⚡5 tạm thêm (nhảy 2 ô chéo, không thiết kế hình riêng).
+- [x] D: online — panel thần thú chỉ hiện của người xem; dải gợi ý biến
+      hình chỉ tính cho phe người xem. Offline giữ nguyên.
+- [x] E1: badge đếm ngược thần thú pulse khi ≤2 lượt (crit ở lượt cuối),
+      tôn trọng reduced-motion.
+- [x] E2: hiệu ứng tan biến thần thú dùng chung (~0,6s) khi hết hạn/bị
+      diệt, cả hai chế độ, tôn trọng reduced-motion.
+- [x] BỔ SUNG (Nguyen yêu cầu trong đợt): vá cẩm nang không cuộn dọc
+      được — nguyên nhân .book-body thiếu flex:1 + min-height:0 khiến
+      pane không bị giới hạn chiều cao; nay cuộn mượt tới cuối mọi tab
+      trên desktop + mobile.
+- [x] BỔ SUNG: dải CHUỖI CẤP ĐỘ (Voi 8 > Sư tử 7 > … > Chuột 1) ở đầu
+      tab Quân thường trong cẩm nang, dựng từ rules.pieces theo rank.
+- [x] Cập nhật bề mặt: pieceInfo (tên/glyph/cách đi 12 hình + mô tả Rồng
+      mới + ghi chú A1), cẩm nang (bản v0.5 + mục đã loại thêm Kim),
+      drawer qua pieceInfo, dải gợi ý (TF_STRIP_LABELS), README.
+- [x] Test: toàn bộ suite xanh (296/296 — thêm tests/v050.test.ts 27
+      test engine + tests/v050-ui.test.ts 7 test UI); typecheck chính +
+      worker sạch; build PASS.
+- [x] Selfplay bot-vs-bot 40 ván: biến hình 5,83 nước/ván (233 nước);
+      cả 12 hình đều được chọn — alfil 65, si 31, dam 29, vua 24,
+      tot-vua 24, tot 16, huong-xa 14, phao 12, ma-co-vua 8, xe 6,
+      tuong-tuong 2, tuong_CONFIRM 2. Triệu hồi: Rùa 71, Phượng 51,
+      Thương Long 43, Ma Mút 35, T-Rex 5, Rồng 5. Khó thắng 40/40
+      (đúng chênh lệch mức bot như các đợt trước), 63,5 ply/ván.
+- [x] Worker beastmorph-online bundle + deploy lại; E2E online
+      production PASS; VERSION/package/lock/rules.json → 0.5.0;
+      CHANGELOG [0.5.0].

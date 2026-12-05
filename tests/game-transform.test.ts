@@ -78,7 +78,7 @@ function craftedState(): GameState {
     c,
     r,
   }));
-  return { ...base, pieces, energy: { m: 8, o: 0 } };
+  return { ...base, pieces, energy: { m: 10, o: 0 } }; // v0.5: Mã giá ⚡10 (trước ⚡8)
 }
 
 describe('chế độ Beastmorph (GĐ2)', () => {
@@ -100,11 +100,11 @@ describe('chế độ Beastmorph (GĐ2)', () => {
     expect(($('tfBtn') as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('luồng biến hình: chọn quân → menu hình (Xe/Pháo khóa ở ⚡8) → ô vàng kim → đi thật, ⚡ về 0, có kiệt sức + nhật ký', async () => {
+  it('luồng biến hình: chọn quân → menu hình (Xe/Pháo khóa ở ⚡10) → ô vàng kim → đi thật, ⚡ về 0, có kiệt sức + nhật ký', async () => {
     const { view, game } = buildFreshGame();
     game.loadState(craftedState());
-    expect($('enumM')?.textContent).toBe('8/12');
-    expect(($('ebarM') as HTMLElement).querySelectorAll('i.on')).toHaveLength(8);
+    expect($('enumM')?.textContent).toBe('10/12');
+    expect(($('ebarM') as HTMLElement).querySelectorAll('i.on')).toHaveLength(10);
 
     tokAt(view, 8, 4).click(); // chọn Hổ Xanh (4,8)
     const tfBtn = $('tfBtn') as HTMLButtonElement;
@@ -113,7 +113,7 @@ describe('chế độ Beastmorph (GĐ2)', () => {
     const menu = $('tfmenu') as HTMLElement;
     expect(menu.hidden).toBe(false);
     const opts = [...menu.querySelectorAll('button.tf-opt')];
-    expect(opts).toHaveLength(8); // v0.3: 8 hình (v0.2 có 7, thêm Tốt vua)
+    expect(opts).toHaveLength(12); // v0.5: 12 hình (bỏ Kim, thêm Sĩ/Alfil/Vua/Tượng tướng/Hương Xa)
     const byText = (t: string) => opts.find((b) => b.textContent?.includes(t))!;
     expect((byText('Mã (cờ vua)') as HTMLButtonElement).disabled).toBe(false);
     expect((byText('Xe') as HTMLButtonElement).disabled).toBe(true); // cần ⚡12 (v0.3)
@@ -157,11 +157,11 @@ describe('chế độ Beastmorph (GĐ2)', () => {
     expect(game.getState().energy.m).toBe(0);
     ($('undoBtn') as HTMLButtonElement).click();
     const st = game.getState();
-    expect(st.energy.m).toBe(8);
+    expect(st.energy.m).toBe(10);
     expect(st.exhausted).toHaveLength(0);
     expect(st.pieces.find((p) => p.slug === 'ho')).toMatchObject({ c: 4, r: 8 });
     expect(document.querySelectorAll('#movelog li')).toHaveLength(0);
-    expect($('enumM')?.textContent).toBe('8/12');
+    expect($('enumM')?.textContent).toBe('10/12');
     expect(tokAt(view, 8, 4).classList.contains('exhausted')).toBe(false);
   });
 
@@ -169,7 +169,7 @@ describe('chế độ Beastmorph (GĐ2)', () => {
     const { view, game } = buildFreshGame();
     const s = craftedState();
     const hoId = s.pieces.find((p) => p.slug === 'ho')!.id;
-    // Giả lập: Hổ vừa biến hình ở lượt trước — giờ là lượt Xanh và Hổ đang kiệt sức, ⚡ đã tích lại 8
+    // Giả lập: Hổ vừa biến hình ở lượt trước — giờ là lượt Xanh và Hổ đang kiệt sức, ⚡ đã tích lại 10
     game.loadState({ ...s, exhausted: [hoId] });
     tokAt(view, 8, 4).click();
     expect(cellKeys(view, '.cell.move')).toHaveLength(0);

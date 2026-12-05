@@ -23,7 +23,7 @@ export const DESCRIPTIONS: Record<string, string> = {
 export const LEGEND_SKILLS: Record<string, string[]> = {
   rong: [
     'Bay thẳng tối đa 3 ô, bay qua mọi vật cản; chỉ đáp xuống ô đất (không đáp sông, không vào hang).',
-    'Phun lửa (1 lần, chọn 1 trong 2 chế độ): VÂY QUANH — thiêu diệt NGAY mọi quân trong 8 ô xung quanh; ĐƯỜNG THẲNG — thiêu 4 ô liên tiếp theo 1 trong 4 hướng ngang/dọc, bắt đầu từ ô kề Rồng. Quân thường lẫn thần thú, của CẢ HAI PHE (trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Rùa của phe nó).',
+    'Phun lửa (2 lần, chọn 1 trong 2 chế độ mỗi lần): VÂY QUANH — thiêu diệt NGAY mọi quân trong 8 ô xung quanh; ĐƯỜNG THẲNG — thiêu 5 ô liên tiếp theo 1 trong 8 hướng (ngang, dọc và chéo), bắt đầu từ ô kề Rồng. Quân thường lẫn thần thú, của CẢ HAI PHE (trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Rùa của phe nó).',
     'Ô CHÁY KÉO DÀI (v0.3): các ô đất trúng lửa tiếp tục cháy 2 lượt — quân nào BƯỚC VÀO ô đang cháy bị tiêu diệt ngay khi vào (trừ quân được bảo vệ tuyệt đối). Nước dâng của Thương Long dập tắt được ô cháy.',
     'Lửa phun trúng nhánh sông đang đóng băng sẽ phá băng cả nhánh.',
   ],
@@ -59,9 +59,13 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
 export const TRANSFORM_SHORT_NAMES: Record<string, string> = {
   'tot-vua': 'Tốt vua (cờ vua)',
   tot: 'Tốt (cờ tướng)',
-  kim: 'Kim Tướng (Shogi)',
+  si: 'Sĩ (cờ tướng)',
+  alfil: 'Alfil (Voi cổ)',
   dam: 'Đam (cờ đam)',
+  vua: 'Vua (cờ vua)',
+  'tuong-tuong': 'Tượng (cờ tướng)',
   'ma-co-vua': 'Mã cờ vua',
+  'huong-xa': 'Hương Xa (Shogi)',
   tuong_CONFIRM: 'Tượng cờ vua',
   xe: 'Xe',
   phao: 'Pháo cờ tướng',
@@ -71,32 +75,44 @@ export const TRANSFORM_SHORT_NAMES: Record<string, string> = {
 export const TRANSFORM_GLYPHS: Record<string, string> = {
   'tot-vua': '♟',
   tot: '兵',
-  kim: '金',
+  si: '士',
+  alfil: 'A',
   dam: '⛂',
+  vua: '♔',
+  'tuong-tuong': '象',
   'ma-co-vua': '♞',
+  'huong-xa': '香',
   tuong_CONFIRM: '♝',
   xe: '♜',
   phao: '炮',
 };
 
-/** Cách đi của từng hình dạng biến hình, theo luật v0.2 + v0.3. */
+/** Cách đi của từng hình dạng biến hình, theo luật v0.2 + v0.3 + v0.5. */
 export const TRANSFORM_MOVES: Record<string, string> = {
   'tot-vua':
     'Đi THẲNG về phía địch 1 ô vào ô TRỐNG (không ăn thẳng); ĂN CHÉO về phía trước 1 ô. Không đi 2 ô, không bắt qua đường, không phong cấp.',
   tot: 'Tiến thẳng 1 ô về phía địch; khi quân đã sang nửa bàn địch thì đi thêm được 1 ô ngang.',
-  kim: 'Bước 1 ô theo 6 hướng: tiến thẳng, 2 chéo trước, 2 ngang, lùi thẳng (không đi 2 chéo sau).',
+  si: 'Đi/ăn 1 ô chéo theo cả 4 hướng chéo (kể cả chéo lùi). CHỈ hoạt động trong NỬA BÀN PHE MÌNH (5 hàng nhà) — không qua sông.',
+  alfil:
+    'NHẢY đúng 2 ô chéo — nhảy qua ô ở giữa, KHÔNG bị chặn điểm như Tượng tướng. Ô đích vẫn phải cùng môi trường (không đáp xuống sông). Hình TẠM THÊM ở v0.5 — có thể bị rút ở bản sau.',
   dam: 'Đi thường: bước chéo 1 ô tới ô trống. Ăn: nhảy qua đầu quân địch ở ô chéo kề, đáp xuống ô trống ngay phía sau nó.',
+  vua: 'Đi/ăn 1 ô theo cả 8 hướng (ngang, dọc, chéo) — như Vua cờ vua, nhưng không có nhập thành và không bị chiếu.',
+  'tuong-tuong':
+    'Đi ĐÚNG 2 ô chéo; bị chặn nếu ô chéo ở giữa có quân (điểm tượng). CHỈ hoạt động trong NỬA BÀN PHE MÌNH (5 hàng nhà) — không qua sông.',
   'ma-co-vua': 'Nhảy chữ L như Mã cờ vua, không bị cản.',
+  'huong-xa':
+    'Trượt THẲNG VỀ PHÍA TRƯỚC (hướng tiến của phe mình) không giới hạn số ô, ăn như đi; không đi ngang, không lùi. Tới hàng cuối thì hết nước đi — không phong cấp. Là quân trượt nên cũng bị bẫy địch chặn như Xe.',
   tuong_CONFIRM:
     'Trượt chéo không giới hạn số ô, dừng trước vật cản. Sông là rào cản tuyệt đối — không trượt qua, không ăn quân bên kia sông.',
   xe: 'Trượt ngang/dọc không giới hạn số ô, dừng trước vật cản. Không qua sông.',
   phao: 'Đi như Xe khi không ăn; khi ăn thì phải nhảy qua đúng 1 "ngòi" (quân bất kỳ). Đặc biệt: Pháo BAY được qua sông.',
 };
 
-/** Ghi chú chung cho mọi nước biến hình, theo luật v0.2. */
+/** Ghi chú chung cho mọi nước biến hình, theo luật v0.2 + v0.5. */
 export const TRANSFORM_NOTES: string[] = [
   'Nước biến hình bỏ qua cấp: ăn được mọi quân thường địch, nhưng không ăn được thần thú và không được vào hang địch.',
-  'Rào cản sông: ô đích phải cùng môi trường (nước/đất) với ô xuất phát, đường trượt của Tượng/Xe không băng qua ô khác môi trường — NGOẠI LỆ DUY NHẤT là Pháo, bay được qua sông.',
+  'Rào cản sông: ô đích phải cùng môi trường (nước/đất) với ô xuất phát, đường trượt của Tượng/Xe/Hương Xa không băng qua ô khác môi trường — NGOẠI LỆ DUY NHẤT là Pháo, bay được qua sông.',
+  'BẪY CHẶN QUÂN TRƯỢT (v0.5): các hình trượt không giới hạn (Xe, Tượng vua, Hương Xa, và Pháo khi đi thường) KHÔNG được đáp vào hay trượt qua BẪY CỦA ĐỐI PHƯƠNG — đường trượt dừng ngay trước ô bẫy. Bẫy phe mình không ảnh hưởng; đường ĂN của Pháo (nhảy qua ngòi) không đổi.',
   'Sau khi biến hình, quân bị kiệt sức: lượt kế tiếp của chủ quân, quân đó không được đi (vẫn có thể bị ăn).',
 ];
 

@@ -172,11 +172,17 @@ describe('bot đi nước quyết định', () => {
 describe('bot gọi thần thú (v0.2 — bỏ khắc chế, chấm theo giá 🔮 + tồn tại)', () => {
   // Địch có Rồng trên bàn, Đỏ có 30🔮 — v0.2 không còn "loài khắc chế": bot chỉ
   // cần TRIỆU HỒI (loài nào do lượng giá giá/tồn tại quyết định).
+  // v0.5: thế cờ chỉnh để lửa Rồng mới (B1: đường thẳng 8 hướng, dài 5 ô)
+  // không phủ tế đàn + quân của Đỏ — Rồng địch ở (4,4) thì hai tế đàn Đỏ
+  // (1,1)/(7,1) nằm ngay trên đường chéo; ở (4,5) thì Voi (7,2) + Chuột
+  // (1,2) của Đỏ lại nằm trên đường chéo (bot sẽ ưu tiên CỨU quân hơn triệu
+  // hồi — hành vi đúng, nhưng phá tiền đề test này). Rồng (4,5) + quân Đỏ ở
+  // (7,3)/(1,3): mọi đường lửa đều trống — tiền đề của test không đổi.
   const counterState = bm(
     [
-      lg('rong', 'm', 4, 4),
+      lg('rong', 'm', 4, 5),
       pc('voi', 'm', 1, 8), pc('chuot', 'm', 7, 8),
-      pc('voi', 'o', 7, 2), pc('chuot', 'o', 1, 2),
+      pc('voi', 'o', 7, 3), pc('chuot', 'o', 1, 3),
     ],
     { turn: 'o', spirit: { m: 0, o: 30 } },
   );

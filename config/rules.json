@@ -1,6 +1,6 @@
 {
  "_ghi_chu": "Mọi con số cân bằng nằm ở đây. Engine KHÔNG được code cứng các số này. Khóa có hậu tố _CONFIRM là giá trị mặc định tạm, chờ anh Hùng xác nhận.",
- "version": "0.4.2",
+ "version": "0.5.0",
  "board": {
   "cols": 9,
   "rows": 11,
@@ -149,6 +149,7 @@
  "transform": {
   "_v02": "v0.2: bỏ Mã cờ tướng (dư thừa); thêm Tốt, Kim Tướng, Đam. Sông là rào cản tuyệt đối cho biến hình: ô đích phải CÙNG môi trường (nước/đất) với ô xuất phát, đường trượt không băng qua ô khác môi trường — NGOẠI LỆ DUY NHẤT: Pháo bay được qua sông.",
   "_v03": "v0.3: thêm Tốt vua (cờ vua) + TÁI CÂN BẰNG GIÁ chống câu giờ tích ⚡: hình trượt không giới hạn (Tượng/Xe/Pháo) lên ⚡12, Mã lên ⚡8, Kim/Đam lên ⚡6, hai hình Tốt ⚡5 (không còn hình giá 4). Trần thanh ⚡ đồng thời nâng lên 12 (xem energy.max).",
+  "_v05": "v0.5: BỎ Kim Tướng khỏi roster được chọn (luật di chuyển Kim VẪN giữ trong engine cho ván đang dở — LEGACY_TRANSFORM_TIERS ở engine/rules.ts). Mã 8 → 10⚡. Thêm 5 hình: Sĩ ⚡5 + Alfil ⚡5 (tạm thêm, chưa chốt giữ/bỏ), Vua ⚡7, Tượng tướng ⚡8 (đúng 2 ô chéo, chặn điểm, chỉ nửa bàn mình), Hương Xa ⚡11 (trượt thẳng về trước). Tượng tướng + Sĩ chỉ hoạt động trong NỬA BÀN PHE MÌNH (5 hàng nhà; hàng giữa không thuộc phe nào). A1: hình trượt vô hạn (Xe, Tượng vua, Hương Xa, Pháo khi đi thường) KHÔNG đáp vào / KHÔNG trượt qua BẪY CỦA ĐỐI PHƯƠNG; đường ăn của Pháo không đổi.",
   "tiers": {
    "tot-vua": {
     "name": "Tốt (cờ vua)",
@@ -158,17 +159,33 @@
     "name": "Tốt (cờ tướng)",
     "cost": 5
    },
-   "kim": {
-    "name": "Kim Tướng (Shogi)",
-    "cost": 6
+   "si": {
+    "name": "Sĩ (cờ tướng)",
+    "cost": 5
+   },
+   "alfil": {
+    "name": "Alfil (Voi cổ)",
+    "cost": 5
    },
    "dam": {
     "name": "Đam (cờ đam)",
     "cost": 6
    },
+   "vua": {
+    "name": "Vua (cờ vua)",
+    "cost": 7
+   },
+   "tuong-tuong": {
+    "name": "Tượng (cờ tướng)",
+    "cost": 8
+   },
    "ma-co-vua": {
     "name": "Mã (cờ vua)",
-    "cost": 8
+    "cost": 10
+   },
+   "huong-xa": {
+    "name": "Hương Xa (Shogi)",
+    "cost": 11
    },
    "tuong_CONFIRM": {
     "name": "Tượng (cờ vua — đi chéo không giới hạn)",
@@ -293,11 +310,12 @@
     ]
    },
    "fireBreath": {
-    "uses": 1,
-    "shape": "2 chế độ: Vây quanh — 8 ô xung quanh Rồng; Đường thẳng — 4 ô liên tiếp theo 1 trong 4 hướng ngang/dọc, bắt đầu từ ô kề Rồng (ra ngoài bàn thì cắt ngắn)",
+    "uses": 2,
+    "shape": "2 chế độ: Vây quanh — 8 ô xung quanh Rồng; Đường thẳng — 5 ô liên tiếp theo 1 trong 8 hướng (ngang, dọc và chéo), bắt đầu từ ô kề Rồng (ra ngoài bàn thì cắt ngắn)",
     "effect": "TIÊU DIỆT ngay mọi quân trên các ô bị thiêu (thường + thần thú, cả hai phe, trừ chính Rồng; trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Rùa phe mình)",
     "breaksIce": true,
-    "lineRange": 4,
+    "lineRange": 5,
+    "_v05": "v0.5 (gói A+B): phun đường thẳng mở rộng 4 → 8 hướng (thêm 4 hướng chéo), dài 4 → 5 ô, số lần phun 1 → 2. Chế độ vây quanh và cơ chế ô cháy giữ nguyên.",
     "burnTurns": 2,
     "_v03_burn": "v0.3: các ô ĐẤT trúng lửa tiếp tục CHÁY trong burnTurns lượt (đếm theo ply, giảm ở cuối mỗi lượt đi, ô mới cháy không bị trừ ngay trong lượt phun). Quân BƯỚC VÀO ô đang cháy bị tiêu diệt ngay khi vào (trừ quân được bảo vệ tuyệt đối và trừ chính ngọn lửa không hại quân đã đứng sẵn khi lửa tắt). Ô nước/sông không cháy. Vùng dâng nước của Thương Long DẬP TẮT mọi ô cháy trong phạm vi dâng."
    }

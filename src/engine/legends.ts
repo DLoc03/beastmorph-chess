@@ -304,12 +304,14 @@ export function skillActionsFor(state: GameState, legend: PieceState): SkillActi
 
   switch (legend.slug) {
     case 'rong': {
-      // Phun lửa (v0.2.1): 2 chế độ dùng chung 1 lượt dùng — 'vung-quanh' thiêu
-      // 8 ô xung quanh; 'duong-thang' thiêu các ô liên tiếp theo 1 trong 4 hướng
-      // (chỉ sinh hướng có ít nhất ô kề Rồng còn trong bàn).
+      // Phun lửa: 2 chế độ dùng chung số lần phun (rules: fireBreath.uses —
+      // v0.5 nâng lên 2) — 'vung-quanh' thiêu 8 ô xung quanh; 'duong-thang'
+      // thiêu các ô liên tiếp theo 1 trong 8 HƯỚNG (v0.5 gói A: thêm 4 hướng
+      // chéo; dài lineRange = 5 ô) — chỉ sinh hướng có ít nhất ô kề Rồng còn
+      // trong bàn.
       if (left('phun-lua')) {
         out.push({ type: 'skill', at, skill: 'phun-lua', mode: 'vung-quanh' });
-        for (const [dc, dr] of DIRS) {
+        for (const [dc, dr] of DIRS8) {
           if (inBounds(legend.c + dc, legend.r + dr)) {
             out.push({
               type: 'skill',

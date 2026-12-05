@@ -2,6 +2,10 @@
 // trần năng lượng, kiệt sức. Mọi số (mốc 6/9, trần +3, trần thanh 12) đọc từ rules.json.
 // v0.2: roster 7 hình (bỏ Mã cờ tướng; thêm Tốt ⚡4, Kim ⚡5, Đam ⚡5) + rào cản
 // môi trường nước/đất A2 (Pháo là ngoại lệ duy nhất bay qua sông) + bỏ núi.
+// v0.5: roster 12 hình (thêm Sĩ/Alfil ⚡5, Vua ⚡7, Tượng tướng ⚡8, Hương Xa
+// ⚡11; Mã lên ⚡10; Kim rút khỏi roster — khối test Kim bên dưới nay kiểm luật
+// LEGACY của Kim qua transformMovesForPiece) + A1 bẫy chặn quân trượt (test
+// riêng ở tests/v050.test.ts).
 import { describe, expect, it } from 'vitest';
 import {
   applyAction,
@@ -175,31 +179,47 @@ describe('biến hình — điều kiện năng lượng theo mốc (GDD §4.2)'
     ).toThrow();
   });
 
-  // v0.3 — bảng giá MỚI: tot-vua 5 · tot 5 · kim 6 · dam 6 · ma-vua 8 ·
-  // tuong 12 · xe 12 · phao 12 (không còn hình nào giá 4).
-  it('⚡5: có Tốt vua + Tốt tướng; ⚡6: thêm Kim Tướng + Đam', () => {
+  // v0.5 — bảng giá MỚI: tot-vua 5 · tot 5 · si 5 · alfil 5 · dam 6 · vua 7 ·
+  // tuong-tuong 8 · ma-vua 10 (tăng từ 8) · huong-xa 11 · tuong 12 · xe 12 ·
+  // phao 12. Kim Tướng ĐÃ RÚT khỏi roster (B3) — không bao giờ xuất hiện ở đây.
+  it('⚡5: có Tốt vua + Tốt tướng + Sĩ + Alfil; ⚡6: thêm Đam; ⚡7: thêm Vua', () => {
     expect(new Set(tfActionsFrom(setup(5), 4, 8).map((a) => a.form))).toEqual(
-      new Set(['tot-vua', 'tot']),
+      new Set(['tot-vua', 'tot', 'si', 'alfil']),
     );
     expect(new Set(tfActionsFrom(setup(6), 4, 8).map((a) => a.form))).toEqual(
-      new Set(['tot-vua', 'tot', 'kim', 'dam']),
+      new Set(['tot-vua', 'tot', 'si', 'alfil', 'dam']),
+    );
+    expect(new Set(tfActionsFrom(setup(7), 4, 8).map((a) => a.form))).toEqual(
+      new Set(['tot-vua', 'tot', 'si', 'alfil', 'dam', 'vua']),
     );
   });
 
-  it('⚡8: thêm Mã cờ vua — chưa có Tượng/Xe/Pháo (⚡12); KHÔNG còn Mã cờ tướng', () => {
+  it('⚡8: thêm Tượng tướng — Mã chưa tới (⚡10 từ v0.5); KHÔNG còn Kim, KHÔNG còn Mã cờ tướng', () => {
     const forms = new Set(tfActionsFrom(setup(8), 4, 8).map((a) => a.form));
     expect(forms).toEqual(
-      new Set(['tot-vua', 'tot', 'kim', 'dam', 'ma-co-vua']),
+      new Set(['tot-vua', 'tot', 'si', 'alfil', 'dam', 'vua', 'tuong-tuong']),
     );
+    expect(forms.has('ma-co-vua')).toBe(false); // Mã lên ⚡10 ở v0.5
+    expect(forms.has('kim')).toBe(false); // B3: Kim rút khỏi roster
     expect(forms.has('ma-co-tuong')).toBe(false);
     expect(forms.has('tuong_CONFIRM')).toBe(false);
   });
 
-  it('⚡12: đủ cả 8 hình dạng (v0.3 thêm Tốt vua)', () => {
+  it('⚡10: thêm Mã; ⚡11: thêm Hương Xa; ⚡12: đủ cả 12 hình dạng', () => {
+    expect(new Set(tfActionsFrom(setup(10), 4, 8).map((a) => a.form))).toEqual(
+      new Set(['tot-vua', 'tot', 'si', 'alfil', 'dam', 'vua', 'tuong-tuong', 'ma-co-vua']),
+    );
+    expect(new Set(tfActionsFrom(setup(11), 4, 8).map((a) => a.form))).toEqual(
+      new Set(['tot-vua', 'tot', 'si', 'alfil', 'dam', 'vua', 'tuong-tuong', 'ma-co-vua', 'huong-xa']),
+    );
     const forms = new Set(tfActionsFrom(setup(12), 4, 8).map((a) => a.form));
     expect(forms).toEqual(
-      new Set(['tot-vua', 'tot', 'kim', 'dam', 'ma-co-vua', 'tuong_CONFIRM', 'xe', 'phao']),
+      new Set([
+        'tot-vua', 'tot', 'si', 'alfil', 'dam', 'vua', 'tuong-tuong',
+        'ma-co-vua', 'huong-xa', 'tuong_CONFIRM', 'xe', 'phao',
+      ]),
     );
+    expect(forms.has('kim')).toBe(false);
   });
 
   it('hình dạng không tồn tại thì ném lỗi', () => {
@@ -343,7 +363,10 @@ describe('Xe (trượt thẳng)', () => {
       ENER(9),
     );
     const t = tfTargets(s, 4, 8, 'xe');
-    expect(t).toContain('4,1'); // ô bẫy Đỏ — vào được
+    // v0.5 (A1): ô bẫy Đỏ (4,1) KHÔNG còn vào được bằng quân trượt — đường
+    // trượt dừng ở (4,2), ngay trước bẫy. (Trước v0.5 Xe đáp được ô bẫy này.)
+    expect(t).not.toContain('4,1');
+    expect(t).toContain('4,2');
     expect(t).not.toContain('4,0'); // hang ĐỐI PHƯƠNG — biến hình không vào (khác nước thường)
     expect(t).not.toContain('4,10'); // hang của mình
     expect(t).toContain('0,8');
@@ -773,7 +796,7 @@ describe('kiệt sức (GDD §4.2)', () => {
         ['meo', 'o', 0, 2],
       ],
       'm',
-      ENER(8),
+      ENER(10), // v0.5: Mã giá ⚡10 (trước ⚡8)
     );
     const hoId = piece(s, 4, 8).id;
     s = applyAction(s, {
@@ -826,7 +849,7 @@ describe('bất biến + serialize với biến hình', () => {
         ['meo', 'o', 0, 2],
       ],
       'm',
-      ENER(9),
+      ENER(10), // v0.5: Mã giá ⚡10 (trước ⚡8)
     );
     const snapshot = JSON.stringify(s0);
     let s = applyAction(s0, {

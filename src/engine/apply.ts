@@ -51,7 +51,7 @@ import {
   riverCells,
   terrainAt,
   trapOwnerAt,
-  transformTier,
+  transformTierWithLegacy,
   type RiverBranch,
 } from './rules';
 import { getWinner } from './win';
@@ -551,7 +551,9 @@ function applyTransform(state: GameState, action: TransformAction): GameState {
   if (state.mode !== 'beastmorph') {
     throw new Error('Chế độ Cổ điển không có biến hình.');
   }
-  const tier = transformTier(action.form);
+  // v0.5: chấp cả tier LEGACY (Kim) để ván đang dở không vỡ — nhưng legalActions
+  // không bao giờ đề xuất hình legacy, và server online kiểm theo legalActions.
+  const tier = transformTierWithLegacy(action.form);
   if (!tier) {
     throw new Error(`Hình dạng biến hình "${action.form}" không tồn tại.`);
   }

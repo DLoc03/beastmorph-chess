@@ -28,6 +28,23 @@ export interface BookModal {
   readonly isOpen: boolean;
 }
 
+/**
+ * v0.5 — Dải CHUỖI CẤP ĐỘ ở đầu tab Quân thường: thứ hạng ăn quân 8 → 1
+ * ("Voi > Sư tử > … > Chuột", kèm số cấp), dựng từ rules.pieces xếp theo
+ * rank giảm dần nên luôn khớp số liệu engine. (Ngoại lệ Chuột ăn Voi có ghi
+ * chú riêng ở thẻ Chuột bên dưới.)
+ */
+function rankChain(): string {
+  const items = Object.values(rules.pieces)
+    .sort((a, b) => b.rank - a.rank)
+    .map(
+      (d) =>
+        `<span class="bk-rc-item">${d.name}<span class="bk-rc-rank">${d.rank}</span></span>`,
+    )
+    .join('<span class="bk-rc-sep">&gt;</span>');
+  return `<div class="bk-rankchain"><div class="bk-rc-label">CHUỖI CẤP ĐỘ — CẤP CAO ĂN CẤP THẤP</div><div class="bk-rc-row">${items}</div></div>`;
+}
+
 function normalPane(): string {
   const cards = Object.entries(rules.pieces)
     .map(([slug, def]) => {
@@ -42,7 +59,8 @@ function normalPane(): string {
       </div>`;
     })
     .join('');
-  return `<div class="bk-grid species">${cards}</div>
+  return `${rankChain()}
+    <div class="bk-grid species">${cards}</div>
     <div class="bk-common"><b>Luật chung:</b> mỗi lượt đi 1 ô ngang/dọc (trừ Sư tử/Hổ nhảy sông).
     Cấp cao ăn cấp thấp hoặc bằng cấp; quân đứng trên <b>Bẫy</b> của địch bị tính là cấp 0.
     Không quân nào được vào Hang của chính mình — đưa quân vào <b>Hang đối phương</b> là thắng.</div>`;
@@ -60,7 +78,7 @@ function transformPane(): string {
     )
     .join('');
   const notes = TRANSFORM_NOTES.map((n) => `<p class="bk-note">${n}</p>`).join('');
-  return `<div class="bk-common warn"><b>Đã loại khỏi biến hình:</b> Mã cờ tướng, Hậu và Voi tướng — dư thừa so với Mã / Tượng / Xe.</div>
+  return `<div class="bk-common warn"><b>Đã loại khỏi biến hình:</b> Mã cờ tướng, Hậu và Voi tướng — dư thừa so với Mã / Tượng / Xe. Kim Tướng rút khỏi danh sách từ v0.5 (luật đi của Kim vẫn áp dụng cho ván đang dở).</div>
     <div class="bk-grid">${cards}
       <div class="bk-card bk-tfdemo">
         <div class="bk-tfbanner">Mèo của Xanh biến hình thành XE (cờ vua)!<small>THÔNG BÁO BIẾN HÌNH — HIỆN TRÊN MÀN HÌNH MỖI KHI CÓ NGƯỜI BIẾN HÌNH</small></div>
@@ -103,7 +121,7 @@ export function createBook(): BookModal {
       <div class="book-head">
         <i data-lucide="book-open" class="bk-ic"></i>
         <h3>CẨM NANG QUÂN CỜ</h3>
-        <span class="book-sub">Luật &amp; năng lực đầy đủ — bản v0.3</span>
+        <span class="book-sub">Luật &amp; năng lực đầy đủ — bản v0.5</span>
         <button class="icon-btn book-close" type="button" aria-label="Đóng cẩm nang"><i data-lucide="x"></i></button>
       </div>
       <div class="book-tabs" role="tablist">

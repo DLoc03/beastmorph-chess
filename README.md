@@ -32,12 +32,18 @@ Chơi được trên cả máy tính và điện thoại (giao diện mobile đ�
   "hai bên cùng bí nước".
 - **Năng lượng ⚡ → Biến hình** (chế độ Beastmorph): tích ⚡ qua từng nước (đi
   thường +1, ăn quân +⌈cấp quân bị ăn/2⌉, mất quân +1; tối đa **12** kể từ
-  v0.3, trần +3 trong một lượt của mình). 8 hình biến hình: **Tốt vua ⚡5**
-  (mới ở v0.3 — đi thẳng vào ô trống, ăn chéo trước, không phong cấp),
-  **Tốt tướng ⚡5, Kim Tướng ⚡6, Đam ⚡6** (ăn bằng nhảy qua đầu), **Mã cờ
-  vua ⚡8, Tượng ⚡12, Xe ⚡12, Pháo ⚡12** — ăn bỏ qua cấp nhưng không ăn
-  được thần thú, không vào hang đối phương. **Sông là rào cản tuyệt đối cho
-  biến hình cả hai chiều — chỉ Pháo bay qua được.** Mỗi lần biến hình có
+  v0.3, trần +3 trong một lượt của mình). 12 hình biến hình (roster v0.5):
+  **Tốt vua ⚡5** (đi thẳng vào ô trống, ăn chéo trước, không phong cấp),
+  **Tốt tướng ⚡5, Sĩ ⚡5** (chéo 1 ô, chỉ trong nửa bàn mình), **Alfil ⚡5**
+  (nhảy 2 ô chéo, tạm thêm ở v0.5), **Đam ⚡6** (ăn bằng nhảy qua đầu), **Vua
+  ⚡7** (1 ô đủ 8 hướng), **Tượng cờ tướng ⚡8** (đúng 2 ô chéo, chặn điểm,
+  chỉ trong nửa bàn mình), **Mã cờ vua ⚡10, Hương Xa ⚡11** (trượt thẳng về
+  phía trước), **Tượng ⚡12, Xe ⚡12, Pháo ⚡12** — ăn bỏ qua cấp nhưng không
+  ăn được thần thú, không vào hang đối phương. Kim Tướng đã rút khỏi roster
+  ở v0.5 (luật đi vẫn giữ cho ván đang dở). **Sông là rào cản tuyệt đối cho
+  biến hình cả hai chiều — chỉ Pháo bay qua được. Từ v0.5, quân trượt vô hạn
+  (Xe, Tượng, Hương Xa, Pháo khi đi thường) còn bị BẪY CỦA ĐỐI PHƯƠNG chặn:
+  không đáp vào, không trượt qua ô bẫy địch.** Mỗi lần biến hình có
   **thông báo trên màn hình** và quân mang **huy hiệu + nhãn hình** thoáng
   qua trên token; dùng xong ⚡ về 0 và quân đó **kiệt sức** ở lượt kế tiếp
   của mình. Dải **Gợi ý biến hình** (v0.3 rút gọn) chỉ liệt kê **tên các
@@ -53,10 +59,13 @@ Chơi được trên cả máy tính và điện thoại (giao diện mobile đ�
   phân cấp, không Uy lực, không vòng khắc chế hệ** (hệ chỉ là nhãn): trong tầm
   tấn công ăn được mọi quân, năng lực riêng có thể hại cả quân mình. Tồn tại:
   Rùa 8, Ma Mút 6, Thương Long 6, Phượng 5, T-Rex 5, Rồng 5 lượt. Panel
-  **THẦN THÚ TRÊN BÀN** (v0.3) liệt kê mọi thần thú đang sống của cả hai phe
-  kèm số lượt tồn tại còn lại, bấm vào một mục để chọn thần thú đó. Năng lực:
-  Rồng **phun lửa** (1 lần, 2 chế độ: thiêu 8 ô xung quanh, hoặc thiêu 4 ô
-  liên tiếp theo một hướng thẳng) — từ v0.3 các ô đất trúng lửa **tiếp tục
+  **THẦN THÚ TRÊN BÀN** (v0.3) liệt kê thần thú đang sống kèm số lượt tồn
+  tại còn lại (v0.5: khi chơi online chỉ hiện thần thú của chính người xem;
+  badge đếm ngược **pulse** khi còn ≤2 lượt), bấm vào một mục để chọn thần
+  thú đó. Năng lực:
+  Rồng **phun lửa** (v0.5: **2 lần**, 2 chế độ: thiêu 8 ô xung quanh, hoặc
+  thiêu **5 ô** liên tiếp theo 1 trong **8 hướng** — ngang, dọc và chéo) —
+  từ v0.3 các ô đất trúng lửa **tiếp tục
   cháy 2 lượt**: quân nào bước vào ô đang cháy bị tiêu diệt ngay (ô đích
   đang cháy hiện cảnh báo và phải bấm 2 lần mới đi vào; nước dâng của Thương
   Long dập tắt được ô cháy); Phượng **hồi sinh** 1 quân đã mất khi triệu hồi
@@ -100,7 +109,10 @@ Mở game là gặp **màn hình mở đầu**: chọn Người vs Máy (mặc �
 mức máy, luật chơi, xem "Cách chơi nhanh" rồi bấm **Bắt đầu chơi**. Nút **Ván
 mới** trong ván mở lại màn hình này. **Cẩm nang** (icon cuốn sách ở màn mở đầu
 và trên thanh trên) có 3 tab tra cứu nhanh: Quân thường, Biến hình và Thần
-thú — nội dung lấy thẳng từ `config/rules.json`.
+thú — nội dung lấy thẳng từ `config/rules.json`. Tab Quân thường mở đầu bằng
+dải **Chuỗi cấp độ** (Voi 8 > Sư tử 7 > … > Chuột 1). V0.5 cũng đã vá lỗi
+cẩm nang không cuộn dọc được (vùng nội dung nay cuộn mượt tới cuối mọi tab,
+cả desktop lẫn mobile).
 
 ## Âm thanh tùy chỉnh
 

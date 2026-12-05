@@ -27,7 +27,9 @@ import {
   isProtectedByAura,
   isWaterCell,
   legalActions,
+  legendDetailNumber,
   pieceAt,
+  skillUsesLeft,
   reviveCells,
   type Action,
   type GameMode,
@@ -86,13 +88,17 @@ const REASON_LABEL: Record<WinReason, string> = {
   'pass-draw': 'Hai bên cùng bí nước — hòa sau 6 lượt bỏ qua liên tiếp',
 };
 
-/** v0.3 (mục G): nhãn NGẮN của từng hình trên dải gợi ý biến hình. */
+/** v0.3 (mục G): nhãn NGẮN của từng hình trên dải gợi ý biến hình. v0.5: roster 12 hình (bỏ Kim, thêm Sĩ/Alfil/Vua/Tượng tướng/Hương Xa). */
 const TF_STRIP_LABELS: Record<string, string> = {
   'tot-vua': 'Tốt vua',
   tot: 'Tốt tướng',
-  kim: 'Kim Tướng',
+  si: 'Sĩ',
+  alfil: 'Alfil',
   dam: 'Đam',
+  vua: 'Vua',
+  'tuong-tuong': 'Tượng tướng',
   'ma-co-vua': 'Mã',
+  'huong-xa': 'Hương Xa',
   tuong_CONFIRM: 'Tượng',
   xe: 'Xe',
   phao: 'Pháo',
@@ -107,12 +113,16 @@ const SKILL_LABELS: Record<string, string> = {
 
 const BRANCH_LABEL: Record<string, string> = { L: 'Trái', R: 'Phải' };
 
-/** v0.2.1: nhãn hướng phun lửa đường thẳng theo vector hướng (khóa "dc,dr"). */
+/** v0.2.1: nhãn hướng phun lửa đường thẳng theo vector hướng (khóa "dc,dr"). v0.5: đủ 8 hướng (thêm 4 hướng chéo). */
 const FIRE_DIR_LABEL: Record<string, string> = {
   '0,-1': '↑ lên',
   '0,1': '↓ xuống',
   '-1,0': '← trái',
   '1,0': '→ phải',
+  '1,-1': '↗ chéo lên-phải',
+  '-1,-1': '↖ chéo lên-trái',
+  '1,1': '↘ chéo xuống-phải',
+  '-1,1': '↙ chéo xuống-trái',
 };
 
 /** Mốc năng lượng thấp nhất để biến hình (mốc rẻ nhất trong transform.tiers). */
@@ -700,6 +710,26 @@ export function createGame(view: BoardView): GameController {
     startCellTargeting(actions);
   }
 
+  // ——— A2 (v0.5): nhãn hướng/nhánh THEO GÓC NHÌN của người đang xem ———
+  // Nhánh sông L/R và hướng phun là tọa độ TUYỆT ĐỐI của bàn; ở góc nhìn Đỏ
+  // (bàn lật 180° từ v0.4.2) trái/phải trên MÀN HÌNH đảo ngược — nhãn phải
+  // dịch qua viewSide rồi mới tra bảng nhãn. HÀNH ĐỘNG gửi đi vẫn giữ tọa độ
+  // tuyệt đối (dataset.branch / a.branch / a.dir không đổi) — chỉ chữ hiển
+  // thị đổi, để người chơi Đỏ bấm "nhánh Phải" là đúng nhánh họ THẤY ở phải.
+  function branchLabelForView(branch: string | undefined): string {
+    if (!branch) return '';
+    const shown =
+      view.getViewSide() === 'o' ? (branch === 'L' ? 'R' : 'L') : branch;
+    return BRANCH_LABEL[shown] ?? '';
+  }
+
+  function fireDirLabelForView(dir: Pos): string {
+    const flip = view.getViewSide() === 'o';
+    const dc = flip ? -dir.c : dir.c;
+    const dr = flip ? -dir.r : dir.r;
+    return FIRE_DIR_LABEL[`${dc},${dr}`] ?? '';
+  }
+
   // ——— Thanh kỹ năng / hiến tế (v0.2: còn Phun lửa, Dâng nước, Đóng băng sông) ———
   function renderSkillbar(): void {
     if (!skillbar) return;
@@ -753,24 +783,27 @@ export function createGame(view: BoardView): GameController {
             const b = document.createElement('button');
             b.dataset.skill = skill;
             b.dataset.branch = a.branch ?? '';
-            b.textContent = `${label} ${BRANCH_LABEL[a.branch ?? ''] ?? ''} (1 lần)`;
+            // A2 (v0.5): nhãn nhánh theo GÓC NHÌN người bấm (Đỏ thấy ngược trái/phải)
+            b.textContent = `${label} ${branchLabelForView(a.branch)} (1 lần)`;
             b.addEventListener('click', () => void doSkill(a));
             skillbar.appendChild(b);
           }
         } else if (skill === 'phun-lua' && fireChoice && fireChoice.c === p.c && fireChoice.r === p.r) {
           // v0.2.1: đang mở LỰA CHỌN CHẾ ĐỘ phun lửa — Vây quanh hoặc Đường
-          // thẳng theo 1 trong 4 hướng; chọn xong mới phun (vẫn chỉ 1 lần dùng).
+          // thẳng theo 1 hướng; v0.5: đường thẳng có 8 hướng, dài đọc từ rules.
           const hint = document.createElement('span');
           hint.className = 'sk-hint';
           hint.textContent = 'Phun lửa — chọn chế độ:';
           skillbar.appendChild(hint);
+          const fireRange = legendDetailNumber('rong', 'fireBreath', 'lineRange') ?? 5;
           for (const a of list) {
             const b = document.createElement('button');
             b.dataset.skill = skill;
             if (a.mode === 'duong-thang' && a.dir) {
               b.dataset.fireMode = 'duong-thang';
               b.dataset.fireDir = `${a.dir.c},${a.dir.r}`;
-              b.textContent = `Đường thẳng ${FIRE_DIR_LABEL[`${a.dir.c},${a.dir.r}`] ?? ''} (4 ô)`;
+              // A2 (v0.5): nhãn hướng theo GÓC NHÌN người bấm
+              b.textContent = `Đường thẳng ${fireDirLabelForView(a.dir)} (${fireRange} ô)`;
             } else {
               b.dataset.fireMode = 'vung-quanh';
               b.textContent = 'Vây quanh (8 ô)';
@@ -786,10 +819,11 @@ export function createGame(view: BoardView): GameController {
           });
           skillbar.appendChild(cancel);
         } else if (skill === 'phun-lua') {
-          // v0.2.1: bấm nút Phun lửa → mở lựa chọn 2 chế độ (chưa phun ngay)
+          // v0.2.1: bấm nút Phun lửa → mở lựa chọn 2 chế độ (chưa phun ngay).
+          // v0.5: số lần còn lại đọc thật từ engine (fireBreath.uses = 2).
           const b = document.createElement('button');
           b.dataset.skill = skill;
-          b.textContent = `${label} (1 lần)`;
+          b.textContent = `${label} (còn ${skillUsesLeft(state, p, 'phun-lua')} lần)`;
           b.addEventListener('click', () => {
             fireChoice = { c: p.c, r: p.r };
             renderSkillbar();
@@ -853,15 +887,26 @@ export function createGame(view: BoardView): GameController {
       return;
     }
     tfHintsEl.hidden = false;
-    if (tfHintSide) tfHintSide.textContent = SIDE_LABEL[state.turn].toUpperCase();
-    const energy = state.energy[state.turn];
-    // Hình → quân đầu tiên biến được thành hình đó (theo thứ tự legalActions)
+    // D (v0.5): ONLINE — dải gợi ý chỉ tính cho PHE CỦA NGƯỜI XEM (không lộ
+    // gợi ý của đối thủ, không nhảy qua lại theo lượt). Chưa tới lượt mình
+    // thì không có hình nào dùng được ngay → hiện dòng chờ. OFFLINE giữ
+    // nguyên hành vi cũ: tính theo phe đang tới lượt.
+    const hintSide: Side =
+      online && mySide ? mySide : state.turn;
+    if (tfHintSide) tfHintSide.textContent = SIDE_LABEL[hintSide].toUpperCase();
+    const energy = state.energy[hintSide];
+    const notMyTurn = online !== null && mySide !== null && state.turn !== mySide;
+    // Hình → quân đầu tiên biến được thành hình đó (theo thứ tự legalActions).
+    // legalActions luôn thuộc phe state.turn — chỉ thu thập khi phe đó chính
+    // là phe cần gợi ý.
     const firstPieceByForm = new Map<string, PieceState>();
-    for (const a of legalActions(state)) {
-      if (a.type !== 'transform') continue;
-      if (firstPieceByForm.has(a.form)) continue;
-      const p = pieceAt(state, a.from.c, a.from.r);
-      if (p) firstPieceByForm.set(a.form, p);
+    if (state.turn === hintSide) {
+      for (const a of legalActions(state)) {
+        if (a.type !== 'transform') continue;
+        if (firstPieceByForm.has(a.form)) continue;
+        const p = pieceAt(state, a.from.c, a.from.r);
+        if (p) firstPieceByForm.set(a.form, p);
+      }
     }
     const forms = [...firstPieceByForm.keys()]
       .filter((f) => (rules.transform.tiers[f]?.cost ?? Infinity) <= energy)
@@ -873,7 +918,7 @@ export function createGame(view: BoardView): GameController {
     if (forms.length === 0) {
       const d = document.createElement('div');
       d.className = 'tfh-none';
-      d.textContent = 'Chưa đủ ⚡ để biến hình';
+      d.textContent = notMyTurn ? 'Chờ tới lượt của bạn' : 'Chưa đủ ⚡ để biến hình';
       tfHintList.appendChild(d);
       return;
     }
@@ -906,15 +951,21 @@ export function createGame(view: BoardView): GameController {
   }
 
   /**
-   * v0.3 (mục F) — PANEL ĐẾM NGƯỢC THẦN THÚ TRÊN BÀN: liệt kê MỌI thần thú
-   * đang sống của CẢ HAI phe — ảnh thu nhỏ, viền/nền theo màu phe, tên, badge
-   * số lượt còn lại (cập nhật qua renderHud sau mỗi nước đi). Chưa có thần
+   * v0.3 (mục F) — PANEL ĐẾM NGƯỢC THẦN THÚ TRÊN BÀN: liệt kê thần thú đang
+   * sống — ảnh thu nhỏ, viền/nền theo màu phe, tên, badge số lượt còn lại
+   * (cập nhật qua renderHud sau mỗi nước đi). v0.5 (mục D): ONLINE chỉ hiện
+   * thần thú của NGƯỜI XEM; OFFLINE hiện cả hai phe như cũ. Chưa có thần
    * thú nào (hoặc mode Cổ điển) → ẩn hẳn panel cho gọn. Bấm một mục = bấm
    * vào chính thần thú đó trên bàn (chọn quân / mở drawer như thường).
    */
   function renderLegendTracker(): void {
     if (!trackerEl || !trackerList) return;
-    const legends = state.pieces.filter((p) => p.kind === 'legend');
+    // D (v0.5): ONLINE — panel chỉ hiện thần thú CỦA NGƯỜI XEM (mySide);
+    // OFFLINE giữ nguyên: hiện cả hai phe như v0.3.
+    const legends = state.pieces.filter(
+      (p) =>
+        p.kind === 'legend' && (!online || !mySide || p.side === mySide),
+    );
     trackerEl.hidden = state.mode !== 'beastmorph' || legends.length === 0;
     if (trackerEl.hidden) return;
     trackerList.innerHTML = '';
@@ -933,8 +984,12 @@ export function createGame(view: BoardView): GameController {
       nm.className = 'nm';
       nm.textContent = def?.name ?? p.slug;
       const badge = document.createElement('span');
-      badge.className = 'badge';
-      badge.textContent = `⏳ ${p.lifetimeLeft ?? 0}`;
+      // E1 (v0.5): ping đếm ngược — còn ≤2 lượt thì badge pulse (CSS lo phần
+      // chuyển động + reduced-motion); lượt cuối (≤1) dùng class 'crit' rõ hơn.
+      const left = p.lifetimeLeft ?? 0;
+      badge.className =
+        'badge' + (left <= 1 ? ' crit' : left <= 2 ? ' warn' : '');
+      badge.textContent = `⏳ ${left}`;
       badge.title = 'Số lượt tồn tại còn lại';
       item.append(img, nm, badge);
       item.addEventListener('click', () => {
@@ -1459,14 +1514,16 @@ export function createGame(view: BoardView): GameController {
     const gone = before.pieces.filter(
       (p) => p.id !== legend.id && !next.pieces.some((q) => q.id === p.id),
     );
+    // A2 (v0.5): nhật ký cũng ghi nhánh/hướng THEO GÓC NHÌN của người vừa
+    // bấm (người đọc nhật ký ở ghế Đỏ thấy đúng phía họ đã chọn trên màn hình).
     const detail =
       action.skill === 'dong-bang-song' && action.branch
-        ? ` nhánh ${BRANCH_LABEL[action.branch]}`
+        ? ` nhánh ${branchLabelForView(action.branch)}`
         : action.skill === 'dang-nuoc' && action.branch
-          ? ` nhánh ${BRANCH_LABEL[action.branch]}`
+          ? ` nhánh ${branchLabelForView(action.branch)}`
           : action.skill === 'phun-lua'
             ? action.mode === 'duong-thang' && action.dir
-              ? ` (đường thẳng hướng ${FIRE_DIR_LABEL[`${action.dir.c},${action.dir.r}`] ?? ''})`
+              ? ` (đường thẳng hướng ${fireDirLabelForView(action.dir)})`
               : ' (vây quanh)'
             : '';
     const goneText =
@@ -1844,7 +1901,7 @@ export function createGame(view: BoardView): GameController {
         const toWater = isWaterCell(state, c, r);
         if (
           fromWater !== toWater ||
-          ((tfForm === 'tuong_CONFIRM' || tfForm === 'xe') &&
+          ((tfForm === 'tuong_CONFIRM' || tfForm === 'xe' || tfForm === 'huong-xa') &&
             lineCrossesEnv(from, { c, r }, fromWater))
         ) {
           showToast('Sông cản đường biến hình — chỉ Pháo mới bay qua được sông.');

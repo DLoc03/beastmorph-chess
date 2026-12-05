@@ -180,6 +180,22 @@ export function transformTier(form: string): TransformTierDef | undefined {
   return cfg.transform.tiers[form];
 }
 
+/**
+ * v0.5 — Hình biến hình ĐÃ RÚT khỏi roster được chọn nhưng luật di chuyển +
+ * giá cũ VẪN được engine tôn trọng, để ván đang dở (quân đang mang hình đó,
+ * hoặc client cũ gửi nước biến hình đó) không vỡ. KHÔNG BAO GIỜ xuất hiện
+ * trong legalActions/UI/cẩm nang — những bề mặt đó chỉ đọc TRANSFORM_TIERS.
+ * - kim: Kim Tướng (Shogi) ⚡6 — rút khỏi roster ở v0.5 (quyết định Nguyen).
+ */
+export const LEGACY_TRANSFORM_TIERS: Record<string, TransformTierDef> = {
+  kim: { name: 'Kim Tướng (Shogi)', cost: 6 },
+};
+
+/** Tier hiệu lực của một hình: roster hiện tại trước, legacy sau (v0.5). */
+export function transformTierWithLegacy(form: string): TransformTierDef | undefined {
+  return transformTier(form) ?? LEGACY_TRANSFORM_TIERS[form];
+}
+
 /** Biến hình có được ăn bá chủ không (transform.canCaptureLegends = false). */
 export const TRANSFORM_CAN_CAPTURE_LEGENDS = cfg.transform.canCaptureLegends;
 /** v0.2: nước biến hình phải cùng môi trường nước/đất với ô xuất phát (transform.sameEnvironmentRequired = true). */

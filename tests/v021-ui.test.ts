@@ -79,7 +79,7 @@ describe('mục 4 — huy hiệu biến hình chỉ thoáng qua (v0.2.1)', () =>
           ['cho', 'm', 0, 8],
           ['meo', 'o', 0, 2],
         ],
-        8, // v0.3: Mã giá ⚡8 (trước ⚡6)
+        10, // v0.5: Mã giá ⚡10 (v0.3 là ⚡8)
       ),
     );
     await tick();
@@ -128,7 +128,7 @@ describe('mục 5 — dải gợi ý biến hình (v0.2.1 → viết lại ở v
           ['voi', 'o', 8, 0],
           ['meo', 'o', 0, 2],
         ],
-        9, // ⚡9: đủ tot-vua/tot (5), kim/dam (6), ma (8); Xe/Tượng/Pháo ⚡12 chưa đủ
+        9, // ⚡9 (v0.5): đủ tot-vua/tot/si/alfil (5), dam (6), vua (7), tuong-tuong (8); Mã ⚡10 chưa đủ
       ),
     );
     await tick();
@@ -138,19 +138,23 @@ describe('mục 5 — dải gợi ý biến hình (v0.2.1 → viết lại ở v
     expect(items.map((b) => b.textContent)).toEqual([
       'Tốt vua',
       'Tốt tướng',
-      'Kim Tướng',
+      'Sĩ',
+      'Alfil',
       'Đam',
-      'Mã',
+      'Vua',
+      'Tượng tướng',
     ]);
     expect(items.map((b) => (b as HTMLElement).dataset.form)).toEqual([
       'tot-vua',
       'tot',
-      'kim',
+      'si',
+      'alfil',
       'dam',
-      'ma-co-vua',
+      'vua',
+      'tuong-tuong',
     ]);
-    // Bấm hình "Mã" → chọn quân đầu tiên biến được thành Mã (Mèo ở (4,8)) + mở menu
-    (items.find((b) => b.textContent === 'Mã') as HTMLButtonElement).click();
+    // Bấm hình "Vua" → chọn quân đầu tiên biến được thành Vua (Mèo ở (4,8)) + mở menu
+    (items.find((b) => b.textContent === 'Vua') as HTMLButtonElement).click();
     await tick();
     expect(($('tfmenu') as HTMLElement).hidden).toBe(false);
     expect(tokAt(view, 8, 4).classList.contains('sel')).toBe(true);

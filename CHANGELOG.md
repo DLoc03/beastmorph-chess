@@ -2,6 +2,66 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.5.0] — 2026-12-05
+
+**Đợt cân bằng + mở rộng biến hình theo kế hoạch đã duyệt (PLAN-v050 mục H):**
+
+1. **A1 — Bẫy chặn quân trượt:** hình biến hình TRƯỢT VÔ HẠN (Xe, Tượng
+   vua, Hương Xa, và Pháo khi đi thường) KHÔNG đáp vào và KHÔNG trượt qua
+   ô **BẪY CỦA ĐỐI PHƯƠNG** — đường trượt dừng ngay trước ô bẫy (kể cả
+   quân địch đứng trên bẫy của chính nó cũng không bị các hình này ăn).
+   Bẫy phe mình không ảnh hưởng; đường ĂN của Pháo (nhảy qua ngòi) giữ
+   nguyên; quân bước/nhảy, quân thường và thần thú không đổi.
+2. **A2 — Vá chọn nhánh/hướng ngược ở ghế Đỏ online:** nhãn nhánh sông
+   (Ma Mút đóng băng) và nhãn hướng phun lửa (Rồng) nay hiểu theo **màn
+   hình của người bấm** rồi dịch sang tọa độ tuyệt đối theo góc nhìn —
+   ghế Đỏ bấm "nhánh Phải" là đúng nhánh họ thấy ở phía phải. Nhật ký
+   nước đi cũng ghi theo góc nhìn của người vừa bấm. (Thương Long không
+   có lựa chọn nhánh/hướng bằng tay — dâng nước theo nhánh của chính nó.)
+3. **B1 — Rồng mạnh hơn (gói A+B):** phun lửa đường thẳng mở rộng từ 4
+   hướng ngang/dọc → **8 hướng** (thêm 4 hướng chéo), dài 4 → **5 ô**, số
+   lần phun 1 → **2 lần**. Chế độ vây quanh 8 ô và cơ chế ô cháy giữ nguyên.
+4. **B2 — Mã đắt hơn:** Mã (cờ vua) 8 → **10⚡**.
+5. **B3 — Bỏ Kim Tướng** khỏi danh sách biến hình được chọn (roster, giá,
+   UI, cẩm nang, dải gợi ý). Luật di chuyển của Kim VẪN giữ trong engine
+   (tier legacy) để ván đang dở không vỡ — chỉ không còn được đề xuất.
+6. **Thêm 5 hình biến hình mới:**
+   - **Vua (cờ vua) ⚡7** — đi/ăn 1 ô đủ 8 hướng.
+   - **Tượng (cờ tướng) ⚡8** — đi đúng 2 ô chéo, bị chặn khi ô giữa có
+     quân (điểm tượng), chỉ trong **nửa bàn phe mình**.
+   - **Sĩ (cờ tướng) ⚡5** — đi/ăn 1 ô chéo cả 4 hướng (gồm chéo lùi), chỉ
+     trong **nửa bàn phe mình**.
+   - **Hương Xa (Shogi) ⚡11** — trượt thẳng về phía trước không giới hạn,
+     không đi ngang/lùi; là quân trượt nên chịu luật bẫy A1.
+   - **Alfil (Voi cổ) ⚡5** — NHẢY đúng 2 ô chéo, ô giữa không quan trọng
+     (không bị chặn điểm). Hình TẠM THÊM để chơi thử — chưa có thiết kế
+     hình riêng, có thể bị rút ở bản sau.
+   Roster biến hình nay có **12 hình**.
+7. **D — Hiển thị riêng khi online:** panel thần thú trên bàn chỉ hiện
+   thần thú **của người xem**; dải gợi ý biến hình chỉ tính cho phe của
+   người xem (chưa tới lượt mình thì hiện dòng chờ). Offline giữ nguyên.
+8. **E1 — Ping đếm ngược:** badge số lượt còn lại của thần thú trong
+   panel **pulse** khi còn ≤2 lượt, lượt cuối pulse nhanh hơn + nền đỏ;
+   tôn trọng `prefers-reduced-motion`.
+9. **E2 — Hiệu ứng tan biến thần thú:** thần thú hết hạn hoặc bị tiêu
+   diệt để lại bóng ma tan biến (~0,6s: mờ dần + thu nhỏ + sáng bung)
+   ngay tại ô cũ, ở cả hai chế độ chơi; tôn trọng `prefers-reduced-motion`.
+10. **Vá lỗi cẩm nang không cuộn dọc được:** vùng nội dung của cẩm nang
+    không bị giới hạn chiều cao đúng cách (`.book-body` thiếu flex +
+    `min-height:0`) nên nội dung dài bị cắt cụt, không cuộn tới được các
+    mục phía dưới. Nay cả 3 tab cuộn mượt tới cuối trên desktop và mobile.
+11. **Cẩm nang — thêm dải Chuỗi cấp độ:** đầu tab Quân thường nay có dải
+    thứ hạng ăn quân **Voi 8 > Sư tử 7 > Hổ 6 > Báo 5 > Chó 4 > Sói 3 >
+    Mèo 2 > Chuột 1** để người đọc nắm chuỗi mạnh/yếu ngay trước khi đọc
+    chi tiết từng quân.
+12. **Kiểm chứng:** 296/296 test PASS (thêm 27 test engine + 7 test UI
+    cho đợt này); typecheck chính + worker sạch; build PASS. Selfplay
+    bot-vs-bot 40 ván: biến hình **5,83 nước/ván** (v0.3: 5,58) — cả 12
+    hình đều được chọn (Alfil 1,63/ván, Sĩ 0,78, Đam 0,72, Vua 0,60, Tốt
+    vua 0,60, Tốt tướng 0,40, Hương Xa 0,35, Pháo 0,30, Mã 0,20, Xe 0,15,
+    Tượng tướng 0,05, Tượng 0,05). Worker online đã bundle + deploy lại
+    (engine đổi) và E2E online production chạy lại PASS toàn bộ.
+
 ## [0.4.2] — 2026-12-05
 
 **Vá lỗi GÓC NHÌN bàn cờ ở chế độ online (ghế Đỏ):**

@@ -244,10 +244,10 @@ export interface SkillAction {
   /**
    * Chỉ 'phun-lua' (v0.2.1): chế độ phun — 'vung-quanh' = thiêu 8 ô xung quanh
    * Rồng (luật v0.2); 'duong-thang' = thiêu các ô liên tiếp theo 1 hướng.
-   * Cả 2 chế độ dùng chung 1 lượt dùng duy nhất của Phun lửa.
+   * Cả 2 chế độ dùng chung số lần phun của Phun lửa (v0.5: 2 lần).
    */
   mode?: 'vung-quanh' | 'duong-thang';
-  /** Chỉ 'phun-lua' chế độ 'duong-thang': vector hướng đơn vị (1 trong 4 hướng ngang/dọc). */
+  /** Chỉ 'phun-lua' chế độ 'duong-thang': vector hướng đơn vị (v0.5: 1 trong 8 hướng — ngang, dọc và chéo). */
   dir?: Pos;
 }
 

@@ -181,9 +181,9 @@ describe('thanh kỹ năng + hiến tế + đổi (GĐ3)', () => {
     await tick();
     expect(game.getState().pieces.some((p) => p.slug === 'ho' && p.side === 'o')).toBe(true);
     expect(bar.textContent).toContain('chọn chế độ');
-    // Có đủ: Vây quanh + 4 nút hướng đường thẳng
+    // Có đủ: Vây quanh + 8 nút hướng đường thẳng (v0.5: thêm 4 hướng chéo)
     expect(bar.querySelector('button[data-fire-mode="vung-quanh"]')).not.toBeNull();
-    expect(bar.querySelectorAll('button[data-fire-mode="duong-thang"]')).toHaveLength(4);
+    expect(bar.querySelectorAll('button[data-fire-mode="duong-thang"]')).toHaveLength(8);
     (bar.querySelector('button[data-fire-mode="vung-quanh"]') as HTMLButtonElement).click();
     await tick();
     const s = game.getState();
@@ -202,7 +202,7 @@ describe('thanh kỹ năng + hiến tế + đổi (GĐ3)', () => {
     expect(log).toContain('vây quanh'); // nhật ký ghi rõ chế độ (v0.2.1)
   });
 
-  it('phun lửa ĐƯỜNG THẲNG qua UI: chọn hướng → thiêu 4 ô thẳng, nhật ký ghi hướng (v0.2.1)', async () => {
+  it('phun lửa ĐƯỜNG THẲNG qua UI: chọn hướng → thiêu đường thẳng (v0.5: dài 5 ô), nhật ký ghi hướng (v0.2.1)', async () => {
     const { view, game } = buildFreshGame();
     // Rồng Xanh (4,5); Hổ Đỏ (4,2) cách 3 ô phía trên — chỉ đường thẳng mới với tới;
     // Báo Đỏ (5,5) kề chéo — đường thẳng hướng lên KHÔNG thiêu.

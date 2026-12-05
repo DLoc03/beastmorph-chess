@@ -456,43 +456,50 @@ describe('D1 — Rồng', () => {
     expect(s2.pieces.some((p) => p.slug === 'chuot')).toBe(true);
   });
 
-  it('phun lửa chỉ dùng 1 lần', () => {
-    const s = lstate(
+  it('phun lửa dùng 2 lần (v0.5 gói B): đã dùng 1 lần vẫn còn; dùng đủ 2 lần mới hết', () => {
+    const used1 = lstate(
       SPARE,
       [['rong', 'm', 4, 5, { skillsUsed: { 'phun-lua': 1 } }]],
       'm',
     );
-    expect(skillsFrom(s, 4, 5).some((a) => a.skill === 'phun-lua')).toBe(false);
+    expect(skillsFrom(used1, 4, 5).some((a) => a.skill === 'phun-lua')).toBe(true);
+    const used2 = lstate(
+      SPARE,
+      [['rong', 'm', 4, 5, { skillsUsed: { 'phun-lua': 2 } }]],
+      'm',
+    );
+    expect(skillsFrom(used2, 4, 5).some((a) => a.skill === 'phun-lua')).toBe(false);
   });
 });
 
 // ============================================================
-// D1b — Phun lửa 2 CHẾ ĐỘ (v0.2.1): Vây quanh / Đường thẳng 4 ô
+// D1b — Phun lửa 2 CHẾ ĐỘ: Vây quanh / Đường thẳng (v0.5: 8 hướng, dài 5 ô)
 // ============================================================
 
-describe('D1b — Phun lửa đường thẳng (v0.2.1)', () => {
-  it('legalActions sinh đủ: 1 vây quanh + 4 đường thẳng (cắt hướng ra ngoài bàn)', () => {
+describe('D1b — Phun lửa đường thẳng (v0.2.1, mở rộng ở v0.5)', () => {
+  it('legalActions sinh đủ: 1 vây quanh + 8 đường thẳng (cắt hướng ra ngoài bàn)', () => {
     const s = lstate(SPARE, [['rong', 'm', 4, 8]], 'm');
     const fires = skillsFrom(s, 4, 8).filter((a) => a.skill === 'phun-lua');
     expect(fires.filter((a) => a.mode === 'vung-quanh')).toHaveLength(1);
-    expect(fires.filter((a) => a.mode === 'duong-thang')).toHaveLength(4);
-    // Rồng ở góc (0,3): hướng trái không có ô kề trong bàn → chỉ còn 3 hướng
+    expect(fires.filter((a) => a.mode === 'duong-thang')).toHaveLength(8);
+    // Rồng ở góc (0,3): 3 hướng có thành phần trái (dc = -1) ra ngoài bàn → còn 5 hướng
     const corner = lstate(SPARE, [['rong', 'm', 0, 3]], 'm');
     const cf = skillsFrom(corner, 0, 3).filter((a) => a.skill === 'phun-lua');
-    expect(cf.filter((a) => a.mode === 'duong-thang')).toHaveLength(3);
+    expect(cf.filter((a) => a.mode === 'duong-thang')).toHaveLength(5);
     expect(
       cf.some((a) => a.mode === 'duong-thang' && a.dir?.c === -1),
     ).toBe(false);
   });
 
-  it('đường thẳng: thiêu đúng 4 ô liên tiếp theo hướng — cả hai phe, gồm thần thú; ô thứ 5 an toàn', () => {
+  it('đường thẳng: thiêu đúng 5 ô liên tiếp theo hướng — cả hai phe, gồm thần thú; ô thứ 6 an toàn', () => {
     const s = lstate(
       [
         ...SPARE,
         ['meo', 'o', 4, 6], // ô 1 theo hướng lên
         ['cho', 'm', 4, 5], // ô 2 — quân MÌNH cũng bị thiêu
         ['voi', 'o', 4, 3], // ô 4
-        ['ho', 'o', 4, 2], // ô 5 — ngoài tầm lửa, an toàn
+        ['ho', 'o', 4, 2], // ô 5 — TRONG tầm lửa từ v0.5 (trước v0.5 an toàn ở ô này)
+        ['soi', 'o', 4, 1], // ô 6 — ngoài tầm lửa, an toàn
         ['bao', 'o', 5, 7], // chéo kề — không thuộc đường thẳng, an toàn
       ],
       [
@@ -513,9 +520,10 @@ describe('D1b — Phun lửa đường thẳng (v0.2.1)', () => {
     expect(s2.pieces.some((p) => p.slug === 'cho')).toBe(false);
     expect(s2.pieces.some((p) => p.slug === 't-rex')).toBe(false);
     expect(pieceAt(s2, 4, 3)).toBeUndefined();
-    expect(s2.pieces.some((p) => p.slug === 'ho')).toBe(true); // ô thứ 5
+    expect(s2.pieces.some((p) => p.slug === 'ho')).toBe(false); // ô thứ 5 — cháy từ v0.5
+    expect(s2.pieces.some((p) => p.slug === 'soi')).toBe(true); // ô thứ 6 an toàn
     expect(s2.pieces.some((p) => p.slug === 'bao')).toBe(true); // ngoài đường thẳng
-    // Dùng đường thẳng xong là HẾT lượt dùng duy nhất của Phun lửa
+    // Đã dùng 1 trong 2 lần phun (v0.5) — skillsUsed tăng lên 1, vẫn còn 1 lần
     expect(piece(s2, 4, 7).skillsUsed?.['phun-lua']).toBe(1);
   });
 
@@ -603,7 +611,8 @@ describe('D1b — Phun lửa đường thẳng (v0.2.1)', () => {
         at: { c: 4, r: 5 },
         skill: 'phun-lua',
         mode: 'duong-thang',
-        dir: { c: 1, r: 1 }, // hướng chéo — không hợp lệ
+        dir: { c: 2, r: 0 }, // không phải vector hướng đơn vị — không hợp lệ
+        // (v0.5: hướng chéo {1,1} NAY HỢP LỆ — xem test phun chéo ở v050.test.ts)
       }),
     ).toThrow();
   });

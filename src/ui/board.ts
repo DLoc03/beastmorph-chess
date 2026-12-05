@@ -454,6 +454,32 @@ export function buildBoard(board: HTMLElement): BoardView {
       auraProtected?: boolean;
     }[],
   ): void {
+    // E2 (v0.5): chụp lại các THẦN THÚ đang sống trên DOM TRƯỚC khi xóa —
+    // sau khi dựng lại, thần thú nào biến mất (hết hạn / bị tiêu diệt) sẽ để
+    // lại một "bóng ma" tan biến ngay tại ô cũ. Class riêng 'legend-vanish',
+    // KHÔNG phải '.tok' (không ảnh hưởng chọn quân/đếm token).
+    const prevLegends: { key: string; r: number; c: number; src: string; size: number }[] = [];
+    if (!prefersReduced()) {
+      for (let r = 0; r < cells.length; r++) {
+        for (let c = 0; c < cells[r]!.length; c++) {
+          const tok = cells[r]![c]!.querySelector(':scope > .tok.legend');
+          if (!tok) continue;
+          const slug = (tok as HTMLElement).dataset.piece ?? '';
+          const side = (tok as HTMLElement).dataset.side ?? '';
+          const img = tok.querySelector('.fig img');
+          const src = img?.getAttribute('src') ?? '';
+          if (slug && src) {
+            prevLegends.push({
+              key: `${side}:${slug}`,
+              r,
+              c,
+              src,
+              size: LEGEND_SIZES[slug] ?? 2,
+            });
+          }
+        }
+      }
+    }
     for (const row of cells) {
       for (const cell of row) {
         cell.querySelectorAll(':scope > .tok').forEach((t) => t.remove());
@@ -510,6 +536,36 @@ export function buildBoard(board: HTMLElement): BoardView {
         tok.appendChild(z);
       }
       cell.appendChild(tok);
+    }
+    // E2 (v0.5): thần thú có ở lần sync trước nhưng KHÔNG còn trong danh sách
+    // mới → hiện bóng ma tan biến (~0,6s, CSS .legend-vanish lo chuyển động)
+    // tại ô cũ rồi tự gỡ. Thần thú chỉ DI CHUYỂN vẫn có key trong danh sách
+    // mới nên không tạo bóng ma.
+    if (prevLegends.length > 0) {
+      const alive = new Set(
+        pieces
+          .filter((p) => p.slug in LEGEND_SIZES)
+          .map((p) => `${p.side}:${p.slug}`),
+      );
+      for (const prev of prevLegends) {
+        if (alive.has(prev.key)) continue;
+        const cell = cells[prev.r]?.[prev.c];
+        if (!cell) continue;
+        const ghost = document.createElement('div');
+        ghost.className = 'legend-vanish';
+        ghost.setAttribute('aria-hidden', 'true');
+        const fig = document.createElement('div');
+        fig.className = 'fig';
+        fig.style.setProperty('--s', String(prev.size));
+        const img = document.createElement('img');
+        img.src = prev.src;
+        img.alt = '';
+        img.draggable = false;
+        fig.appendChild(img);
+        ghost.appendChild(fig);
+        cell.appendChild(ghost);
+        setTimeout(() => ghost.remove(), 700);
+      }
     }
   }
 

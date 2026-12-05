@@ -499,8 +499,24 @@ header{position:static}
   color:rgba(216,246,255,.75);font-weight:700;min-height:42px;padding:0 12px}
 .book-tab:hover{background:rgba(var(--h),.08)}
 .book-tab.on{color:#ffd76a;border-bottom-color:#ffd76a}
-.book-pane{display:none;overflow-y:auto;padding:16px 18px 20px}
-.book-pane.on{display:block}
+/* v0.5 — VÁ LỖI CẨM NANG KHÔNG CUỘN ĐƯỢC: .book-body trước đây không có
+   flex/min-height nên nó phình theo nội dung, vượt max-height của .book-box
+   rồi bị overflow:hidden cắt cụt — .book-pane có overflow-y:auto nhưng chiều
+   cao bằng chiều cao nội dung (không bị giới hạn) nên không bao giờ cuộn.
+   Nay .book-body là vùng flex co được (flex:1 + min-height:0) và pane .on
+   lấp đầy nó → overflow-y:auto của pane mới thật sự hoạt động. */
+.book-body{flex:1;min-height:0;display:flex;flex-direction:column}
+.book-pane{display:none;overflow-y:auto;padding:16px 18px 20px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.book-pane.on{display:block;flex:1;min-height:0}
+/* v0.5 — dải CHUỖI CẤP ĐỘ ở đầu tab Quân thường: nhìn một cái là thấy thứ
+   hạng mạnh/yếu 8 → 1 trước khi đọc chi tiết từng quân. */
+.bk-rankchain{border:1px solid rgba(255,215,106,.55);border-radius:10px;background:rgba(255,215,106,.07);
+  padding:10px 12px;margin-bottom:10px}
+.bk-rc-label{font-size:11px;font-weight:800;letter-spacing:.12em;color:#ffd76a;margin-bottom:6px}
+.bk-rc-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.bk-rc-item{font-weight:700;color:#fff;white-space:nowrap}
+.bk-rc-item .bk-rc-rank{color:#ffd76a;font-weight:800;font-size:12px;margin-left:2px}
+.bk-rc-sep{color:#ffd76a;font-weight:900}
 .bk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
 .bk-card{border:1px solid rgba(var(--h),.35);border-radius:10px;background:rgba(var(--h),.05);padding:10px 12px}
 .bk-top{display:flex;gap:10px;align-items:center}
@@ -694,6 +710,20 @@ header{position:static}
 .lgtrk-item.m{background:rgba(95,227,255,.10);border-color:rgba(95,227,255,.55)}
 .lgtrk-item.o{background:rgba(255,120,160,.10);border-color:rgba(255,120,160,.55)}
 .lgtrk-item:hover{filter:brightness(1.25)}
+/* E1 (v0.5): ping đếm ngược — badge pulse vừa khi thần thú còn ≤2 lượt,
+   lượt cuối (crit) pulse nhanh + nền đỏ rõ hơn. Reduced-motion: đứng yên. */
+.lgtrk-item .badge.warn{animation:lgtrk-pulse 1.6s ease-in-out infinite}
+.lgtrk-item .badge.crit{animation:lgtrk-pulse .85s ease-in-out infinite;background:rgba(255,84,84,.28);color:#ffb1b1;border-color:rgba(255,84,84,.75)}
+@keyframes lgtrk-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.16)}}
+@media (prefers-reduced-motion: reduce){.lgtrk-item .badge.warn,.lgtrk-item .badge.crit{animation:none}}
+/* E2 (v0.5): bóng ma TAN BIẾN của thần thú vừa rời bàn (hết hạn / bị tiêu
+   diệt) — mờ dần + thu nhỏ + sáng bung trong ~0,65s rồi tự gỡ (board.ts).
+   Không nhận click. Reduced-motion: board.ts không tạo bóng ma, CSS giấu nốt. */
+#board .legend-vanish{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);pointer-events:none;z-index:7;animation:legendvanish .65s ease-out forwards}
+#board .legend-vanish .fig{position:relative;left:auto;bottom:auto;width:calc(var(--cell)*var(--s));height:calc(var(--cell)*var(--s));margin-left:0}
+#board .legend-vanish .fig img{width:100%;height:100%;object-fit:contain;display:block}
+@keyframes legendvanish{0%{opacity:1;transform:translateX(-50%) scale(1);filter:brightness(1.5)}100%{opacity:0;transform:translateX(-50%) scale(.55);filter:brightness(2.4) blur(3px)}}
+@media (prefers-reduced-motion: reduce){#board .legend-vanish{display:none}}
 /* Mobile: tracker = hàng cuộn ngang NGAY DƯỚI thanh thần thú (order 2),
    dải gợi ý biến hình xuống order 3, bàn cờ order 4. */
 @media (max-width:1023px){

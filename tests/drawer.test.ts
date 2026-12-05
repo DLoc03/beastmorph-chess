@@ -48,13 +48,14 @@ describe('drawer thông tin quân thường', () => {
     }
     expect(chips.some((t) => t.startsWith('Voi'))).toBe(false);
     expect(chips.some((t) => t.startsWith('Sư tử'))).toBe(false);
-    // Có mục mô tả và biến hình đủ 7 hình dạng (v0.2: bỏ Mã cờ tướng, thêm Tốt/Kim/Đam)
+    // Có mục mô tả và biến hình đủ 12 hình dạng (v0.5: bỏ Kim; thêm Sĩ/Alfil/Vua/Tượng tướng/Hương Xa)
     expect(drawer.textContent).toContain('Mô tả');
     expect(drawer.textContent).toContain('Biến hình');
-    for (const f of ['Tốt (cờ tướng)', 'Kim Tướng (Shogi)', 'Đam (cờ đam)', 'Mã cờ vua', 'Tượng cờ vua', 'Xe', 'Pháo cờ tướng']) {
+    for (const f of ['Tốt vua (cờ vua)', 'Tốt (cờ tướng)', 'Sĩ (cờ tướng)', 'Alfil (Voi cổ)', 'Đam (cờ đam)', 'Vua (cờ vua)', 'Tượng (cờ tướng)', 'Mã cờ vua', 'Hương Xa (Shogi)', 'Tượng cờ vua', 'Xe', 'Pháo cờ tướng']) {
       expect(drawer.textContent).toContain(f);
     }
     expect(drawer.textContent).not.toContain('Mã cờ tướng');
+    expect(drawer.textContent).not.toContain('Kim Tướng');
   });
 
   it('Chuột: danh sách ăn được có Voi (luật đặc biệt) và ghi chú nước/bờ', () => {

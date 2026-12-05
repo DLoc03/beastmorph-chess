@@ -1,6 +1,9 @@
 // Sinh nước đi hợp lệ cho Cờ Thú cổ điển (GDD §2–§3): đi 1 ô ngang/dọc, ăn quân,
 // Chuột bơi, Sư tử/Hổ nhảy sông, bẫy làm cấp hiệu lực = 0, cấm vào hang của mình.
 // v0.2: bỏ địa hình núi; biến hình thêm rào cản môi trường nước/đất (A2) + 3 hình mới.
+// v0.5: roster 12 hình (thêm Vua, Tượng tướng, Sĩ, Hương Xa, Alfil; Kim rút
+// khỏi roster nhưng luật đi của Kim vẫn sinh ở đây cho ván đang dở) + A1:
+// quân trượt vô hạn bị BẪY ĐỊCH chặn (không đáp, không trượt qua).
 
 import {
   ELEPHANT_SLUG,
@@ -15,7 +18,7 @@ import {
   pieceDef,
   riverBranchAt,
   terrainAt,
-  transformTier,
+  transformTierWithLegacy,
   trapOwnerAt,
 } from './rules';
 import {
@@ -211,8 +214,10 @@ export function isImmobilized(state: GameState, piece: PieceState): boolean {
 }
 
 // ============================================================
-// Biến hình (GDD §4.2 + v0.2 + v0.3) — cách đi của 8 hình dạng trong transform.tiers
-// (v0.3 thêm Tốt vua 'tot-vua').
+// Biến hình (GDD §4.2 + v0.2 + v0.3 + v0.5) — cách đi của 12 hình dạng trong
+// transform.tiers (v0.5 thêm Vua 'vua', Tượng tướng 'tuong-tuong', Sĩ 'si',
+// Hương Xa 'huong-xa', Alfil 'alfil'; Kim 'kim' rút khỏi tiers nhưng luật đi
+// vẫn sinh qua LEGACY_TRANSFORM_TIERS cho ván đang dở).
 // Ràng buộc chung: bỏ qua cấp (ăn mọi quân thường địch); KHÔNG ăn thần thú
 // (transform.canCaptureLegends = false); KHÔNG vào hang (cả hai hang đều cấm);
 // hào quang Rùa + bảo hộ Phượng chặn ăn như luật thường.
@@ -221,6 +226,11 @@ export function isImmobilized(state: GameState, piece: PieceState): boolean {
 // môi trường — sông là rào cản tuyệt đối cho biến hình cả hai chiều.
 // NGOẠI LỆ DUY NHẤT: Pháo bay được qua sông (cả đi thường lẫn ăn qua ngòi),
 // đáp ở bất kỳ môi trường nào (transform.phaoFliesOverRiver = true).
+// A1 (v0.5): hình TRƯỢT VÔ HẠN (Xe, Tượng vua, Hương Xa, và Pháo ở pha đi
+// thường) KHÔNG đáp vào và KHÔNG trượt qua ô BẪY CỦA ĐỐI PHƯƠNG — đường
+// trượt dừng ngay trước ô bẫy. Bẫy phe mình không ảnh hưởng. Pha ĂN của Pháo
+// (nhảy qua ngòi) KHÔNG đổi. Quân bước/nhảy (Vua, Sĩ, Mã, Đam, Tốt, Alfil…)
+// và quân thường/thần thú không chịu A1.
 // ============================================================
 
 type LandKind = 'empty' | 'capture';
@@ -269,7 +279,17 @@ function sliderPassable(
   return true;
 }
 
-/** Tượng/Xe: trượt thẳng/chéo, dừng trước vật cản; gặp địch thường đầu tiên thì ăn được. */
+/**
+ * A1 (v0.5): ô (c, r) có phải BẪY CỦA ĐỐI PHƯƠNG của `piece` không. Chỉ các
+ * hình trượt vô hạn mới bị chặn bởi ô này (xem rayTargets / cannonTargets);
+ * bẫy phe mình và ô không phải bẫy trả false.
+ */
+function isEnemyTrapCell(piece: PieceState, c: number, r: number): boolean {
+  const owner = trapOwnerAt(c, r);
+  return owner !== null && owner !== piece.side;
+}
+
+/** Tượng/Xe/Hương Xa: trượt, dừng trước vật cản; gặp địch thường đầu tiên thì ăn được. */
 function rayTargets(
   state: GameState,
   piece: PieceState,
@@ -281,6 +301,9 @@ function rayTargets(
     let c = piece.c + dc;
     let r = piece.r + dr;
     while (inBounds(c, r)) {
+      // A1 (v0.5): bẫy địch chặn cứng — không đáp (kể cả ăn quân đứng trên
+      // bẫy), không trượt qua; xét TRƯỚC mọi xử lý khác trên ô này.
+      if (isEnemyTrapCell(piece, c, r)) break;
       const occ = pieceAt(state, c, r);
       if (occ) {
         if (transformLand(state, piece, form, c, r) === 'capture') out.push({ c, r });
@@ -302,10 +325,14 @@ function cannonTargets(state: GameState, piece: PieceState): Pos[] {
   for (const [dc, dr] of DIRS) {
     let c = piece.c + dc;
     let r = piece.r + dr;
-    // Pha 1 — trượt như Xe (không ăn) cho tới trước quân đầu tiên hoặc địa hình cấm
+    // Pha 1 — trượt như Xe (không ăn) cho tới trước quân đầu tiên hoặc địa hình cấm.
+    // A1 (v0.5): ô bẫy địch TRỐNG cũng chặn pha 1 như địa hình cấm (không đáp,
+    // không trượt qua, không dùng ô phía sau làm ngòi theo hướng này). Quân
+    // đứng TRÊN ô bẫy địch vẫn là ngòi bình thường — vòng lặp dừng ở quân đó
+    // trước khi xét bẫy. Pha 2 (đường ăn) KHÔNG đổi theo quyết định v0.5.
     while (inBounds(c, r) && !pieceAt(state, c, r)) {
-      if (transformLand(state, piece, 'phao', c, r) === null) {
-        c = -1; // địa hình cấm — hướng này dừng hẳn, không có ngòi phía sau
+      if (isEnemyTrapCell(piece, c, r) || transformLand(state, piece, 'phao', c, r) === null) {
+        c = -1; // địa hình cấm / bẫy địch — hướng này dừng hẳn, không có ngòi phía sau
         break;
       }
       out.push({ c, r });
@@ -432,13 +459,82 @@ function chessPawnTargets(state: GameState, piece: PieceState): Pos[] {
   return out;
 }
 
-/** Mọi ô đích hợp lệ khi `piece` biến hình thành `form` (khóa trong transform.tiers). */
+const DIRS8: readonly (readonly [number, number])[] = [...DIRS, ...DIAG_DIRS];
+
+/** Vua (cờ vua — v0.5): đi/ăn 1 ô theo cả 8 hướng. */
+function kingTargets(state: GameState, piece: PieceState): Pos[] {
+  return stepTargets(state, piece, 'vua', DIRS8);
+}
+
+/**
+ * Sĩ (cờ tướng — v0.5): đi/ăn 1 ô chéo theo cả 4 hướng chéo (gồm chéo lùi),
+ * NHƯNG chỉ đáp trong NỬA BÀN PHE MÌNH (5 hàng nhà của phe sở hữu quân;
+ * hàng giữa 5 không thuộc nửa nào — isOwnHalf lo phần này).
+ */
+function siTargets(state: GameState, piece: PieceState): Pos[] {
+  return stepTargets(state, piece, 'si', DIAG_DIRS).filter((p) =>
+    isOwnHalf(piece.side, p.r),
+  );
+}
+
+/**
+ * Tượng (cờ tướng — v0.5): đi ĐÚNG 2 ô chéo; bị chặn nếu ô chéo ở giữa có
+ * quân bất kỳ (điểm tượng); chỉ đáp trong NỬA BÀN PHE MÌNH như Sĩ.
+ */
+function xiangqiElephantTargets(state: GameState, piece: PieceState): Pos[] {
+  const out: Pos[] = [];
+  for (const [dc, dr] of DIAG_DIRS) {
+    const mc = piece.c + dc;
+    const mr = piece.r + dr;
+    if (!inBounds(mc, mr)) continue;
+    if (pieceAt(state, mc, mr)) continue; // điểm tượng: ô giữa có quân → chặn
+    const c = piece.c + dc * 2;
+    const r = piece.r + dr * 2;
+    if (!isOwnHalf(piece.side, r)) continue; // không qua sông — chỉ nửa bàn mình
+    if (transformLand(state, piece, 'tuong-tuong', c, r) !== null) out.push({ c, r });
+  }
+  return out;
+}
+
+/**
+ * Hương Xa (Shogi — v0.5): trượt THẲNG VỀ PHÍA TRƯỚC (hướng tiến của phe
+ * mình) không giới hạn, ăn như đi; không đi ngang/lùi. Là quân trượt nên
+ * chịu A1 (bẫy địch chặn) qua rayTargets. Tới hàng cuối hết nước đi thì thôi
+ * — không phong cấp (biến hình tự hết hạn như mọi hình).
+ */
+function lanceTargets(state: GameState, piece: PieceState): Pos[] {
+  const fwd = piece.side === 'm' ? -1 : 1;
+  return rayTargets(state, piece, 'huong-xa', [[0, fwd]]);
+}
+
+/**
+ * Alfil (Voi cổ / Shatranj — v0.5, TẠM THÊM): NHẢY đúng 2 ô chéo — ô giữa
+ * KHÔNG quan trọng (nhảy qua, không bị chặn điểm như Tượng tướng). Ô đích
+ * vẫn phải thỏa luật biến hình chung qua transformLand (cùng môi trường —
+ * không đáp xuống sông, không ăn thần thú…).
+ */
+function alfilTargets(state: GameState, piece: PieceState): Pos[] {
+  const out: Pos[] = [];
+  for (const [dc, dr] of DIAG_DIRS) {
+    const c = piece.c + dc * 2;
+    const r = piece.r + dr * 2;
+    if (transformLand(state, piece, 'alfil', c, r) !== null) out.push({ c, r });
+  }
+  return out;
+}
+
+/**
+ * Mọi ô đích hợp lệ khi `piece` biến hình thành `form`.
+ * Hình phải có tier trong roster hiện tại HOẶC trong LEGACY_TRANSFORM_TIERS
+ * (v0.5: Kim đã rút khỏi roster nhưng ván đang dở vẫn sinh được nước Kim;
+ * legalActions chỉ lặp TRANSFORM_TIERS nên Kim không bao giờ được ĐỀ XUẤT).
+ */
 export function transformMovesForPiece(
   state: GameState,
   piece: PieceState,
   form: string,
 ): Pos[] {
-  if (!transformTier(form)) return [];
+  if (!transformTierWithLegacy(form)) return [];
   switch (form) {
     case 'tot-vua':
       return chessPawnTargets(state, piece);
@@ -450,6 +546,16 @@ export function transformMovesForPiece(
       return rayTargets(state, piece, form, DIRS);
     case 'phao':
       return cannonTargets(state, piece);
+    case 'vua':
+      return kingTargets(state, piece);
+    case 'tuong-tuong':
+      return xiangqiElephantTargets(state, piece);
+    case 'si':
+      return siTargets(state, piece);
+    case 'huong-xa':
+      return lanceTargets(state, piece);
+    case 'alfil':
+      return alfilTargets(state, piece);
     case 'tot': {
       // Tốt (cờ tướng): 1 ô THẲNG về phía địch; đứng ở nửa bàn địch thì thêm 2 ô NGANG.
       const fwd = piece.side === 'm' ? -1 : 1;
@@ -460,7 +566,9 @@ export function transformMovesForPiece(
       return stepTargets(state, piece, form, dirs);
     }
     case 'kim': {
-      // Kim Tướng (Shogi): 6 hướng theo hướng phe mình — tiến, 2 chéo trước, 2 ngang, lùi thẳng.
+      // LEGACY (v0.5): Kim Tướng (Shogi) đã rút khỏi roster được chọn — luật đi
+      // này chỉ còn phục vụ ván đang dở (xem LEGACY_TRANSFORM_TIERS).
+      // 6 hướng theo hướng phe mình — tiến, 2 chéo trước, 2 ngang, lùi thẳng.
       const fwd = piece.side === 'm' ? -1 : 1;
       const dirs: (readonly [number, number])[] = [
         [0, fwd],
