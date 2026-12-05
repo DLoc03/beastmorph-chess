@@ -260,6 +260,15 @@ export interface BoardView {
    * theo màu phe, quân đi trượt sang ô đích trong ~220ms (UI_SPEC §6).
    */
   animateMove: (from: { c: number; r: number }, to: { c: number; r: number }) => Promise<void>;
+  /**
+   * v0.4.2: đổi PHÍA GÓC NHÌN của bàn — 'm': Xanh ở phía dưới (mặc định,
+   * mọi chế độ offline); 'o': lật 180° để Đỏ ở phía dưới (chỉ dùng cho
+   * ghế Đỏ ở chế độ online). Đảo thứ tự hiển thị các ô + đổi hướng quay
+   * mặt của hình thú; tọa độ thật và màu sắc không đổi.
+   */
+  setViewSide: (side: Side) => void;
+  /** Phía góc nhìn hiện tại của bàn. */
+  getViewSide: () => Side;
   /** Gắn (hoặc gỡ, truyền null) hooks điều khiển ván đấu của game.ts (GĐ1). */
   setGameHooks: (hooks: BoardGameHooks | null) => void;
   /** Bỏ chọn quân + xóa tô sáng ô đích. */
@@ -318,6 +327,26 @@ export interface BoardGameHooks {
 
 const posKey = (c: number, r: number): string => `${c},${r}`;
 
+/**
+ * v0.4.2 — GÓC NHÌN BÀN CỜ: ánh xạ ô theo THỨ TỰ HIỂN THỊ (hàng dr, cột dc
+ * tính từ góc trên–trái của lưới hiển thị) → TỌA ĐỘ THẬT (r, c).
+ * Góc nhìn Xanh ('m'): trùng khớp (quân Xanh ở dưới). Góc nhìn Đỏ ('o'):
+ * đảo 180° — hàng và cột đều đảo — để quân Đỏ nằm ở phía dưới gần người
+ * chơi (ghế Đỏ online). CHỈ đổi thứ tự dựng/hiển thị: mọi ô luôn mang tọa
+ * độ thật trong dataset và mảng cells[r][c]; màu sắc bàn/quân giữ nguyên.
+ */
+export function displayToReal(
+  viewSide: Side,
+  dr: number,
+  dc: number,
+  rows: number,
+  cols: number,
+): { r: number; c: number } {
+  return viewSide === 'o'
+    ? { r: rows - 1 - dr, c: cols - 1 - dc }
+    : { r: dr, c: dc };
+}
+
 function prefersReduced(): boolean {
   try {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -355,10 +384,15 @@ export function buildBoard(board: HTMLElement): BoardView {
   const ROWS = rules.board.rows;
   const COLS = rules.board.cols;
   const cells: HTMLDivElement[][] = [];
+  // v0.4.2: phía góc nhìn hiện tại — 'm' mặc định; setViewSide('o') lật 180°.
+  let viewSide: Side = 'm';
 
-  for (let r = 0; r < ROWS; r++) {
-    cells[r] = [];
-    for (let c = 0; c < COLS; c++) {
+  for (let r = 0; r < ROWS; r++) cells[r] = [];
+  // Dựng ô theo THỨ TỰ HIỂN THỊ của góc nhìn hiện tại; mỗi ô vẫn mang tọa
+  // độ thật (dataset + cells[r][c]) — xem displayToReal.
+  for (let dr = 0; dr < ROWS; dr++) {
+    for (let dc = 0; dc < COLS; dc++) {
+      const { r, c } = displayToReal(viewSide, dr, dc, ROWS, COLS);
       const k = BOARD_MAP[r]![c]!;
       const owner = rowOwner(r);
       const el = document.createElement('div');
@@ -387,6 +421,25 @@ export function buildBoard(board: HTMLElement): BoardView {
     }
   }
 
+  /**
+   * v0.4.2: chỉnh HƯỚNG QUAY MẶT của hình thú theo phía góc nhìn — quân của
+   * người xem dùng ảnh BACK (quay mặt về phía đối thủ), quân đối thủ dùng
+   * ảnh FRONT. Quy ước gốc của spectral-piece.js giả định người xem là
+   * Xanh ('m' → back, 'o' → front); ở góc nhìn Đỏ phải hoán đổi biến thể
+   * ảnh cho cả hai phe. Màu phe nằm ở hậu tố file (_m/_o) và class fig —
+   * KHÔNG đổi; chỉ đổi đoạn _back_/_front_ trong đường dẫn ảnh.
+   */
+  function applyArtView(tok: HTMLElement): void {
+    const side = tok.dataset.side;
+    if (side !== 'm' && side !== 'o') return;
+    const img = tok.querySelector('.fig img') as HTMLImageElement | null;
+    if (!img) return;
+    const want = side === viewSide ? 'back' : 'front';
+    const src = img.getAttribute('src') ?? '';
+    const next = src.replace(/_(back|front)_/, `_${want}_`);
+    if (next !== src) img.setAttribute('src', next);
+  }
+
   // Vẽ lại toàn bộ quân từ dữ liệu (engine là nguồn sự thật từ GĐ1)
   function syncPiecesInternal(
     pieces: readonly {
@@ -411,6 +464,7 @@ export function buildBoard(board: HTMLElement): BoardView {
       const cell = cells[p.r]![p.c]!;
       cell.classList.add('occ');
       const tok = buildPiece(p.slug, p.side);
+      applyArtView(tok);
       if (p.auraProtected) {
         // v0.3: vòng sáng dưới token — quân đang được HÀO QUANG RÙA bảo vệ tuyệt đối
         tok.classList.add('aura-prot');
@@ -1043,7 +1097,11 @@ export function buildBoard(board: HTMLElement): BoardView {
       const el = f.closest('.cell') as HTMLElement;
       const r = +el.dataset.r!;
       const c = +el.dataset.c!;
-      f.classList.toggle('peek', r > r0 && r <= r0 + 2 && Math.abs(c - c0) <= 1);
+      // "Phía trước" trên MÀN HÌNH: góc nhìn Xanh là hàng lớn hơn (gần
+      // người xem ở dưới); góc nhìn Đỏ lật 180° nên là hàng nhỏ hơn.
+      const inFront =
+        viewSide === 'o' ? r < r0 && r >= r0 - 2 : r > r0 && r <= r0 + 2;
+      f.classList.toggle('peek', inFront && Math.abs(c - c0) <= 1);
     });
   });
   board.addEventListener('pointerleave', () =>
@@ -1101,8 +1159,10 @@ export function buildBoard(board: HTMLElement): BoardView {
     toCell.classList.add('occ');
     toCell.appendChild(tok);
     const size = fromCell.offsetWidth || 64;
-    const dx = (from.c - to.c) * size;
-    const dy = (from.r - to.r) * size;
+    // v0.4.2: độ lệch bắt đầu của animation = vị trí MÀN HÌNH cũ − mới. Ở góc
+    // nhìn Đỏ (lật 180°) hướng màn hình ngược với hiệu tọa độ thật.
+    const dx = (viewSide === 'o' ? to.c - from.c : from.c - to.c) * size;
+    const dy = (viewSide === 'o' ? to.r - from.r : from.r - to.r) * size;
     if (!prefersReduced() && typeof tok.animate === 'function' && (dx !== 0 || dy !== 0)) {
       try {
         await tok.animate(
@@ -1153,6 +1213,32 @@ export function buildBoard(board: HTMLElement): BoardView {
     animateMove: animateMoveImpl,
     showTransformTargets: showTransformTargetsImpl,
     flashTransform: flashTransformImpl,
+    setViewSide(side) {
+      if (side === viewSide) return;
+      viewSide = side;
+      board.classList.toggle('view-o', side === 'o');
+      clearSel();
+      // Xếp lại thứ tự DOM: các lớp phủ tĩnh (góc bàn + quét sáng) về trước
+      // các ô như lúc dựng ban đầu, các ô theo thứ tự hiển thị của góc nhìn
+      // mới (appendChild tự dời nút), vạch giữa bàn sau cùng như cũ.
+      board
+        .querySelectorAll('.corner, .scan')
+        .forEach((el) => board.appendChild(el));
+      for (let dr = 0; dr < ROWS; dr++) {
+        for (let dc = 0; dc < COLS; dc++) {
+          const { r, c } = displayToReal(viewSide, dr, dc, ROWS, COLS);
+          board.appendChild(cells[r]![c]!);
+        }
+      }
+      board.appendChild(mid);
+      // Mọi quân đang trên bàn đổi hướng quay mặt theo góc nhìn mới.
+      board
+        .querySelectorAll('.tok')
+        .forEach((t) => applyArtView(t as HTMLElement));
+    },
+    getViewSide() {
+      return viewSide;
+    },
     setGameHooks(hooks) {
       gameHooks = hooks;
       if (!hooks) clearSel();

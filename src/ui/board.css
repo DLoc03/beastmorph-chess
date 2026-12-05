@@ -25,6 +25,16 @@ body{background:radial-gradient(ellipse at 50% 40%,#0c1a26 0%,#060b11 60%,#02040
 .cell{width:var(--cell);height:var(--cell);position:relative;display:flex;align-items:center;justify-content:center;transform-style:preserve-3d;
   border-right:1px solid rgba(var(--h),.22);border-bottom:1px solid rgba(var(--h),.22)}
 .cell.c0{border-left:1px solid rgba(var(--h),.22)}.cell.top{border-top:1px solid rgba(var(--h),.22)}
+/* v0.4.2: góc nhìn ghế Đỏ (chỉ chế độ online) — bàn lật 180° bằng thứ tự hiển thị.
+   Viền lưới chuyển sang cạnh trái/trên (cùng màu, cùng độ dày; .c0/.top lúc này là
+   cột phải/hàng dưới hiển thị nên nhận lại viền phải/dưới) để khung lưới khép kín
+   ở cả hai góc nhìn. Lật gương hình thú chuyển từ phe Đỏ sang phe Xanh (phe "địch"
+   theo người xem) — biến thể ảnh back/front do board.ts hoán đổi; MÀU giữ nguyên. */
+#board.view-o .cell{border-right:0;border-bottom:0;border-left:1px solid rgba(var(--h),.22);border-top:1px solid rgba(var(--h),.22)}
+#board.view-o .cell.c0{border-right:1px solid rgba(var(--h),.22)}
+#board.view-o .cell.top{border-bottom:1px solid rgba(var(--h),.22)}
+#board.view-o .fig.o img{transform:none}
+#board.view-o .fig.m img{transform:scaleX(-1)}
 .cell::after{content:"";position:absolute;inset:3px;border:1px solid transparent;transition:border-color .2s,background .2s;pointer-events:none}
 .cell:hover::after{border-color:rgba(var(--h),.7);background:rgba(var(--h),.06)}
 .cell.move::after{border-color:var(--hot);background:rgba(var(--h),.16);box-shadow:0 0 12px rgba(var(--h),.8);animation:mv 1s ease-in-out infinite alternate}

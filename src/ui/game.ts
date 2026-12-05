@@ -2072,6 +2072,10 @@ export function createGame(view: BoardView): GameController {
   function enterOnlineRoom(code: string, side: Side): void {
     opponent = 'online';
     mySide = side;
+    // v0.4.2: bàn cờ luôn ở phía góc nhìn của NGƯỜI CHƠI — ghế Đỏ lật 180°
+    // để quân mình nằm phía dưới (ghế Xanh giữ nguyên). Phải đặt TRƯỚC
+    // syncBoard() ở dưới để quân dựng đúng hướng ngay từ snapshot đầu.
+    view.setViewSide(side);
     roomCode = code;
     onlineEntered = true;
     botGen += 1;
@@ -2111,6 +2115,9 @@ export function createGame(view: BoardView): GameController {
     online?.close();
     online = null;
     mySide = null;
+    // v0.4.2: rời phòng online → góc nhìn trở về mặc định (Xanh ở dưới) cho
+    // các chế độ offline.
+    view.setViewSide('m');
     roomCode = '';
     onlineEntered = false;
     onlineResult = null;

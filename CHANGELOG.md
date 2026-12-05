@@ -2,6 +2,35 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.4.2] — 2026-12-05
+
+**Vá lỗi GÓC NHÌN bàn cờ ở chế độ online (ghế Đỏ):**
+
+1. **Lỗi:** ghế Đỏ nhìn bàn cờ từ phía Xanh — quân của mình nằm ở phía
+   xa, đi quân rất khó. Nay bàn cờ **luôn hiển thị từ phía người chơi**:
+   ghế Đỏ được lật 180° để quân Đỏ nằm phía dưới gần người chơi; ghế
+   Xanh và hai chế độ offline giữ nguyên như cũ. **Giữ nguyên toàn bộ
+   màu sắc** (bàn cờ, địa hình, màu quân hai phe).
+2. **Cách làm:** tầng dựng bàn (`src/ui/board.ts`) thêm khái niệm phía
+   góc nhìn — `displayToReal()` ánh xạ thứ tự hiển thị → tọa độ thật và
+   `BoardView.setViewSide()`; `game.ts` đặt góc nhìn theo ghế khi vào
+   phòng online, trả về mặc định khi rời phòng. Mọi ô luôn mang tọa độ
+   thật (`dataset` + `cells[r][c]`) nên bấm chọn, kéo–thả (hit-test theo
+   tọa độ thật), menu biến hình, triệu hồi, đặt quân Phượng hồi sinh và
+   highlight đều đúng ở cả hai góc nhìn. Hướng trượt khi đi quân và
+   hiệu ứng hover cũng lật theo; viền lưới chuyển cạnh để khung khép
+   kín ở cả hai phía.
+3. **Hướng quay mặt của hình thú** đổi theo người xem: quân của người
+   xem dùng ảnh BACK (quay mặt về phía đối thủ), quân đối thủ dùng ảnh
+   FRONT; phía được lật gương chuyển theo phe địch của người xem. Màu
+   hai phe không đổi, chữ trên token/nhãn địa hình đọc bình thường.
+4. **Kiểm chứng:** 262/262 test PASS (thêm 8 test góc nhìn ở
+   `tests/board-view.test.ts`). Kiểm chứng bằng trình duyệt thật với 2
+   client online (bản build local + Worker production): chụp cùng thế
+   khai cuộc từ hai ghế — Đỏ ở phía dưới trong ảnh ghế Đỏ, Xanh ở phía
+   dưới trong ảnh ghế Xanh; ghế Đỏ đi 1 nước bằng bấm và 1 nước bằng
+   kéo–thả, quân đi đúng ô và đồng bộ sang máy Xanh.
+
 ## [0.4.1] — 2026-12-05
 
 **Vá lỗi hiện diện online + khép kiểm chứng claim_timeout:**

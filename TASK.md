@@ -355,3 +355,23 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
 - [x] scripts/deploy-worker.py: tự thử lại KHÔNG kèm migration khi class
       DO đã tồn tại (API trả lỗi 10074 ở mọi lần deploy sau lần đầu).
 - [x] VERSION/package/lock/rules.json → 0.4.1; CHANGELOG [0.4.1].
+
+## v0.4.2 — Vá lỗi góc nhìn bàn cờ cho ghế Đỏ online — 2026-12-05
+
+- [x] BUG (chủ dự án báo, nghiêm trọng): ghế Đỏ online nhìn bàn từ phía
+      Xanh — quân mình ở phía xa, đi quân rất khó. Quy tắc: bàn cờ luôn
+      ở phía góc nhìn của người chơi (bài học từ Cờ Vua vs Cờ Tướng).
+- [x] Sửa: src/ui/board.ts thêm phía góc nhìn (displayToReal +
+      BoardView.setViewSide) — ghế Đỏ đảo thứ tự hiển thị 180° (hàng +
+      cột), ô luôn mang tọa độ thật nên bấm/kéo–thả/biến hình/triệu
+      hồi/đặt Phượng/highlight đúng ở cả hai góc nhìn; game.ts đặt góc
+      nhìn theo ghế khi vào phòng, rời phòng trả về mặc định; offline
+      không đổi. Hình thú hoán đổi back/front + phía lật gương theo
+      người xem; animateMove + hover peek lật hướng; viền lưới chuyển
+      cạnh cho khung khép kín. GIỮ NGUYÊN mọi màu sắc.
+- [x] Kiểm chứng: 262/262 test PASS (thêm tests/board-view.test.ts, 8
+      test); trình duyệt thật 2 client online (build local + Worker
+      production): ảnh hai ghế ở cùng thế khai cuộc (v042-seat-green /
+      v042-seat-red trong ~/workspace/beastmorph-screenshots/), Đỏ đi
+      bấm + kéo–thả đúng ô, đồng bộ sang máy Xanh.
+- [x] VERSION/package/lock/rules.json → 0.4.2; CHANGELOG [0.4.2].
