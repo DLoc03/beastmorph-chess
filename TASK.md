@@ -328,5 +328,8 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
 - [x] VERSION/package → 0.4.0; CHANGELOG [0.4.0]; README thêm mục online.
       (rules.json giữ nguyên theo kỷ luật không sửa file này — trường
       "version" trong đó vẫn ghi 0.3.0, engine/UI không đọc trường này.)
-- [ ] Push GitHub + phát hành Release v0.4.0 (agent cha phụ trách khâu
-      duyệt push; Release tạo qua web UI như các bản trước).
+- [x] Push GitHub — XONG 2026-12-05: commit 1da7d66, CI #25 + Deploy
+      #19 success, trang live đã kiểm chứng (màn hình mở đầu có thẻ
+      "Chơi online"), Worker production đã chạy E2E PASS.
+- [ ] Phát hành Release v0.4.0 trên GitHub (tạo qua web UI như các bản
+      trước — connector MCP không có tool tạo release).
