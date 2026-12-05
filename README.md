@@ -83,6 +83,14 @@ Luật đầy đủ: [`docs/GDD.md`](docs/GDD.md) · Đặc tả giao diện:
   sâu và độ ngẫu nhiên theo `bot.levels` trong rules.json). Tới lượt máy, thao
   tác bị khóa và hiện "Máy đang nghĩ…"; nước của máy đi qua cùng
   animation/hiệu ứng như nước người; Hoàn tác lùi **1 cặp nước**.
+- **Chơi online 2 người (v0.4):** tạo phòng bằng **mã 6 ký tự** (hoặc link
+  mời `?room=MÃ`) — chủ phòng cầm Xanh, khách cầm Đỏ; không cần tài khoản,
+  chỉ đặt tên hiển thị. Máy chủ realtime (Cloudflare Worker + Durable
+  Object, mã nguồn ở `worker/` + `src/online/`) chạy **chính engine của
+  game** để kiểm tra mọi nước đi (server-authoritative, chống gian lận);
+  rớt mạng vào lại đúng ván đang dở bằng token ghế lưu trên máy; đối thủ
+  mất kết nối quá 60 giây thì được nhận thắng; có Đầu hàng và Đánh lại
+  (giữ nguyên màu). Chưa có xem ké / ghép trận công cộng / chat.
 - **Hai luật chơi:** **Cổ điển** (chỉ Cờ Thú gốc) hoặc **Beastmorph** (đầy đủ
   ⚡/🔮) — chọn ở **màn hình mở đầu** cùng với đối thủ và mức máy.
 

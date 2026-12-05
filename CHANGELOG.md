@@ -2,6 +2,48 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.4.0] — 2026-12-05
+
+**Chế độ CHƠI ONLINE 2 NGƯỜI** — bản online đầu tiên, máy chủ là trọng tài:
+
+1. **Phòng bằng mã 6 ký tự** (bảng chữ cái bỏ ký tự dễ nhầm) hoặc link mời
+   `?room=MÃ`: chủ phòng cầm **Xanh**, khách vào bằng mã/link cầm **Đỏ**.
+   Không tài khoản — chỉ tên hiển thị (lưu trên máy). Màn hình mở đầu thêm
+   thẻ chế độ "Chơi online" (Tạo phòng: hiện mã lớn + nút sao chép link +
+   trạng thái chờ; Vào phòng: nhập mã + tên).
+2. **Server-authoritative:** Worker Cloudflare `beastmorph-online` + một
+   **Durable Object cho mỗi phòng** chạy **chính engine** `src/engine`
+   (import dùng chung, không fork luật). Client chỉ gửi Action; máy chủ
+   kiểm tra đúng ghế/đúng lượt + action thuộc `legalActions(state)` — nhóm
+   đặc biệt ngoài legalActions (`convert`, `pass`, summon Phượng kèm hồi
+   sinh) được mã hoá lại đúng hành vi UI offline kèm test — rồi mới
+   `applyAction` và phát snapshot đầy đủ cho cả hai. Bí nước: máy chủ **tự
+   xâu chuỗi pass** như UI offline.
+3. **Logic phòng thuần để test:** `RoomCore` (`src/online/room-core.ts`)
+   không phụ thuộc Durable Object — lớp DO trong `worker/` chỉ là adapter
+   (storage + WebSocket hibernation). 19 test mới cho RoomCore; tổng
+   **254/254 test PASS**.
+4. **Resign + mất kết nối:** Đầu hàng → phòng ghi kết quả riêng cạnh
+   GameState (không giả mạo state engine). Đối thủ mất kết nối **quá 60
+   giây** → người còn lại bấm **Nhận thắng** (máy chủ đối chiếu mốc
+   disconnect đã lưu). Snapshot luôn kèm **hiện diện 2 ghế** (chấm
+   xanh/xám trên thanh phòng) + tên hai người chơi.
+5. **Reconnect:** mỗi ghế có **token bí mật riêng** (máy chủ cấp, client
+   lưu localStorage theo mã phòng) — rớt mạng hoặc tải lại trang là lấy
+   lại đúng ghế và đúng ván đang dở; client tự nối lại với backoff.
+6. **Rematch:** một bên bấm Đánh lại = lời mời, bên kia chấp nhận → ván
+   mới bằng `createInitialState` cùng luật, **giữ nguyên màu**, xoá kết
+   quả. Trong ván online: chỉ điều khiển được phe của mình, nút Đầu hàng /
+   Đánh lại / Rời phòng trên thanh phòng; hiệu ứng, nhật ký, âm thanh đi
+   lại đúng đường trình diễn của bản offline từ snapshot + hành động vừa áp.
+7. **Kiểm chứng:** E2E 2 client độc lập (tạo phòng → vào phòng → nước hợp
+   lệ → nước lậu + sai lượt bị từ chối → đầu hàng → rematch → ván mới)
+   PASS cả trên `wrangler dev` local lẫn Worker production
+   `https://beastmorph-online.2k3xsleep.workers.dev` (script
+   `scripts/e2e-online.ts`). Hạ tầng: deploy Worker qua Cloudflare API
+   (`scripts/deploy-worker.py`), Durable Objects SQLite (gói free).
+   **Chưa có:** spectator, ghép trận công cộng, chat, đồng hồ giờ.
+
 ## [0.3.0] — 2026-12-04
 
 Bản cân bằng lớn theo phản hồi chơi thử của chủ dự án (engine + UI):

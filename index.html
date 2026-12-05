@@ -43,6 +43,20 @@
 </div>
 </div>
 
+<!-- Thanh trạng thái phòng ONLINE (v0.4): chỉ hiện khi đang ở trong phòng -->
+<div id="onlineBar" hidden>
+  <span class="ob-item" id="obRoom">Phòng ————</span>
+  <span class="ob-item" id="obMe">Bạn: —</span>
+  <span class="ob-item" id="obOpp">Đối thủ: —</span>
+  <span class="ob-item ob-status" id="obStatus"></span>
+  <span class="ob-actions">
+    <button id="claimWinBtn" type="button" hidden>Nhận thắng (đối thủ mất kết nối &gt;60s)</button>
+    <button id="rematchBtn" type="button" hidden>Đánh lại</button>
+    <button id="resignBtn" type="button">Đầu hàng</button>
+    <button id="leaveRoomBtn" type="button">Rời phòng</button>
+  </span>
+</div>
+
 <!-- Khu chính (v0.2.1): desktop ≥1024px thành 3 vùng — cột trái (tác vụ + gợi ý
      biến hình + nhật ký) | bàn cờ | drawer (fixed như cũ). Mobile: gợi ý ngay
      dưới thanh thần thú, bàn, rồi tác vụ + nhật ký ở dưới bàn như v0.2. -->
@@ -104,6 +118,12 @@
     <span class="mc-name">2 người cùng máy</span>
     <span class="mc-sub">Chơi luân phiên trên một màn hình</span>
   </label>
+  <label class="modecard">
+    <input type="radio" name="ng-opp" value="online">
+    <span class="mc-ico"><i data-lucide="globe"></i></span>
+    <span class="mc-name">Chơi online</span>
+    <span class="mc-sub">Tạo phòng bằng mã, rủ một người bạn vào đánh từ xa</span>
+  </label>
 </div>
 <fieldset id="ngLevelFs"><legend>Mức máy</legend>
 <label><input type="radio" name="ng-level" value="de"> Dễ</label>
@@ -113,6 +133,28 @@
 <fieldset><legend>Luật chơi</legend>
 <label><input type="radio" name="ng-mode" value="beastmorph" checked> Beastmorph <span>(biến hình + thần thú)</span></label>
 <label><input type="radio" name="ng-mode" value="classic"> Cổ điển <span>(chỉ Cờ Thú gốc)</span></label>
+</fieldset>
+<fieldset id="ngOnlineFs" hidden><legend>Chơi online</legend>
+<div class="onl-row">
+  <label class="onl-name">Tên hiển thị <input id="ngName" type="text" maxlength="24" placeholder="Tên của bạn" autocomplete="nickname"></label>
+</div>
+<div class="onl-row">
+  <button id="ngCreateRoom" type="button" class="hot"><i data-lucide="plus-circle"></i> Tạo phòng mới</button>
+</div>
+<div id="ngWait" hidden>
+  <div class="onl-wait-label">Mã phòng của bạn — gửi cho đối thủ:</div>
+  <div class="onl-code" id="ngWaitCode">——————</div>
+  <div class="onl-row">
+    <button id="ngCopyLink" type="button"><i data-lucide="link"></i> Sao chép link mời</button>
+    <button id="ngCancelWait" type="button">Hủy chờ</button>
+  </div>
+</div>
+<div class="onl-sep">— hoặc vào phòng của bạn bè —</div>
+<div class="onl-row">
+  <input id="ngRoomCode" type="text" maxlength="6" placeholder="Mã phòng 6 ký tự" autocomplete="off" style="text-transform:uppercase">
+  <button id="ngJoinRoom" type="button" class="hot"><i data-lucide="log-in"></i> Vào phòng</button>
+</div>
+<div class="onl-status" id="ngOnlineStatus" aria-live="polite"></div>
 </fieldset>
 <div class="howto">
   <h3>Cách chơi nhanh</h3>

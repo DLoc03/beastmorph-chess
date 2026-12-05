@@ -696,3 +696,57 @@ header{position:static}
   #boardbar{order:5}
   #logpanel{order:6}
 }
+
+/* ============================================================
+   v0.4 — CHƠI ONLINE: thẻ chế độ thứ 3, khối tạo/vào phòng trong
+   màn hình mở đầu, và thanh trạng thái phòng trên bàn.
+   ============================================================ */
+.modecards .modecard:last-child{grid-column:1/-1}
+#ngOnlineFs .onl-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+#ngOnlineFs input[type="text"]{
+  flex:1;min-width:120px;padding:7px 10px;border-radius:8px;font:inherit;font-size:14px;
+  border:1px solid rgba(var(--h),.45);background:rgba(2,12,20,.65);color:#eaf6ff;
+}
+#ngOnlineFs .onl-name{flex:1}
+#ngOnlineFs button{
+  display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;
+  font:inherit;font-weight:700;cursor:pointer;color:#eaf6ff;
+  border:1px solid rgba(var(--h),.5);background:rgba(10,40,60,.55);
+}
+#ngOnlineFs button.hot{background:rgba(255,180,60,.2);border-color:#ffd76a;color:#ffe9b0}
+#ngOnlineFs button svg{width:16px;height:16px}
+#ngWait{margin:10px 0;padding:10px;border:1px dashed rgba(255,215,106,.6);border-radius:8px;text-align:center}
+#ngWait .onl-wait-label{font-size:12.5px;color:rgba(216,246,255,.8)}
+.onl-code{
+  font-size:34px;font-weight:900;letter-spacing:.35em;margin:6px 0 10px;color:#ffd76a;
+  font-family:'Montserrat',sans-serif;
+}
+#ngWait .onl-row{justify-content:center}
+.onl-sep{text-align:center;font-size:12.5px;color:rgba(216,246,255,.65);margin:10px 0 2px}
+.onl-status{min-height:18px;font-size:13px;color:#ffd76a;margin-top:6px}
+
+#onlineBar{
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  margin:10px 16px 0;padding:8px 14px;border-radius:10px;
+  border:1px solid rgba(95,227,255,.45);background:rgba(4,24,38,.72);
+  font-size:13.5px;color:#eaf6ff;
+}
+#onlineBar[hidden]{display:none}
+#onlineBar .ob-item{white-space:nowrap}
+#obRoom{font-weight:900;letter-spacing:.12em;color:#ffd76a}
+#obOpp{color:#ff9db4}
+#obOpp.on{color:#8df0b3}
+#onlineBar .ob-status{flex:1;color:rgba(216,246,255,.85)}
+#onlineBar .ob-actions{display:flex;gap:8px;flex-wrap:wrap}
+#onlineBar button{
+  padding:6px 12px;border-radius:8px;font:inherit;font-weight:700;cursor:pointer;
+  color:#eaf6ff;border:1px solid rgba(var(--h),.5);background:rgba(10,40,60,.55);
+}
+#onlineBar button[hidden]{display:none}
+#onlineBar button:disabled{opacity:.55;cursor:default}
+#resignBtn{border-color:rgba(255,120,140,.7);color:#ffb3c0}
+#claimWinBtn{border-color:#ffd76a;color:#ffe9b0}
+@media (max-width:820px){
+  #onlineBar{margin:8px 8px 0;gap:8px;font-size:12.5px}
+  #onlineBar .ob-status{flex-basis:100%}
+}

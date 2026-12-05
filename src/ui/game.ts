@@ -41,6 +41,15 @@ import {
   type WinReason,
 } from '../engine';
 import { BotClient, type BotLevelKey, type BotTurnPlan } from '../bot/client';
+import {
+  OnlineClient,
+  createRoomOnline,
+  loadPlayerName,
+  loadSeatToken,
+  savePlayerName,
+  saveSeatToken,
+} from '../online/client';
+import { sideOfColor, type RoomResult, type StateMessage } from '../online/protocol';
 import { isMobileViewport, type BoardView } from './board';
 import { elementName, pieceName, rules } from './rules';
 import { createSummonFx } from './summonfx';
@@ -294,11 +303,38 @@ export function createGame(view: BoardView): GameController {
 
   // ——— Người vs Máy (GĐ4): bot cầm Đỏ, suy nghĩ trong Web Worker qua BotClient ———
   const botClient = new BotClient();
-  let opponent: 'human' | 'bot' = 'human';
+  let opponent: 'human' | 'bot' | 'online' = 'human';
   let botLevel: BotLevelKey = 'vua';
   let botThinking = false;
   /** Thế hệ yêu cầu bot: tăng mỗi lần hủy (ván mới/hoàn tác) để bỏ kết quả lỗi thời. */
   let botGen = 0;
+
+  // ——— Chơi online (v0.4): server-authoritative qua Worker + Durable Object.
+  // Client chỉ GỬI Action; snapshot từ máy chủ là nguồn sự thật. Các hàm do*
+  // được dùng lại để TRÌNH DIỄN hành động từ snapshot (tham số presetNext),
+  // nên hiệu ứng/nhật ký/âm thanh online đi đúng đường như offline. ———
+  let online: OnlineClient | null = null;
+  /** Ghế của người chơi này trong phòng online ('m' = Xanh chủ phòng, 'o' = Đỏ khách). */
+  let mySide: Side | null = null;
+  let roomCode = '';
+  /** Đã vào phòng trong phiên này chưa (phân biệt reconnect giữa chừng với vào lần đầu). */
+  let onlineEntered = false;
+  /** Đang chờ snapshot xác nhận cho hành động vừa gửi — khóa thao tác thêm. */
+  let netPending = false;
+  /** Snapshot đầu tiên sau mỗi lần (re)kết nối phải ĐỒNG BỘ TOÀN BỘ, không trình diễn. */
+  let netNeedsSync = true;
+  let netSeq = -1;
+  let netActionSeq = -1;
+  let onlineResult: RoomResult | null = null;
+  let rematchOfferState: Record<Side, boolean> = { m: false, o: false };
+  let presence: Record<Side, boolean> = { m: false, o: false };
+  let disconnectedSince: Record<Side, number | null> = { m: null, o: null };
+  let onlineNames: Record<Side, string> = { m: '', o: '' };
+  let onlineConnected = false;
+  /** Chuỗi promise để trình diễn snapshot theo đúng thứ tự (chờ animation xong). */
+  let netChain: Promise<void> = Promise.resolve();
+  let onlineUiTimer: ReturnType<typeof setInterval> | null = null;
+  let endOnlineSoundKey: string | null = null;
 
   const posKey = (c: number, r: number): string => `${c},${r}`;
 
@@ -317,14 +353,20 @@ export function createGame(view: BoardView): GameController {
         ? 'Ván đã kết thúc'
         : botThinking
           ? 'Máy đang nghĩ…'
-          : `Lượt của ${SIDE_LABEL[state.turn]}`;
+          : online && mySide
+            ? state.turn === mySide
+              ? `Lượt của bạn (${SIDE_LABEL[state.turn]})`
+              : `Lượt của đối thủ (${SIDE_LABEL[state.turn]})`
+            : `Lượt của ${SIDE_LABEL[state.turn]}`;
     }
     if (modeText) {
       const modeLabel = state.mode === 'beastmorph' ? 'Beastmorph' : 'Cổ điển';
       modeText.textContent =
         opponent === 'bot'
           ? `${modeLabel} · Người vs Máy (${LEVEL_LABEL[botLevel]})`
-          : `${modeLabel} · 2 người cùng máy`;
+          : opponent === 'online'
+            ? `${modeLabel} · Online · Phòng ${roomCode}`
+            : `${modeLabel} · 2 người cùng máy`;
     }
   }
 
@@ -914,6 +956,32 @@ export function createGame(view: BoardView): GameController {
 
   function renderBanner(): void {
     if (!banner || !bannerTitle || !bannerReason) return;
+    // v0.4: ván online kết thúc do ĐẦU HÀNG / MẤT KẾT NỐI — kết quả nằm ở
+    // onlineResult (phòng ghi riêng), state engine không có winner.
+    if (online && onlineResult && !state.winner) {
+      const w = onlineResult;
+      banner.dataset.winner = w.winner;
+      bannerTitle.textContent = mySide
+        ? w.winner === mySide
+          ? 'BẠN THẮNG'
+          : 'BẠN THUA'
+        : `${SIDE_LABEL[w.winner].toUpperCase()} THẮNG`;
+      bannerReason.textContent =
+        w.reason === 'resign'
+          ? w.winner === mySide
+            ? 'Đối thủ đã đầu hàng.'
+            : 'Bạn đã đầu hàng.'
+          : w.winner === mySide
+            ? 'Đối thủ mất kết nối quá 60 giây.'
+            : 'Bạn bị mất kết nối quá 60 giây.';
+      banner.hidden = false;
+      const key = `online:${w.winner}:${w.reason}:${netSeq}`;
+      if (endOnlineSoundKey !== key) {
+        endOnlineSoundKey = key;
+        audio.play(w.winner === mySide ? 'victory' : 'defeat');
+      }
+      return;
+    }
     const w = state.winner;
     if (!w) {
       banner.hidden = true;
@@ -933,7 +1001,11 @@ export function createGame(view: BoardView): GameController {
     if (endSoundKey !== key) {
       endSoundKey = key;
       if (w.winner !== 'draw') {
-        if (opponent === 'bot' && w.winner === 'o') audio.play('defeat');
+        if (
+          (opponent === 'bot' && w.winner === 'o') ||
+          (opponent === 'online' && mySide !== null && w.winner !== mySide)
+        )
+          audio.play('defeat');
         else audio.play('victory');
       }
     }
@@ -1114,6 +1186,8 @@ export function createGame(view: BoardView): GameController {
   }
 
   function start(mode: GameMode, opp: 'human' | 'bot' = 'human', level: BotLevelKey = 'vua'): void {
+    // Bắt đầu ván offline thì rời phòng online (nếu đang ở trong phòng).
+    if (online) leaveOnlineRoom();
     // Ván mới: hủy mọi yêu cầu bot đang treo của ván cũ
     opponent = opp;
     botLevel = level;
@@ -1202,11 +1276,18 @@ export function createGame(view: BoardView): GameController {
     to: Pos,
     recordHistory = true,
     actionOverride?: MoveAction,
+    presetNext?: GameState,
   ): Promise<void> {
     if (animating || state.winner) return;
     const moving = pieceAt(state, from.c, from.r);
     if (!moving) return;
     const action: Action = actionOverride ?? { type: 'move', from, to };
+    // v0.4 online: hành động của NGƯỜI CHƠI chỉ GỬI lên máy chủ — snapshot
+    // trả về mới là sự thật (đường trình diễn đi qua presetNext).
+    if (online && !presetNext) {
+      submitOnline(action);
+      return;
+    }
     // Quân bị ăn (theo state TRƯỚC nước đi) — cho nhật ký + tiếng ăn quân + chuỗi T-Rex
     const chainCells: Pos[] =
       action.type === 'move' && action.path ? action.path : [to];
@@ -1216,7 +1297,7 @@ export function createGame(view: BoardView): GameController {
     const captured = capturedList[0];
     let next: GameState;
     try {
-      next = applyAction(state, action);
+      next = presetNext ?? applyAction(state, action);
     } catch {
       return; // Nước đi không hợp lệ — engine đã chặn, UI không đổi
     }
@@ -1256,15 +1337,25 @@ export function createGame(view: BoardView): GameController {
     if (recordHistory) advanceGame();
   }
 
-  async function doTransform(from: Pos, to: Pos, form: string, recordHistory = true): Promise<void> {
+  async function doTransform(
+    from: Pos,
+    to: Pos,
+    form: string,
+    recordHistory = true,
+    presetNext?: GameState,
+  ): Promise<void> {
     if (animating || state.winner) return;
     const moving = pieceAt(state, from.c, from.r);
     if (!moving) return;
     const captured = pieceAt(state, to.c, to.r);
     const action: Action = { type: 'transform', from, to, form };
+    if (online && !presetNext) {
+      submitOnline(action);
+      return;
+    }
     let next: GameState;
     try {
-      next = applyAction(state, action);
+      next = presetNext ?? applyAction(state, action);
     } catch {
       return; // Nước biến hình không hợp lệ — engine đã chặn, UI không đổi
     }
@@ -1293,12 +1384,23 @@ export function createGame(view: BoardView): GameController {
     if (recordHistory) advanceGame();
   }
 
-  async function doSummon(action: SummonAction, recordHistory = true): Promise<void> {
+  async function doSummon(
+    action: SummonAction,
+    recordHistory = true,
+    presetNext?: GameState,
+  ): Promise<void> {
     if (animating || state.winner) return;
     const side = state.turn;
+    if (online && !presetNext) {
+      // Gửi triệu hồi (kèm hồi sinh Phượng nếu có) lên máy chủ rồi chờ snapshot.
+      summonFlow = null;
+      if (summonbar) summonbar.hidden = true;
+      submitOnline(action);
+      return;
+    }
     let next: GameState;
     try {
-      next = applyAction(state, action);
+      next = presetNext ?? applyAction(state, action);
     } catch {
       return;
     }
@@ -1327,15 +1429,23 @@ export function createGame(view: BoardView): GameController {
     if (recordHistory) advanceGame();
   }
 
-  async function doSkill(action: SkillAction, recordHistory = true): Promise<void> {
+  async function doSkill(
+    action: SkillAction,
+    recordHistory = true,
+    presetNext?: GameState,
+  ): Promise<void> {
     if (animating || state.winner) return;
     fireChoice = null; // đã chốt kỹ năng — đóng lựa chọn chế độ phun lửa nếu đang mở
     const before = state;
     const legend = pieceAt(state, action.at.c, action.at.r);
     if (!legend) return;
+    if (online && !presetNext) {
+      submitOnline(action);
+      return;
+    }
     let next: GameState;
     try {
-      next = applyAction(state, action);
+      next = presetNext ?? applyAction(state, action);
     } catch {
       return;
     }
@@ -1372,15 +1482,23 @@ export function createGame(view: BoardView): GameController {
     if (recordHistory) advanceGame();
   }
 
-  async function doSacrifice(at?: Pos, recordHistory = true): Promise<void> {
+  async function doSacrifice(
+    at?: Pos,
+    recordHistory = true,
+    presetNext?: GameState,
+  ): Promise<void> {
     const from = at ?? selected;
     if (animating || state.winner || !from) return;
     const piece = pieceAt(state, from.c, from.r);
     if (!piece) return;
     const action: Action = { type: 'sacrifice', at: { c: piece.c, r: piece.r } };
+    if (online && !presetNext) {
+      submitOnline(action);
+      return;
+    }
     let next: GameState;
     try {
-      next = applyAction(state, action);
+      next = presetNext ?? applyAction(state, action);
     } catch {
       return;
     }
@@ -1496,6 +1614,12 @@ export function createGame(view: BoardView): GameController {
 
   function doConvert(): void {
     if (animating || botThinking || state.winner) return;
+    // v0.4 online: convert là hành động đặc biệt (không có trong legalActions)
+    // — gửi lên máy chủ như mọi hành động khác, chờ snapshot xác nhận.
+    if (online) {
+      submitOnline({ type: 'convert' });
+      return;
+    }
     const side = state.turn;
     try {
       state = applyAction(state, { type: 'convert' });
@@ -1508,6 +1632,11 @@ export function createGame(view: BoardView): GameController {
   }
 
   function undo(): void {
+    // v0.4: ván online do máy chủ giữ — không hoàn tác được.
+    if (online) {
+      showToast('Ván online không hoàn tác được — máy chủ đang giữ ván.');
+      return;
+    }
     if (animating || botThinking || history.length === 0) return;
     fx.skip();
     // Hủy yêu cầu bot đang treo (nếu có) trước khi lùi lịch sử
@@ -1579,7 +1708,14 @@ export function createGame(view: BoardView): GameController {
 
   view.setGameHooks({
     canSelect: (_slug, side) =>
-      !animating && !botThinking && !state.winner && side === state.turn,
+      !animating &&
+      !botThinking &&
+      !state.winner &&
+      side === state.turn &&
+      // v0.4 online: chỉ chọn được quân của GHẾ MÌNH, đúng lượt mình, khi
+      // không có hành động nào đang chờ máy chủ xác nhận và ván chưa bị
+      // phòng kết thúc (đầu hàng / mất kết nối).
+      (!online || (side === mySide && !netPending && !onlineResult)),
     targetsFor: (c, r) =>
       legalActions(state)
         .filter(
@@ -1737,6 +1873,302 @@ export function createGame(view: BoardView): GameController {
     interactionLocked: () => targeting !== null || summonFlow !== null,
   });
 
+  // ============================================================
+  // Chơi online (v0.4): gửi hành động + nhận snapshot từ máy chủ
+  // ============================================================
+
+  /** Gửi một hành động lên máy chủ (kèm khóa chờ xác nhận + chặn sai lượt ở client). */
+  function submitOnline(action: Action): void {
+    if (!online || !mySide) return;
+    if (onlineResult || state.winner) return;
+    if (state.turn !== mySide) {
+      showToast('Chưa tới lượt của bạn — đang chờ đối thủ đi.');
+      return;
+    }
+    if (netPending) return;
+    netPending = true;
+    online.sendAction(action);
+    renderOnlineBar();
+  }
+
+  /** Hàng đợi trình diễn snapshot theo thứ tự (mỗi snapshot chờ animation trước xong). */
+  function handleOnlineState(msg: StateMessage): void {
+    netChain = netChain
+      .then(() => applyRemoteSnapshot(msg))
+      .catch(() => undefined);
+  }
+
+  async function applyRemoteSnapshot(msg: StateMessage): Promise<void> {
+    presence = msg.presence;
+    disconnectedSince = msg.disconnectedSince;
+    onlineNames = msg.names;
+    onlineResult = msg.result;
+    rematchOfferState = msg.rematchOffer;
+
+    // Snapshot đầu tiên sau (re)kết nối: đồng bộ toàn bộ, không trình diễn —
+    // ván đang dở hiện lại đúng như máy chủ đang giữ.
+    if (netNeedsSync) {
+      netNeedsSync = false;
+      netSeq = msg.seq;
+      netActionSeq = msg.actionSeq;
+      state = msg.state;
+      animating = false;
+      resetInteraction();
+      syncBoard();
+      renderHud();
+      renderLog();
+      renderBanner();
+      netPending = false;
+      renderOnlineBar();
+      return;
+    }
+
+    const prevSeq = netSeq;
+    netSeq = Math.max(netSeq, msg.seq);
+
+    // Rematch reset: ván mới tinh từ máy chủ — dọn nhật ký/lịch sử như ván mới.
+    if (msg.reset && msg.seq !== prevSeq) {
+      netActionSeq = msg.actionSeq;
+      state = msg.state;
+      history = [];
+      logs = [];
+      logMarks = [];
+      moveNo = 0;
+      moveMarks = [];
+      animating = false;
+      endSoundKey = null;
+      endOnlineSoundKey = null;
+      resetInteraction();
+      syncBoard();
+      renderHud();
+      renderLog();
+      renderBanner();
+      showToast('Ván mới bắt đầu — đánh lại từ đầu!');
+      netPending = false;
+      renderOnlineBar();
+      return;
+    }
+
+    // Có hành động mới → trình diễn qua ĐÚNG đường do* của offline với
+    // presetNext = state máy chủ (đã gồm cả chuỗi pass tự động của server).
+    if (msg.lastAction && msg.lastMover && msg.actionSeq > netActionSeq) {
+      netActionSeq = msg.actionSeq;
+      const action = msg.lastAction;
+      const next = msg.state;
+      if (action.type === 'convert') {
+        state = next;
+        logs.push(`— ${SIDE_LABEL[msg.lastMover]} đổi 2⚡ → +1🔮`);
+        renderLog();
+        syncBoard();
+        renderHud();
+      } else if (action.type === 'move') {
+        await doMove(action.from, action.to, false, action, next);
+      } else if (action.type === 'transform') {
+        await doTransform(action.from, action.to, action.form, false, next);
+      } else if (action.type === 'summon') {
+        await doSummon(action, false, next);
+      } else if (action.type === 'skill') {
+        await doSkill(action, false, next);
+      } else if (action.type === 'sacrifice') {
+        await doSacrifice(action.at, false, next);
+      }
+      // Các lượt bị máy chủ tự pass ngay sau hành động — ghi nhật ký như offline.
+      for (const s of msg.passes) {
+        logLine(`${SIDE_LABEL[s]} không có nước đi khả dụng — bỏ qua lượt`);
+      }
+      if (msg.passes.length > 0) {
+        showToast(
+          `${SIDE_LABEL[msg.passes[0]!]} không có nước đi khả dụng — bỏ qua lượt`,
+        );
+      }
+    } else if (msg.seq !== prevSeq) {
+      // Thay đổi không kèm hành động (đầu hàng, nhận thắng, mời đánh lại…):
+      // nhận state máy chủ nguyên vẹn.
+      state = msg.state;
+      syncBoard();
+      renderHud();
+    }
+    netPending = false;
+    renderBanner();
+    renderOnlineBar();
+  }
+
+  /** Thanh trạng thái phòng online: mã phòng, ghế, hiện diện đối thủ, các nút phòng. */
+  function renderOnlineBar(): void {
+    const bar = $('onlineBar');
+    if (!bar) return;
+    if (!online || !mySide) {
+      bar.hidden = true;
+      return;
+    }
+    bar.hidden = false;
+    const foe = mySide === 'm' ? 'o' : 'm';
+    const over = !!onlineResult || !!state.winner;
+    const roomEl = $('obRoom');
+    if (roomEl) roomEl.textContent = `Phòng ${roomCode}`;
+    const meEl = $('obMe');
+    if (meEl) {
+      meEl.textContent =
+        `Bạn: ${SIDE_LABEL[mySide]}` +
+        (onlineNames[mySide] ? ` (${onlineNames[mySide]})` : '');
+    }
+    const oppEl = $('obOpp');
+    if (oppEl) {
+      oppEl.textContent =
+        `${presence[foe] ? '●' : '○'} Đối thủ ${SIDE_LABEL[foe]}` +
+        (onlineNames[foe] ? ` (${onlineNames[foe]})` : '') +
+        (presence[foe] ? ' — đang kết nối' : ' — mất kết nối');
+      oppEl.classList.toggle('on', presence[foe]);
+    }
+    const statusEl = $('obStatus');
+    if (statusEl) {
+      let text = !onlineConnected
+        ? 'Mất kết nối — đang thử nối lại…'
+        : over
+          ? 'Ván đã kết thúc'
+          : netPending
+            ? 'Đang chờ máy chủ xác nhận…'
+            : state.turn === mySide
+              ? 'Tới lượt bạn'
+              : 'Đang chờ đối thủ đi…';
+      const since = disconnectedSince[foe];
+      if (!presence[foe] && since) {
+        const secs = Math.max(0, Math.floor((Date.now() - since) / 1000));
+        text += ` · Đối thủ mất kết nối ${secs}s`;
+      }
+      statusEl.textContent = text;
+    }
+    const resignBtn = $('resignBtn') as HTMLButtonElement | null;
+    if (resignBtn) resignBtn.hidden = over;
+    const claimBtn = $('claimWinBtn') as HTMLButtonElement | null;
+    if (claimBtn) {
+      const since = disconnectedSince[foe];
+      claimBtn.hidden = !(
+        !over &&
+        !presence[foe] &&
+        since !== null &&
+        Date.now() - since > 60_000
+      );
+    }
+    const rematchBtn = $('rematchBtn') as HTMLButtonElement | null;
+    if (rematchBtn) {
+      rematchBtn.hidden = !over;
+      if (over) {
+        if (rematchOfferState[mySide]) {
+          rematchBtn.textContent = 'Đã mời đánh lại — chờ đối thủ…';
+          rematchBtn.disabled = true;
+        } else if (rematchOfferState[foe]) {
+          rematchBtn.textContent = 'Chấp nhận đánh lại';
+          rematchBtn.disabled = false;
+        } else {
+          rematchBtn.textContent = 'Đánh lại';
+          rematchBtn.disabled = false;
+        }
+      }
+    }
+  }
+
+  /** Vào một phòng online (sau khi WebSocket nhận ghế): reset UI như ván mới, chờ snapshot đầu. */
+  function enterOnlineRoom(code: string, side: Side): void {
+    opponent = 'online';
+    mySide = side;
+    roomCode = code;
+    onlineEntered = true;
+    botGen += 1;
+    botClient.cancelAll();
+    botThinking = false;
+    fx.skip();
+    state = createInitialState('beastmorph'); // tạm — snapshot đầu ghi đè ngay
+    history = [];
+    logs = [];
+    logMarks = [];
+    moveNo = 0;
+    moveMarks = [];
+    animating = false;
+    endSoundKey = null;
+    endOnlineSoundKey = null;
+    onlineResult = null;
+    rematchOfferState = { m: false, o: false };
+    presence = { m: false, o: false };
+    disconnectedSince = { m: null, o: null };
+    netSeq = -1;
+    netActionSeq = -1;
+    netPending = false;
+    netNeedsSync = true;
+    resetInteraction();
+    syncBoard();
+    renderHud();
+    renderLog();
+    renderBanner();
+    renderOnlineBar();
+    if (onlineUiTimer) clearInterval(onlineUiTimer);
+    // Đếm giây mất kết nối của đối thủ + cập nhật nút Nhận thắng mỗi giây.
+    onlineUiTimer = setInterval(() => renderOnlineBar(), 1000);
+  }
+
+  /** Rời phòng: đóng kết nối, dọn trạng thái online (không tự mở ván mới). */
+  function leaveOnlineRoom(): void {
+    online?.close();
+    online = null;
+    mySide = null;
+    roomCode = '';
+    onlineEntered = false;
+    onlineResult = null;
+    netPending = false;
+    if (onlineUiTimer) {
+      clearInterval(onlineUiTimer);
+      onlineUiTimer = null;
+    }
+    renderOnlineBar();
+  }
+
+  function setOnlineStatus(text: string): void {
+    const el = $('ngOnlineStatus');
+    if (el) el.textContent = text;
+  }
+
+  /** Mở kết nối tới một phòng (tạo mới hoặc vào bằng mã) và nối các sự kiện vào UI. */
+  function connectOnline(code: string, token: string, name: string): void {
+    online?.close();
+    const client = new OnlineClient(code, token, name, {
+      onJoined: (color) => {
+        netNeedsSync = true;
+        if (!onlineEntered) {
+          enterOnlineRoom(code, sideOfColor(color));
+          setOnlineStatus(
+            `Đã vào phòng ${code} — bạn cầm ${color === 'green' ? 'Xanh (đi trước)' : 'Đỏ'}.`,
+          );
+        }
+        renderOnlineBar();
+      },
+      onState: (msg) => {
+        handleOnlineState(msg);
+        // Đóng màn hình mở đầu khi phòng đủ 2 người, hoặc ván đã dở dang
+        // (reconnect vào ván đang chơi), hoặc ván đã có kết quả.
+        if (dlg && !dlg.hidden) {
+          if ((msg.presence.m && msg.presence.o) || msg.state.ply > 0 || msg.result) {
+            closeDialog();
+          } else {
+            setOnlineStatus('Đang chờ đối thủ vào phòng…');
+          }
+        }
+      },
+      onError: (message) => {
+        // Lỗi từ máy chủ (nước lậu/sai lượt/phòng đầy…) — mở khóa chờ + báo lý do.
+        netPending = false;
+        showToast(message);
+        setOnlineStatus(message);
+        renderOnlineBar();
+      },
+      onConnection: (connected) => {
+        onlineConnected = connected;
+        renderOnlineBar();
+      },
+    });
+    online = client;
+    client.connect();
+  }
+
   // ——— Màn hình mở đầu / hộp thoại Ván mới (cùng phần tử #ngdlg) ———
   const openDialog = (): void => {
     if (dlg) dlg.hidden = false;
@@ -1752,15 +2184,104 @@ export function createGame(view: BoardView): GameController {
   document
     .querySelectorAll('.open-book')
     .forEach((el) => el.addEventListener('click', () => openBook()));
-  // Chọn "Người vs Máy" thì hiện thêm fieldset mức máy (Dễ/Vừa/Khó)
+  // Chọn "Người vs Máy" thì hiện thêm fieldset mức máy (Dễ/Vừa/Khó);
+  // chọn "Chơi online" (v0.4) thì hiện khối tạo/vào phòng và ẩn nút Bắt đầu.
   const levelFs = $('ngLevelFs');
+  const onlineFs = $('ngOnlineFs');
+  const ngStartBtn = $('ngStart') as HTMLButtonElement | null;
+  const refreshOppFields = (): void => {
+    const cur = document.querySelector(
+      'input[name="ng-opp"]:checked',
+    ) as HTMLInputElement | null;
+    if (levelFs) levelFs.hidden = cur?.value !== 'bot';
+    if (onlineFs) onlineFs.hidden = cur?.value !== 'online';
+    if (ngStartBtn) ngStartBtn.hidden = cur?.value === 'online';
+  };
   document.querySelectorAll('input[name="ng-opp"]').forEach((el) => {
-    el.addEventListener('change', () => {
-      const cur = document.querySelector(
-        'input[name="ng-opp"]:checked',
-      ) as HTMLInputElement | null;
-      if (levelFs) levelFs.hidden = cur?.value !== 'bot';
-    });
+    el.addEventListener('change', refreshOppFields);
+  });
+  refreshOppFields();
+
+  // ——— Chơi online (v0.4): tạo phòng / vào phòng từ màn hình mở đầu ———
+  const ngName = $('ngName') as HTMLInputElement | null;
+  if (ngName && !ngName.value) ngName.value = loadPlayerName();
+  const readOnlineName = (): string => {
+    const name = (ngName?.value ?? '').trim() || 'Người chơi';
+    savePlayerName(name);
+    return name;
+  };
+  const readOnlineMode = (): GameMode => {
+    const checked = document.querySelector(
+      'input[name="ng-mode"]:checked',
+    ) as HTMLInputElement | null;
+    return checked?.value === 'classic' ? 'classic' : 'beastmorph';
+  };
+  $('ngCreateRoom')?.addEventListener('click', () => {
+    void (async () => {
+      const name = readOnlineName();
+      setOnlineStatus('Đang tạo phòng…');
+      try {
+        const { code, token } = await createRoomOnline(readOnlineMode());
+        saveSeatToken(code, token);
+        const wait = $('ngWait');
+        if (wait) wait.hidden = false;
+        const codeEl = $('ngWaitCode');
+        if (codeEl) codeEl.textContent = code;
+        setOnlineStatus('Đang chờ đối thủ vào phòng…');
+        audio.startBackground();
+        connectOnline(code, token, name);
+      } catch (e) {
+        setOnlineStatus(
+          e instanceof Error ? e.message : 'Không tạo được phòng — thử lại.',
+        );
+      }
+    })();
+  });
+  $('ngJoinRoom')?.addEventListener('click', () => {
+    const codeInput = $('ngRoomCode') as HTMLInputElement | null;
+    const code = (codeInput?.value ?? '').trim().toUpperCase();
+    if (code.length !== 6) {
+      setOnlineStatus('Mã phòng gồm 6 ký tự — kiểm tra lại mã bạn được chia sẻ.');
+      return;
+    }
+    const name = readOnlineName();
+    setOnlineStatus(`Đang vào phòng ${code}…`);
+    audio.startBackground();
+    connectOnline(code, loadSeatToken(code), name);
+  });
+  $('ngCopyLink')?.addEventListener('click', () => {
+    const link = `${window.location.origin}${window.location.pathname}?room=${roomCode || ($('ngWaitCode')?.textContent ?? '')}`;
+    void navigator.clipboard?.writeText(link).then(
+      () => showToast('Đã sao chép link mời — gửi cho đối thủ để họ vào phòng.'),
+      () => showToast(`Link mời: ${link}`),
+    );
+  });
+  $('ngCancelWait')?.addEventListener('click', () => {
+    leaveOnlineRoom();
+    const wait = $('ngWait');
+    if (wait) wait.hidden = true;
+    setOnlineStatus('');
+  });
+
+  // ——— Thanh phòng online: đầu hàng / nhận thắng / đánh lại / rời phòng ———
+  $('resignBtn')?.addEventListener('click', () => {
+    if (!online || onlineResult || state.winner) return;
+    online.resign();
+    showToast('Bạn đã đầu hàng ván này.');
+  });
+  $('claimWinBtn')?.addEventListener('click', () => {
+    if (!online) return;
+    online.claimTimeout();
+  });
+  $('rematchBtn')?.addEventListener('click', () => {
+    if (!online) return;
+    online.rematch();
+    renderOnlineBar();
+  });
+  $('leaveRoomBtn')?.addEventListener('click', () => {
+    leaveOnlineRoom();
+    start(state.mode);
+    openDialog();
   });
   $('ngStart')?.addEventListener('click', () => {
     closeDialog();
@@ -1858,6 +2379,25 @@ export function createGame(view: BoardView): GameController {
     }
   } catch {
     /* tham số hỏng — bỏ qua, chơi ván thường */
+  }
+
+  // v0.4: link mời online ?room=CODE — chọn sẵn chế độ Chơi online và điền
+  // sẵn mã phòng để người được mời chỉ cần bấm "Vào phòng".
+  try {
+    const roomParam = new URLSearchParams(window.location.search).get('room');
+    if (roomParam) {
+      const codeInput = $('ngRoomCode') as HTMLInputElement | null;
+      if (codeInput) codeInput.value = roomParam.toUpperCase().slice(0, 6);
+      const radio = document.querySelector(
+        'input[name="ng-opp"][value="online"]',
+      ) as HTMLInputElement | null;
+      if (radio && !radio.checked) {
+        radio.checked = true;
+        radio.dispatchEvent(new Event('change'));
+      }
+    }
+  } catch {
+    /* tham số hỏng — bỏ qua */
   }
 
   return {

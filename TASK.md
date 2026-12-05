@@ -290,3 +290,43 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
       cập nhật luật mới; ảnh v030-turtle-aura / v030-burning /
       v030-legend-tracker / v030-mobile.
 - [x] Push GitHub + phát hành v0.3.0 — XONG 2026-12-04: commit 68900bc, CI #16 + Deploy #11 success, trang live đã kiểm chứng (trần ⚡12 + đủ 8 giá trong cẩm nang), Release https://github.com/DLoc03/beastmorph-chess/releases/tag/v0.3.0. Chủ dự án chơi thử kiểm tra cân bằng trước khi bắt đầu bản online 2 người.
+
+## v0.4.0 — Chơi online 2 người (phòng bằng mã, server-authoritative trên Cloudflare) — XONG 2026-12-05
+
+- [x] Thiết kế đã duyệt: phòng mã 6 ký tự (bỏ ký tự dễ nhầm), chủ phòng =
+      Xanh, khách = Đỏ; không tài khoản (tên hiển thị lưu localStorage);
+      KHÔNG spectator / ghép trận công cộng / chat / đồng hồ giờ ở v0.4.0.
+- [x] RoomCore thuần TS (`src/online/room-core.ts`): chạy CHÍNH engine
+      (import dùng chung); kiểm tra đúng ghế/đúng lượt + action thuộc
+      legalActions, nhóm đặc biệt ngoài legalActions (convert, pass,
+      summon Phượng kèm hồi sinh) mã hoá lại đúng hành vi UI offline;
+      server tự xâu chuỗi pass khi bí nước; resign/claim_timeout ghi
+      result RIÊNG cạnh GameState; rematch 2 bên → reset giữ nguyên màu;
+      token riêng từng ghế cho reconnect. 19 test mới
+      (tests/online-room.test.ts) — tổng 254/254 PASS, typecheck sạch
+      (cả tsconfig chính lẫn worker/), build PASS.
+- [x] Worker `beastmorph-online` + Durable Object mỗi phòng
+      (`worker/worker.ts`, adapter mỏng: DO storage + WebSocket
+      hibernation, serializeAttachment theo ghế): POST /rooms →
+      {code, token, color green}; WS /ws?room&token&name. Deploy
+      production qua Cloudflare API (scripts/deploy-worker.py — metadata
+      durable_objects + migrations new_sqlite_classes), URL
+      https://beastmorph-online.2k3xsleep.workers.dev; wrangler chỉ để
+      dev local (worker/wrangler.toml).
+- [x] Client (src/online/client.ts + tích hợp src/ui/game.ts): màn mở
+      đầu thêm thẻ "Chơi online" — Tạo phòng (mã lớn + sao chép link
+      ?room=CODE + trạng thái chờ) / Vào phòng (mã + tên, link ?room=
+      điền sẵn); trong ván: chỉ điều khiển phe của mình, thanh phòng có
+      chấm hiện diện đối thủ + trạng thái kết nối + tự reconnect backoff,
+      nút Đầu hàng / Nhận thắng (đối thủ mất kết nối >60s) / Đánh lại /
+      Rời phòng; trình diễn (animation/nhật ký/âm thanh/banner) dùng lại
+      đường do* của offline từ snapshot + lastAction của máy chủ.
+- [x] E2E 2 client độc lập (scripts/e2e-online.ts): PASS trên wrangler
+      dev local VÀ trên Worker production — tạo phòng → vào phòng →
+      nước hợp lệ → nước lậu + sai lượt bị từ chối → resign → rematch →
+      ván mới đi được.
+- [x] VERSION/package → 0.4.0; CHANGELOG [0.4.0]; README thêm mục online.
+      (rules.json giữ nguyên theo kỷ luật không sửa file này — trường
+      "version" trong đó vẫn ghi 0.3.0, engine/UI không đọc trường này.)
+- [ ] Push GitHub + phát hành Release v0.4.0 (agent cha phụ trách khâu
+      duyệt push; Release tạo qua web UI như các bản trước).

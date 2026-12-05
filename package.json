@@ -1,1 +1,31 @@
-{"devDependencies":{"@types/node":"^26.6.11","jsdom":"^25.0.1","playwright":"^1.49.1","typescript":"^5.7.2","vite":"^6.0.7","vite-node":"^2.1.9","vitest":"^2.1.8"},"name":"beastmorph","private":true,"scripts":{"build":"tsc --noEmit && vite build","dev":"vite","preview":"vite preview","selfplay":"vite-node scripts/selfplay.ts","test":"vitest run","typecheck":"tsc --noEmit"},"type":"module","version":"0.3.0","dependencies":{"lucide":"^1.87.0"}}
+{
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "jsdom": "^25.0.1",
+    "playwright": "^1.49.1",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7",
+    "vite-node": "^2.1.9",
+    "vitest": "^2.1.8",
+    "wrangler": "^4.171.0"
+  },
+  "name": "beastmorph",
+  "private": true,
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "dev": "vite",
+    "preview": "vite preview",
+    "selfplay": "vite-node scripts/selfplay.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "worker:bundle": "esbuild worker/worker.ts --bundle --format=esm --platform=neutral --target=es2022 --outfile=worker/dist/worker.js",
+    "worker:dev": "cd worker && wrangler dev --port 8787",
+    "e2e:online": "vite-node scripts/e2e-online.ts --"
+  },
+  "type": "module",
+  "version": "0.4.0",
+  "dependencies": {
+    "lucide": "^1.87.0"
+  }
+}
