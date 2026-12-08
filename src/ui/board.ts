@@ -253,6 +253,15 @@ export interface BoardView {
   /** GĐ3: xóa mọi tô sáng ô do highlightCells tạo. */
   clearHighlights: () => void;
   /**
+   * v0.6.2: tô sáng XEM TRƯỚC vùng lửa của Rồng (class 'fireprev' — đỏ/cam
+   * lửa, khác hẳn highlight nước đi) đồng thời gắn class 'fpv' lên #board để
+   * CSS làm mờ hẳn highlight nước đi bay trong lúc xem trước. Thuần trình
+   * diễn: không sinh action, không đụng luật/engine.
+   */
+  previewFireCells: (cells: readonly { c: number; r: number }[]) => void;
+  /** v0.6.2: xóa xem trước vùng lửa + khôi phục highlight nước đi. */
+  clearFirePreview: () => void;
+  /**
    * GĐ2: khi đang chọn một quân, hiện ô đích BIẾN HÌNH (vàng kim) cho hình `form`
    * thay cho ô đi thường; truyền null để quay lại ô đi thường. Không có lựa chọn thì bỏ qua.
    */
@@ -676,6 +685,26 @@ export function buildBoard(board: HTMLElement): BoardView {
     board
       .querySelectorAll('.cell.move.tgt')
       .forEach((x) => x.classList.remove('move', 'tgt', 'burnwarn'));
+  }
+
+  // v0.6.2: xem trước vùng lửa — gắn 'fireprev' lên đúng các ô sẽ bị quét
+  // (tọa độ THẬT; cơ chế ô tĩnh của bàn tự mang class theo khi lật góc nhìn)
+  // + 'fpv' lên gốc bàn để CSS làm mờ highlight nước đi bay (dấu cộng gây
+  // nhầm thập tự). Gọi lại thì thay preview cũ bằng preview mới.
+  function previewFireCellsImpl(list: readonly { c: number; r: number }[]): void {
+    clearFirePreviewImpl();
+    for (const { c, r } of list) {
+      const cell = cells[r]?.[c];
+      if (cell) cell.classList.add('fireprev');
+    }
+    board.classList.add('fpv');
+  }
+
+  function clearFirePreviewImpl(): void {
+    board
+      .querySelectorAll('.cell.fireprev')
+      .forEach((x) => x.classList.remove('fireprev'));
+    board.classList.remove('fpv');
   }
 
   // Quân xếp theo thế khai cuộc startPosition_CONFIRM trong rules.json
@@ -1319,6 +1348,8 @@ export function buildBoard(board: HTMLElement): BoardView {
     syncFieldEffects: syncFieldEffectsImpl,
     highlightCells: highlightCellsImpl,
     clearHighlights: clearHighlightsImpl,
+    previewFireCells: previewFireCellsImpl,
+    clearFirePreview: clearFirePreviewImpl,
     animateMove: animateMoveImpl,
     showTransformTargets: showTransformTargetsImpl,
     flashTransform: flashTransformImpl,

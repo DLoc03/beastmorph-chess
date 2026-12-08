@@ -546,3 +546,25 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
       v061-fire-choice-1366x768.png — thanh chọn lửa đủ 3 lựa chọn +
       drawer Rồng hiện đúng mô tả 11×3 / 3×9.
 - [x] VERSION/package/lock/rules.json → 0.6.1; CHANGELOG [0.6.1].
+
+## v0.6.2 — Preview dải lửa khi rê chuột lên nút chọn lửa của Rồng (Nguyen duyệt 2026-12-08)
+
+- [x] UI only (engine/protocol/luật KHÔNG đổi): hover/focus 1 trong 3
+      nút chọn lửa (Đốt xung quanh / Đường thẳng DỌC / NGANG) → bàn cờ
+      tô ĐỎ–CAM LỬA đúng các ô lựa chọn đó sẽ quét (class 'fireprev');
+      rời chuột/mất focus/đóng thanh/đã bắn → xóa preview. Trong lúc
+      preview, highlight nước đi bay của Rồng (dấu cộng gây nhầm thập
+      tự) bị làm mờ hẳn (cờ 'fpv' trên #board + CSS).
+- [x] Hình học preview ở tầng UI (game.ts firePreviewCells) khớp
+      engine: bề rộng dải đọc từ config fireBreath.crossWidth (3);
+      BoardView thêm previewFireCells/clearFirePreview; đúng ở cả hai
+      góc nhìn ghế (tọa độ thật). Cảm ứng giữ nguyên: chạm là bắn ngay.
+- [x] Test: 329/329 PASS (thêm test hover DỌC 32 ô / NGANG 26 ô / Đốt
+      xung quanh 8 ô + mouseleave/blur xóa preview ở
+      game-legends.test.ts; test preview tọa độ thật ở ghế Đỏ trong
+      v050-ui.test.ts); typecheck chính + worker sạch; build PASS.
+- [x] Kiểm chứng trình duyệt thật (Playwright, build local): ảnh
+      v062-preview-doc.png — hover nút DỌC tô đúng dải chữ nhật 11×3
+      đỏ–cam (32 ô), ô chỉ thuộc dải ngang không bị tô.
+- [x] VERSION/package/lock/rules.json → 0.6.2; CHANGELOG [0.6.2].
+      Worker online KHÔNG cần deploy lại (không đụng engine/worker).

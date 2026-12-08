@@ -2,6 +2,40 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.6.2] — 2026-12-08
+
+**XEM TRƯỚC dải lửa của Rồng khi chọn chế độ phun (chỉ tầng trình diễn —
+KHÔNG đổi luật chơi, engine hay protocol online):**
+
+1. **Hover/focus là thấy trước vùng quét:** khi thanh chọn lửa đang mở,
+   rê chuột (hoặc focus bằng bàn phím) lên một trong 3 nút — "Đốt xung
+   quanh (8 ô kề)" / "Đường thẳng DỌC" / "Đường thẳng NGANG" — bàn cờ tô
+   sáng ĐỎ–CAM LỬA đúng các ô lựa chọn đó sẽ quét: Đốt xung quanh = 8 ô
+   kề; DỌC = dải 3 cột × 11 hàng (11×3); NGANG = dải 3 hàng × 9 cột
+   (3×9); Rồng ở tâm dải, dải tự cắt ở biên, ô của chính Rồng không thuộc
+   vùng lửa — khớp hình học engine của v0.6.1. Rời chuột / mất focus /
+   đóng thanh chọn / đã bắn → preview biến mất.
+2. **Hết nhầm thập tự:** trong lúc xem trước, highlight nước đi BAY của
+   Rồng (hình dấu cộng từng khiến người chơi đọc nhầm thành thập tự lửa
+   ở v0.6.0) được làm mờ hẳn, để dải lửa đọc rõ ràng.
+3. **Cảm ứng giữ nguyên:** trên thiết bị chạm, bấm nút là bắn ngay như
+   cũ — tính năng xem trước chỉ dành cho rê chuột/focus bàn phím, không
+   thêm bước chạm-xem-trước nào.
+4. **Đúng ở cả hai góc nhìn ghế** (Xanh/Đỏ): preview tính theo tọa độ
+   thật và vẽ qua cơ chế hiển thị sẵn có của bàn.
+5. **Kỹ thuật:** chỉ sửa tầng UI (`src/ui/game.ts`, `src/ui/board.ts`,
+   `src/ui/board.css`) — helper tính ô xem trước ở UI đọc bề rộng dải từ
+   config `fireBreath.crossWidth` (hiện 3); BoardView có thêm
+   `previewFireCells`/`clearFirePreview` (class `fireprev` + cờ `fpv`).
+   Engine, bot, protocol và Worker online KHÔNG thay đổi (Worker không
+   cần deploy lại).
+6. **Kiểm chứng:** 329/329 test PASS (thêm test hover DỌC/NGANG/Đốt
+   xung quanh + rời chuột xóa preview ở game-legends.test.ts, và test
+   xem trước theo tọa độ thật ở góc nhìn Đỏ trong v050-ui.test.ts);
+   typecheck chính + worker sạch; build PASS; trình duyệt thật
+   (Playwright, build local): ảnh `v062-preview-doc.png` — hover nút
+   DỌC tô đúng 32 ô của dải 11×3, ô chỉ thuộc dải ngang không bị tô.
+
 ## [0.6.1] — 2026-12-08
 
 **ĐÍNH CHÍNH hình học đòn lửa diện rộng của Rồng (theo đúng mô tả của

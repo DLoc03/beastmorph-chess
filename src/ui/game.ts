@@ -20,6 +20,7 @@
 
 import {
   applyAction,
+  COLS,
   createInitialState,
   isAbsolutelyProtected,
   isAuraFrozen,
@@ -27,7 +28,9 @@ import {
   isProtectedByAura,
   isWaterCell,
   legalActions,
+  legendDetailNumber,
   pieceAt,
+  ROWS,
   skillUsesLeft,
   reviveCells,
   type Action,
@@ -274,6 +277,12 @@ export function createGame(view: BoardView): GameController {
    * (chưa chọn chế độ thì chỉ hiện nút "Phun lửa"); null = chưa mở lựa chọn.
    */
   let fireChoice: Pos | null = null;
+  /**
+   * v0.6.2: nút chọn lửa đang được XEM TRƯỚC (hover/focus) — dùng làm khóa
+   * để sự kiện rời chuột/mất focus của nút CŨ không xóa nhầm preview của
+   * nút MỚI khi người chơi di chuyển thẳng giữa các nút.
+   */
+  let firePreviewBtn: HTMLElement | null = null;
   /**
    * v0.3: khóa XÁC NHẬN Ô CHÁY đang "gài" — người chơi đã bấm 1 lần vào ô đích
    * đang cháy (đã nhận toast cảnh báo) và phải bấm LẦN 2 đúng ô đó mới đi vào
@@ -722,9 +731,63 @@ export function createGame(view: BoardView): GameController {
     return BRANCH_LABEL[shown] ?? '';
   }
 
+  /**
+   * v0.6.2: các ô mà một lựa chọn phun lửa `a` SẼ quét — tính THUẦN ở tầng
+   * UI để XEM TRƯỚC khi rê chuột/focus nút chọn lửa (không sinh action,
+   * không đổi luật). Hình học KHỚP engine (apply.ts, case 'phun-lua'):
+   * Đốt xung quanh = 8 ô kề; Đường thẳng = MỘT dải rộng
+   * fireBreath.crossWidth (config, hiện 3) chạy suốt bàn theo hướng đã
+   * chọn, Rồng ở tâm dải, dải tự cắt ở biên; ô của chính Rồng KHÔNG nằm
+   * trong vùng lửa.
+   */
+  function firePreviewCells(a: SkillAction): Pos[] {
+    const { c, r } = a.at;
+    const out: Pos[] = [];
+    const push = (cc: number, rr: number): void => {
+      if (cc < 0 || cc >= COLS || rr < 0 || rr >= ROWS) return;
+      if (cc === c && rr === r) return; // ô của chính Rồng
+      out.push({ c: cc, r: rr });
+    };
+    if (a.mode === 'duong-thang') {
+      const width = legendDetailNumber('rong', 'fireBreath', 'crossWidth') ?? 3;
+      const half = Math.floor(width / 2);
+      if (a.dir === 'ngang') {
+        for (let dr = -half; dr <= half; dr++)
+          for (let cc = 0; cc < COLS; cc++) push(cc, r + dr);
+      } else {
+        for (let dc = -half; dc <= half; dc++)
+          for (let rr = 0; rr < ROWS; rr++) push(c + dc, rr);
+      }
+    } else {
+      for (let dc = -1; dc <= 1; dc++)
+        for (let dr = -1; dr <= 1; dr++) {
+          if (dc === 0 && dr === 0) continue;
+          push(c + dc, r + dr);
+        }
+    }
+    return out;
+  }
+
+  /** v0.6.2: hiện xem trước vùng lửa cho nút đang hover/focus. */
+  function showFirePreview(btn: HTMLElement, a: SkillAction): void {
+    firePreviewBtn = btn;
+    view.previewFireCells(firePreviewCells(a));
+  }
+
+  /** v0.6.2: ẩn xem trước — chỉ khi nó thuộc về chính nút vừa rời. */
+  function hideFirePreview(btn: HTMLElement): void {
+    if (firePreviewBtn !== btn) return;
+    firePreviewBtn = null;
+    view.clearFirePreview();
+  }
+
   // ——— Thanh kỹ năng / hiến tế (v0.2: còn Phun lửa, Dâng nước, Đóng băng sông) ———
   function renderSkillbar(): void {
     if (!skillbar) return;
+    // v0.6.2: các nút sắp bị dựng lại — preview vùng lửa (nếu đang hiện)
+    // phải chết theo, tránh tô sáng mồ côi sau khi đóng thanh/đã bắn.
+    firePreviewBtn = null;
+    view.clearFirePreview();
     skillbar.innerHTML = '';
     const show = (): void => {
       skillbar.hidden = false;
@@ -805,6 +868,15 @@ export function createGame(view: BoardView): GameController {
               b.dataset.fireMode = 'vung-quanh';
               b.textContent = 'Đốt xung quanh (8 ô kề)';
             }
+            // v0.6.2: rê chuột / focus bàn phím lên nút → XEM TRƯỚC đúng
+            // dải lửa lựa chọn này sẽ quét (và làm mờ highlight bay của
+            // Rồng — xem board.css .fpv); rời chuột / mất focus → xóa.
+            // Cảm ứng giữ nguyên: chạm nút là bắn ngay (không thêm bước
+            // chạm-xem-trước nào).
+            b.addEventListener('mouseenter', () => showFirePreview(b, a));
+            b.addEventListener('mouseleave', () => hideFirePreview(b));
+            b.addEventListener('focus', () => showFirePreview(b, a));
+            b.addEventListener('blur', () => hideFirePreview(b));
             b.addEventListener('click', () => void doSkill(a));
             skillbar.appendChild(b);
           }
@@ -1237,6 +1309,8 @@ export function createGame(view: BoardView): GameController {
     targeting = null;
     summonFlow = null;
     fireChoice = null;
+    firePreviewBtn = null; // v0.6.2: dọn cả xem trước vùng lửa
+    view.clearFirePreview();
     burnArm = null;
     if (summonbar) summonbar.hidden = true;
     selected = null;

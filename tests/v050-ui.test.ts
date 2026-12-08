@@ -166,6 +166,42 @@ describe('A2 — nhãn nhánh/hướng theo góc nhìn (v0.5)', () => {
       bar.querySelector('button[data-fire-mode="duong-thang"][data-fire-dir="ngang"]'),
     ).not.toBeNull();
   });
+
+  it('v0.6.2: XEM TRƯỚC dải lửa ở góc nhìn Đỏ — vẫn tính theo TỌA ĐỘ THẬT (dải dọc của Rồng Đỏ (4,5) là cột 3–5 × 11 hàng)', async () => {
+    const g = buildFreshGame();
+    g.view.setViewSide('o');
+    g.game.loadState(bmState(SPARE, [['rong', 'o', 4, 5]], 'o'));
+    await tick();
+    tokAt(g.view, 5, 4).click();
+    const bar = $('skillbar')!;
+    (bar.querySelector('button[data-skill="phun-lua"]') as HTMLButtonElement).click();
+    await tick();
+    const doc = bar.querySelector(
+      'button[data-fire-mode="duong-thang"][data-fire-dir="doc"]',
+    ) as HTMLButtonElement;
+    expect(doc).not.toBeNull();
+    const keys = new Set<string>();
+    const collect = (): void => {
+      keys.clear();
+      g.view.cells.forEach((row, r) =>
+        row.forEach((cell, c) => {
+          if (cell.classList.contains('fireprev')) keys.add(`${c},${r}`);
+        }),
+      );
+    };
+    doc.dispatchEvent(new window.MouseEvent('mouseenter'));
+    collect();
+    expect(keys.size).toBe(32); // 3 cột × 11 hàng − ô Rồng, theo tọa độ thật
+    expect(keys.has('4,0')).toBe(true);
+    expect(keys.has('3,10')).toBe(true);
+    expect(keys.has('0,5')).toBe(false); // chỉ thuộc dải ngang → không đánh dấu
+    expect(keys.has('4,5')).toBe(false); // ô của Rồng
+    expect(g.view.element.classList.contains('fpv')).toBe(true);
+    doc.dispatchEvent(new window.MouseEvent('mouseleave'));
+    collect();
+    expect(keys.size).toBe(0);
+    expect(g.view.element.classList.contains('fpv')).toBe(false);
+  });
 });
 
 describe('E1 — ping đếm ngược thần thú (v0.5)', () => {

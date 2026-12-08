@@ -39,6 +39,13 @@ body{background:radial-gradient(ellipse at 50% 40%,#0c1a26 0%,#060b11 60%,#02040
 .cell:hover::after{border-color:rgba(var(--h),.7);background:rgba(var(--h),.06)}
 .cell.move::after{border-color:var(--hot);background:rgba(var(--h),.16);box-shadow:0 0 12px rgba(var(--h),.8);animation:mv 1s ease-in-out infinite alternate}
 @keyframes mv{to{background:rgba(var(--h),.04)}}
+/* v0.6.2: XEM TRƯỚC vùng lửa khi rê chuột/focus nút chọn lửa của Rồng —
+   tông lửa đỏ–cam, khác hẳn highlight nước đi hologram; TĨNH (không animation)
+   nên tự tôn trọng prefers-reduced-motion. */
+#board .cell.fireprev::after{border-color:#ff7a33;background:rgba(255,80,20,.32);box-shadow:inset 0 0 14px rgba(255,90,20,.6),0 0 10px rgba(255,90,20,.55)}
+/* Đang xem trước lửa → làm mờ hẳn highlight nước đi bay (hình dấu cộng từng
+   gây nhầm là thập tự lửa) để dải lửa đọc rõ; ô thuộc dải lửa vẫn đỏ lửa. */
+#board.fpv .cell.move:not(.fireprev)::after{opacity:.07;animation:none}
 .flat{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .flat *,.stand *{fill:none;stroke:rgba(var(--h),.6);stroke-width:2;vector-effect:non-scaling-stroke}
 .stand{position:absolute;left:50%;bottom:50%;width:calc(var(--cell)*.9);height:calc(var(--cell)*.9);margin-left:calc(var(--cell)*-.45);

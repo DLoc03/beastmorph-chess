@@ -98,6 +98,17 @@ function slot(species: string): HTMLButtonElement {
   return el as HTMLButtonElement;
 }
 
+/** v0.6.2: tập khóa "c,r" (tọa độ THẬT) của các ô đang mang class xem trước lửa 'fireprev'. */
+function fireprevKeys(view: BoardView): Set<string> {
+  const keys = new Set<string>();
+  view.cells.forEach((row, r) =>
+    row.forEach((cell, c) => {
+      if (cell.classList.contains('fireprev')) keys.add(`${c},${r}`);
+    }),
+  );
+  return keys;
+}
+
 const SPARE: P[] = [
   ['voi', 'm', 0, 10],
   ['voi', 'o', 8, 0],
@@ -246,6 +257,77 @@ describe('thanh kỹ năng + hiến tế + đổi (GĐ3)', () => {
     expect(s.pieces.some((p) => p.slug === 'bao')).toBe(true); // ngoài cả hai dải → sống
     expect(s.burning).toEqual([]); // đường thẳng KHÔNG để lại ô cháy
     expect(document.getElementById('movelog')!.textContent).toContain('đường thẳng dọc');
+  });
+
+  it('v0.6.2: hover/focus nút chọn lửa → XEM TRƯỚC đúng dải sẽ quét (.fireprev) + gắn cờ mờ highlight bay (.fpv); rời chuột/blur → xóa sạch', async () => {
+    const { view, game } = buildFreshGame();
+    // Rồng Xanh (4,5); Hổ Đỏ (4,2) nằm trong dải dọc; Sói Đỏ (0,5) chỉ
+    // thuộc dải NGANG; Báo Đỏ (2,2) ngoài cả hai dải.
+    game.loadState(
+      bmState(
+        [...SPARE, ['ho', 'o', 4, 2], ['soi', 'o', 0, 5], ['bao', 'o', 2, 2]],
+        [['rong', 'm', 4, 5]],
+      ),
+    );
+    await tick();
+    tokAt(view, 5, 4).click(); // chọn Rồng (4,5)
+    const bar = document.getElementById('skillbar')!;
+    (bar.querySelector('button[data-skill="phun-lua"]') as HTMLButtonElement).click();
+    await tick();
+    const docBtn = bar.querySelector(
+      'button[data-fire-mode="duong-thang"][data-fire-dir="doc"]',
+    ) as HTMLButtonElement;
+    const ngangBtn = bar.querySelector(
+      'button[data-fire-mode="duong-thang"][data-fire-dir="ngang"]',
+    ) as HTMLButtonElement;
+    const quanhBtn = bar.querySelector(
+      'button[data-fire-mode="vung-quanh"]',
+    ) as HTMLButtonElement;
+    expect(docBtn).not.toBeNull();
+    expect(fireprevKeys(view).size).toBe(0); // chưa hover → chưa có preview
+
+    // Hover DỌC: dải 3 cột (3–5) × 11 hàng, trừ ô của Rồng = 32 ô
+    docBtn.dispatchEvent(new window.MouseEvent('mouseenter'));
+    let keys = fireprevKeys(view);
+    expect(keys.size).toBe(32);
+    expect(keys.has('4,0')).toBe(true); // đầu cột — trong dải dọc
+    expect(keys.has('3,10')).toBe(true); // cuối dải dọc
+    expect(keys.has('5,2')).toBe(true);
+    expect(keys.has('0,5')).toBe(false); // Sói chỉ thuộc dải NGANG → KHÔNG đánh dấu
+    expect(keys.has('2,2')).toBe(false); // ngoài cả hai dải
+    expect(keys.has('4,5')).toBe(false); // ô của chính Rồng không thuộc vùng lửa
+    expect(view.element.classList.contains('fpv')).toBe(true); // cờ làm mờ highlight bay
+    // Rời chuột → preview biến mất + khôi phục highlight
+    docBtn.dispatchEvent(new window.MouseEvent('mouseleave'));
+    expect(fireprevKeys(view).size).toBe(0);
+    expect(view.element.classList.contains('fpv')).toBe(false);
+
+    // Hover NGANG: dải 3 hàng (4–6) × 9 cột, trừ ô của Rồng = 26 ô
+    ngangBtn.dispatchEvent(new window.MouseEvent('mouseenter'));
+    keys = fireprevKeys(view);
+    expect(keys.size).toBe(26);
+    expect(keys.has('0,5')).toBe(true); // Sói — chỉ thuộc dải ngang → CÓ đánh dấu
+    expect(keys.has('8,6')).toBe(true);
+    expect(keys.has('4,0')).toBe(false); // chỉ thuộc dải dọc → KHÔNG đánh dấu
+    expect(keys.has('4,10')).toBe(false);
+    ngangBtn.dispatchEvent(new window.MouseEvent('mouseleave'));
+    expect(fireprevKeys(view).size).toBe(0);
+
+    // Hover ĐỐT XUNG QUANH: đúng 8 ô kề quanh Rồng
+    quanhBtn.dispatchEvent(new window.MouseEvent('mouseenter'));
+    keys = fireprevKeys(view);
+    expect(keys.size).toBe(8);
+    for (const k of ['3,4', '4,4', '5,4', '3,5', '5,5', '3,6', '4,6', '5,6'])
+      expect(keys.has(k)).toBe(true);
+    quanhBtn.dispatchEvent(new window.MouseEvent('mouseleave'));
+    expect(fireprevKeys(view).size).toBe(0);
+
+    // Focus bằng bàn phím cũng xem trước được; blur thì xóa
+    docBtn.focus();
+    expect(fireprevKeys(view).size).toBe(32);
+    docBtn.blur();
+    expect(fireprevKeys(view).size).toBe(0);
+    expect(view.element.classList.contains('fpv')).toBe(false);
   });
 
   it('chọn quân mình trên tế đàn → nút Hiến tế; bấm → mất quân, +🔮 bằng cấp', async () => {
