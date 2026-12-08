@@ -181,12 +181,17 @@ describe('thanh kỹ năng + hiến tế + đổi (GĐ3)', () => {
     btn.click(); // mới chỉ MỞ lựa chọn chế độ — chưa phun
     await tick();
     expect(game.getState().pieces.some((p) => p.slug === 'ho' && p.side === 'o')).toBe(true);
-    expect(bar.textContent).toContain('chọn 1 chế độ');
-    expect(bar.textContent).toContain('khóa chế độ còn lại'); // v0.6: thể hiện rõ khóa chéo
-    // Có đủ 2 lựa chọn: Đốt xung quanh + Thập tự hủy diệt (không còn nút hướng)
+    expect(bar.textContent).toContain('chọn 1 trong 3 lựa chọn');
+    expect(bar.textContent).toContain('khóa các lựa chọn còn lại'); // v0.6.1: thể hiện rõ khóa chéo
+    // Có đủ 3 lựa chọn: Đốt xung quanh + Đường thẳng DỌC + Đường thẳng NGANG
     expect(bar.querySelector('button[data-fire-mode="vung-quanh"]')).not.toBeNull();
-    expect(bar.querySelector('button[data-fire-mode="thap-tu"]')).not.toBeNull();
-    expect(bar.querySelectorAll('button[data-fire-mode="duong-thang"]')).toHaveLength(0);
+    expect(
+      bar.querySelector('button[data-fire-mode="duong-thang"][data-fire-dir="doc"]'),
+    ).not.toBeNull();
+    expect(
+      bar.querySelector('button[data-fire-mode="duong-thang"][data-fire-dir="ngang"]'),
+    ).not.toBeNull();
+    expect(bar.querySelectorAll('button[data-fire-mode="thap-tu"]')).toHaveLength(0);
     (bar.querySelector('button[data-fire-mode="vung-quanh"]') as HTMLButtonElement).click();
     await tick();
     const s = game.getState();
@@ -205,14 +210,21 @@ describe('thanh kỹ năng + hiến tế + đổi (GĐ3)', () => {
     expect(log).toContain('đốt xung quanh'); // nhật ký ghi rõ chế độ
   });
 
-  it('phun lửa THẬP TỰ qua UI: quét dải dọc + ngang suốt bàn, KHÔNG ô cháy, nhật ký ghi thập tự (v0.6)', async () => {
+  it('phun lửa ĐƯỜNG THẲNG DỌC qua UI: chỉ quét dải dọc suốt bàn (không lan sang dải ngang), KHÔNG ô cháy, nhật ký ghi đường thẳng dọc (v0.6.1)', async () => {
     const { view, game } = buildFreshGame();
     // Rồng Xanh (4,5); Hổ Đỏ (4,2) — xa 3 ô nhưng nằm trong dải dọc (cột 3–5);
-    // Báo Đỏ (2,2) — ngoài cả hai dải → sống; Chó Xanh (4,8) — quân MÌNH
-    // trong dải dọc → cũng bị quét.
+    // Chó Xanh (4,8) — quân MÌNH trong dải dọc → cũng bị quét; Sói Đỏ (0,5) —
+    // chỉ thuộc dải NGANG (hàng 5) → SỐNG khi bắn dọc (không còn thập tự);
+    // Báo Đỏ (2,2) — ngoài cả hai dải → sống.
     game.loadState(
       bmState(
-        [...SPARE, ['ho', 'o', 4, 2], ['bao', 'o', 2, 2], ['cho', 'm', 4, 8]],
+        [
+          ...SPARE,
+          ['ho', 'o', 4, 2],
+          ['bao', 'o', 2, 2],
+          ['soi', 'o', 0, 5],
+          ['cho', 'm', 4, 8],
+        ],
         [['rong', 'm', 4, 5]],
       ),
     );
@@ -221,18 +233,19 @@ describe('thanh kỹ năng + hiến tế + đổi (GĐ3)', () => {
     const bar = document.getElementById('skillbar')!;
     (bar.querySelector('button[data-skill="phun-lua"]') as HTMLButtonElement).click();
     await tick();
-    const cross = bar.querySelector(
-      'button[data-fire-mode="thap-tu"]',
+    const line = bar.querySelector(
+      'button[data-fire-mode="duong-thang"][data-fire-dir="doc"]',
     ) as HTMLButtonElement;
-    expect(cross).not.toBeNull();
-    cross.click();
+    expect(line).not.toBeNull();
+    line.click();
     await tick();
     const s = game.getState();
     expect(s.pieces.some((p) => p.slug === 'ho')).toBe(false); // trong dải dọc → bị quét
     expect(s.pieces.some((p) => p.slug === 'cho')).toBe(false); // quân mình trong dải → cũng bị quét
-    expect(s.pieces.some((p) => p.slug === 'bao')).toBe(true); // ngoài thập tự → sống
-    expect(s.burning).toEqual([]); // thập tự KHÔNG để lại ô cháy
-    expect(document.getElementById('movelog')!.textContent).toContain('thập tự hủy diệt');
+    expect(s.pieces.some((p) => p.slug === 'soi')).toBe(true); // chỉ ở dải ngang → sống
+    expect(s.pieces.some((p) => p.slug === 'bao')).toBe(true); // ngoài cả hai dải → sống
+    expect(s.burning).toEqual([]); // đường thẳng KHÔNG để lại ô cháy
+    expect(document.getElementById('movelog')!.textContent).toContain('đường thẳng dọc');
   });
 
   it('chọn quân mình trên tế đàn → nút Hiến tế; bấm → mất quân, +🔮 bằng cấp', async () => {

@@ -1,6 +1,6 @@
 {
  "_ghi_chu": "Mọi con số cân bằng nằm ở đây. Engine KHÔNG được code cứng các số này. Khóa có hậu tố _CONFIRM là giá trị mặc định tạm, chờ anh Hùng xác nhận.",
- "version": "0.6.0",
+ "version": "0.6.1",
  "board": {
   "cols": 9,
   "rows": 11,
@@ -311,12 +311,13 @@
    },
    "fireBreath": {
     "uses": 1,
-    "shape": "2 chế độ CHỌN 1 (v0.6): Vây quanh — 8 ô xung quanh Rồng (kèm ô cháy kéo dài như cũ); Thập tự hủy diệt — cột dọc rộng crossWidth ô + hàng ngang rộng crossWidth ô chạy SUỐT toàn bàn, Rồng đứng ở TÂM (giao điểm của hai dải). Mỗi lần triệu hồi Rồng chỉ dùng lửa ĐÚNG 1 LẦN: dùng chế độ nào thì chế độ còn lại bị KHÓA.",
-    "effect": "TIÊU DIỆT ngay mọi quân trên các ô bị thiêu (thường + thần thú, cả hai phe, trừ chính Rồng; trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Rùa phe mình). Riêng chế độ Thập tự: KHÔNG để lại ô cháy.",
+    "shape": "3 LỰA CHỌN (v0.6.1): Đốt xung quanh — 8 ô xung quanh Rồng (kèm ô cháy kéo dài như cũ); Đường thẳng DỌC — MỘT dải rộng crossWidth cột × TOÀN BỘ 11 hàng (11×3); Đường thẳng NGANG — MỘT dải rộng crossWidth hàng × TOÀN BỘ 9 cột (3×9). Rồng đứng ở TÂM dải đã chọn (cột/hàng giữa của dải là cột/hàng của Rồng, dải tự cắt ở biên bàn). Mỗi lần triệu hồi Rồng chỉ dùng lửa ĐÚNG 1 LẦN: dùng lựa chọn nào thì các lựa chọn còn lại bị KHÓA.",
+    "effect": "TIÊU DIỆT ngay mọi quân trên các ô bị thiêu (thường + thần thú, cả hai phe, trừ chính Rồng; trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Rùa phe mình). Riêng hai lựa chọn Đường thẳng: KHÔNG để lại ô cháy.",
     "breaksIce": true,
     "crossWidth": 3,
     "_v05": "v0.5 (gói A+B): phun đường thẳng mở rộng 4 → 8 hướng (thêm 4 hướng chéo), dài 4 → 5 ô, số lần phun 1 → 2. Chế độ vây quanh và cơ chế ô cháy giữ nguyên.",
-    "_v06": "v0.6 (chốt Nguyen 2026-12-08): BỎ chế độ Đường thẳng — thay bằng Thập tự hủy diệt (dải dọc + dải ngang rộng 3 ô suốt bàn, Rồng ở tâm, không ô cháy); tổng số lần dùng lửa 2 → 1 với KHÓA CHÉO hai chế độ (dùng một chế độ là mất luôn chế độ còn lại). Chế độ Vây quanh giữ nguyên 100% (gồm ô cháy burnTurns).",
+    "_v06": "v0.6 (chốt Nguyen 2026-12-08): BỎ chế độ Đường thẳng cũ — thay bằng đòn diện rộng suốt bàn; tổng số lần dùng lửa 2 → 1 với KHÓA CHÉO (dùng một lựa chọn là mất các lựa chọn còn lại). Chế độ Đốt xung quanh giữ nguyên 100% (gồm ô cháy burnTurns).",
+    "_v061": "v0.6.1 (ĐÍNH CHÍNH Nguyen 2026-12-08): v0.6.0 hiểu SAI mô tả — đòn diện rộng KHÔNG phải thập tự (cả hai dải cùng lúc) mà là ĐƯỜNG THẲNG: MỘT dải duy nhất, người chơi CHỌN HƯỚNG dọc (11×3) hoặc ngang (3×9). Đã sửa hình học + UI 3 lựa chọn; khóa chéo và Đốt xung quanh không đổi.",
     "burnTurns": 2,
     "_v03_burn": "v0.3: các ô ĐẤT trúng lửa tiếp tục CHÁY trong burnTurns lượt (đếm theo ply, giảm ở cuối mỗi lượt đi, ô mới cháy không bị trừ ngay trong lượt phun). Quân BƯỚC VÀO ô đang cháy bị tiêu diệt ngay khi vào (trừ quân được bảo vệ tuyệt đối và trừ chính ngọn lửa không hại quân đã đứng sẵn khi lửa tắt). Ô nước/sông không cháy. Vùng dâng nước của Thương Long DẬP TẮT mọi ô cháy trong phạm vi dâng."
    }

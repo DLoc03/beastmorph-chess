@@ -519,3 +519,30 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
       hành vi thập tự đã phủ bằng test engine/UI + test bot chọn thập tự
       ở thế cờ hiệu quả ròng cao.
 - [x] VERSION/package/lock/rules.json → 0.6.0; CHANGELOG [0.6.0].
+- [x] Phát hành: Release v0.6.0 (agent cha đăng, tag trỏ commit 0bf4a2c).
+
+## v0.6.1 — ĐÍNH CHÍNH đòn lửa Rồng: thập tự → đường thẳng chọn hướng (Nguyen đính chính 2026-12-08)
+
+- [x] Engine: bỏ mode 'thap-tu' (v0.6.0 bắn cả hai dải cùng lúc — SAI mô
+      tả); đòn diện rộng là ĐƯỜNG THẲNG: `mode: 'duong-thang'` + `dir:
+      'doc' | 'ngang'` — MỘT dải duy nhất, DỌC = 3 cột × 11 hàng (11×3),
+      NGANG = 3 hàng × 9 cột (3×9), Rồng ở tâm dải, cắt ở biên. Diệt cả
+      đồng minh/thần thú trừ Rồng và bảo vệ tuyệt đối; không ô cháy;
+      vẫn phá băng. Server đối chiếu cả `dir` (applySkill + actionEquals
+      qua normalizeAction như cũ).
+- [x] Giữ nguyên: Đốt xung quanh + ô cháy; khóa chéo 1 lần phun cho cả
+      3 lựa chọn; bay 3, giá 25🔮, tồn tại 5; toàn bộ Thương Long v0.6.0.
+- [x] Bot: lượng giá cả 3 lựa chọn qua negamax như cũ (test: bot chọn
+      dải dọc khi hiệu quả ròng cao hơn dải ngang).
+- [x] UI: thanh chọn lửa đủ 3 lựa chọn "Đốt xung quanh (8 ô kề)" /
+      "Đường thẳng DỌC (dải 3 cột, suốt bàn)" / "Đường thẳng NGANG
+      (dải 3 hàng, suốt bàn)" + chú thích khóa chéo; nhật ký ghi rõ
+      hướng; cẩm nang/drawer sửa mục Rồng.
+- [x] Test: 327/327 PASS (D1b legends.test.ts viết lại theo dải thẳng —
+      gồm test khóa "quân chỉ thuộc dải không chọn thì SỐNG", cắt biên
+      cột 0/hàng 0; B1 v050, khóa chéo + bot v060, UI game-legends +
+      v050-ui cập nhật); typecheck chính + worker sạch; build PASS.
+- [x] Kiểm chứng trình duyệt thật (Playwright, build local): ảnh
+      v061-fire-choice-1366x768.png — thanh chọn lửa đủ 3 lựa chọn +
+      drawer Rồng hiện đúng mô tả 11×3 / 3×9.
+- [x] VERSION/package/lock/rules.json → 0.6.1; CHANGELOG [0.6.1].

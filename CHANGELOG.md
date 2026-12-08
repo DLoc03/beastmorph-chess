@@ -2,6 +2,42 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.6.1] — 2026-12-08
+
+**ĐÍNH CHÍNH hình học đòn lửa diện rộng của Rồng (theo đúng mô tả của
+chủ dự án — v0.6.0 đã hiểu sai):**
+
+1. **Thập tự → ĐƯỜNG THẲNG chọn hướng:** v0.6.0 làm đòn mới thành thập
+   tự (bắn CẢ dải dọc + dải ngang CÙNG LÚC). Đúng mô tả: đòn tấn công
+   là ĐƯỜNG THẲNG — **MỘT dải duy nhất, người chơi CHỌN HƯỚNG**:
+   - **DỌC:** dải rộng 3 cột × toàn bộ 11 hàng (**11×3**); cột giữa của
+     dải là cột của Rồng (các cột c−1..c+1, tự cắt ở biên bàn).
+   - **NGANG:** dải rộng 3 hàng × toàn bộ 9 cột (**3×9**); hàng giữa
+     của dải là hàng của Rồng (các hàng r−1..r+1, tự cắt ở biên bàn).
+   Phạm vi diệt không đổi: mọi quân trong dải đã chọn (cả đồng minh và
+   thần thú khác, trừ chính Rồng và trừ quân được BẢO VỆ TUYỆT ĐỐI),
+   KHÔNG để lại ô cháy, vẫn phá băng như lửa Rồng.
+2. **Không đổi:** chế độ Đốt xung quanh (8 ô kề + ô cháy); luật KHÓA
+   CHÉO — mỗi lần triệu hồi Rồng chỉ dùng lửa đúng 1 lần, chọn bất kỳ
+   lựa chọn nào trong 3 lựa chọn (Đốt xung quanh / Thẳng dọc / Thẳng
+   ngang) thì các lựa chọn còn lại đều khóa; bay 3 ô, giá 25🔮, tồn
+   tại 5; toàn bộ phần Thương Long của v0.6.0.
+3. **Kỹ thuật:** action phun lửa nay là `mode: 'duong-thang'` kèm
+   `dir: 'doc' | 'ngang'` (mode 'thap-tu' của v0.6.0 bị loại bỏ —
+   client/replay cũ không tương thích, chấp nhận vì bump version).
+   Server online đối chiếu nguyên hành động (gồm cả `dir`) với
+   legalActions như cũ. Bot lượng giá cả 3 lựa chọn qua tìm kiếm như
+   trước. Thanh chọn kỹ năng lửa hiện đủ 3 lựa chọn kèm dòng chú thích
+   khóa chéo; cẩm nang + drawer sửa mục Rồng theo mô tả mới.
+4. **Kiểm chứng:** 327/327 test PASS (cập nhật các test hình học thập
+   tự ở legends.test.ts / v050.test.ts / v060.test.ts /
+   game-legends.test.ts / v050-ui.test.ts sang hình học dải thẳng;
+   thêm test khóa: quân chỉ thuộc dải KHÔNG được chọn thì không chết —
+   chứng minh không còn thập tự; dải cắt đúng ở biên cột/hàng; khóa
+   chéo áp cho cả 3 lựa chọn); typecheck chính + worker sạch; build
+   PASS; kiểm chứng trình duyệt thật trên bản build local (thanh chọn
+   lửa đủ 3 lựa chọn — ảnh `v061-fire-choice-1366x768.png`).
+
 ## [0.6.0] — 2026-12-08
 
 **Thiết kế lại kỹ năng Thương Long + Rồng (chốt Nguyen 2026-12-08):**

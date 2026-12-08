@@ -3,8 +3,9 @@
 //  A1: bẫy địch chặn hình trượt vô hạn (đáp + băng qua, cả hai phe; Pháo đi
 //      thường bị chặn nhưng ĐƯỜNG ĂN của Pháo không đổi; quân bước/nhảy
 //      không chịu A1).
-//  B1: Rồng phun lửa (v0.5: đường thẳng 8 hướng/5 ô/2 lần — v0.6 thay bằng
-//      thập tự hủy diệt + khóa chéo 1 lần, xem khối B1 → v0.6 ở dưới).
+//  B1: Rồng phun lửa (v0.5: tia 8 hướng/5 ô/2 lần — v0.6 thay bằng đòn
+//      diện rộng + khóa chéo 1 lần; v0.6.1 đính chính thành ĐƯỜNG THẲNG
+//      chọn hướng, xem khối B1 → v0.6.1 ở dưới).
 //  B3: Kim rút khỏi roster nhưng luật Kim (legacy) vẫn sinh + áp được.
 //  C1–C4: Vua / Tượng tướng (chặn điểm + biên nửa bàn) / Sĩ (biên nửa bàn) /
 //      Hương Xa (hướng tiến hai phe + A1) / Alfil (nhảy qua quân).
@@ -177,20 +178,21 @@ describe('A1 — bẫy chặn quân trượt (v0.5)', () => {
 });
 
 // ============================================================
-// B1 — Rồng phun lửa: v0.5 là gói A+B (đường thẳng 8 hướng / 5 ô / 2 lần);
-// v0.6 THAY BẰNG thập tự hủy diệt + khóa chéo 1 lần (chốt Nguyen 2026-12-08).
-// Hai test dưới ghi lại đúng điểm thay đổi đó.
+// B1 — Rồng phun lửa: v0.5 là gói A+B (tia 8 hướng / 5 ô / 2 lần);
+// v0.6 THAY BẰNG đòn diện rộng suốt bàn + khóa chéo 1 lần (chốt Nguyen
+// 2026-12-08); v0.6.1 ĐÍNH CHÍNH: đòn là ĐƯỜNG THẲNG chọn hướng (dọc
+// 11×3 / ngang 3×9), KHÔNG phải thập tự như v0.6.0.
 // ============================================================
-describe('B1 → v0.6 — Rồng: bỏ đường thẳng, thay thập tự + khóa chéo', () => {
-  it('đường chéo cũ KHÔNG còn bị thiêu trọn: chỉ ô lọt vào dải thập tự mới chết', () => {
+describe('B1 → v0.6.1 — Rồng: đường thẳng chọn hướng + khóa chéo', () => {
+  it('tia chéo cũ KHÔNG còn bị thiêu trọn: bắn DỌC chỉ ô lọt vào dải dọc mới chết', () => {
     const s = lstate(
       [
         ...SPARE,
         ['meo', 'o', 4, 5], // trong dải dọc của Rồng (3,6): cột 2–4 → chết
-        ['cho', 'o', 5, 4], // trên đường chéo cũ nhưng NGOÀI thập tự → sống
-        ['voi', 'o', 6, 3], // ngoài thập tự → sống (SPARE còn Voi m ở (0,10))
-        ['bao', 'o', 8, 1], // ngoài thập tự → sống
-        ['soi', 'o', 4, 6], // trong dải ngang (hàng 5–7) → chết
+        ['cho', 'o', 5, 4], // trên đường chéo cũ nhưng NGOÀI dải → sống
+        ['voi', 'o', 6, 3], // ngoài dải → sống (SPARE còn Voi m ở (0,10))
+        ['bao', 'o', 8, 1], // ngoài dải → sống
+        ['soi', 'o', 4, 6], // trong dải dọc (cột 4) → chết
       ],
       [['rong', 'm', 3, 6]],
       'm',
@@ -199,14 +201,15 @@ describe('B1 → v0.6 — Rồng: bỏ đường thẳng, thay thập tự + kh�
       type: 'skill',
       at: { c: 3, r: 6 },
       skill: 'phun-lua',
-      mode: 'thap-tu',
+      mode: 'duong-thang',
+      dir: 'doc',
     });
     expect(pieceAt(s2, 4, 5)).toBeUndefined();
     expect(pieceAt(s2, 4, 6)).toBeUndefined();
     expect(s2.pieces.some((p) => p.slug === 'cho')).toBe(true);
     expect(pieceAt(s2, 6, 3)).not.toBeUndefined();
     expect(s2.pieces.some((p) => p.slug === 'bao')).toBe(true);
-    // Thập tự không để ô cháy (đường thẳng cũ có)
+    // Đường thẳng không để ô cháy (đốt xung quanh mới có)
     expect(s2.burning).toEqual([]);
   });
 

@@ -848,7 +848,8 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       (a.target?.r ?? -1) === (action.target?.r ?? -1) &&
       a.branch === action.branch &&
       a.species === action.species &&
-      a.mode === action.mode,
+      a.mode === action.mode &&
+      a.dir === action.dir,
   );
   if (!legal) {
     throw new Error(`Kỹ năng "${action.skill}" không hợp lệ trong thế cờ này.`);
@@ -863,31 +864,34 @@ function applySkill(state: GameState, action: SkillAction): GameState {
   switch (action.skill) {
     case 'phun-lua': {
       useSkill('phun-lua');
-      // v0.6 — 2 chế độ CHỌN 1 (dùng chung ĐÚNG 1 lần phun — khóa chéo):
+      // v0.6.1 — 3 LỰA CHỌN dùng chung ĐÚNG 1 lần phun (khóa chéo):
       //  'vung-quanh': 8 ô xung quanh Rồng (luật v0.2, kèm ô cháy kéo dài).
-      //  'thap-tu': THẬP TỰ HỦY DIỆT — cột dọc rộng fireBreath.crossWidth ô
-      //  + hàng ngang rộng crossWidth ô chạy SUỐT toàn bàn, Rồng đứng ở TÂM
-      //  (giao điểm hai dải); quét mọi quân trong hai dải (cả đồng minh và
-      //  thần thú khác, trừ chính Rồng và trừ BẢO VỆ TUYỆT ĐỐI) và KHÔNG
-      //  để lại ô cháy.
+      //  'duong-thang' (đính chính v0.6.1 — v0.6.0 làm SAI thành thập tự
+      //  bắn cả hai dải cùng lúc): ĐƯỜNG THẲNG hủy diệt — MỘT dải duy nhất
+      //  rộng fireBreath.crossWidth ô chạy SUỐT toàn bàn theo hướng dir:
+      //  'doc' = dải các cột c−half..c+half × MỌI hàng (3×11); 'ngang' =
+      //  dải các hàng r−half..r+half × MỌI cột (3×9). Rồng đứng ở TÂM dải
+      //  (cột/hàng giữa là cột/hàng của Rồng; dải tự cắt ở biên bàn); quét
+      //  mọi quân trong dải đã chọn (cả đồng minh và thần thú khác, trừ
+      //  chính Rồng và trừ BẢO VỆ TUYỆT ĐỐI) và KHÔNG để lại ô cháy.
       const fireCells: Pos[] = [];
-      if (action.mode === 'thap-tu') {
+      if (action.mode === 'duong-thang') {
         const width = legendDetailNumber('rong', 'fireBreath', 'crossWidth') ?? 3;
         const half = Math.floor(width / 2);
-        const seen = new Set<string>();
         const push = (c: number, r: number): void => {
           if (!inBounds(c, r)) return;
           if (c === legend.c && r === legend.r) return; // ô của chính Rồng
-          const k = posKey(c, r);
-          if (seen.has(k)) return;
-          seen.add(k);
           fireCells.push({ c, r });
         };
-        for (let dc = -half; dc <= half; dc++) {
-          for (let r = 0; r < ROWS; r++) push(legend.c + dc, r);
-        }
-        for (let dr = -half; dr <= half; dr++) {
-          for (let c = 0; c < COLS; c++) push(c, legend.r + dr);
+        if (action.dir === 'ngang') {
+          for (let dr = -half; dr <= half; dr++) {
+            for (let c = 0; c < COLS; c++) push(c, legend.r + dr);
+          }
+        } else {
+          // dir 'doc' (legal check đã đảm bảo dir hợp lệ khi mode là duong-thang)
+          for (let dc = -half; dc <= half; dc++) {
+            for (let r = 0; r < ROWS; r++) push(legend.c + dc, r);
+          }
         }
       } else {
         for (let dc = -1; dc <= 1; dc++) {
@@ -921,9 +925,9 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       // fireBreath.burnTurns ply (xem transition để biết cách đếm ngược).
       // Ô sông/ô nước không cháy (nước dập ngay); quân được bảo vệ tuyệt đối
       // đang đứng trên ô vẫn vô sự — ô cháy chỉ diệt quân BƯỚC VÀO sau này.
-      // v0.6: CHỈ chế độ 'vung-quanh' mới để lại ô cháy — đòn thập tự hủy
-      // diệt quét sạch một lần, KHÔNG cháy kéo dài (chốt Nguyen 2026-12-08).
-      if (action.mode !== 'thap-tu') {
+      // v0.6.1: CHỈ chế độ 'vung-quanh' mới để lại ô cháy — đòn đường
+      // thẳng hủy diệt quét sạch một lần, KHÔNG cháy kéo dài.
+      if (action.mode !== 'duong-thang') {
         const burnTurns = legendDetailNumber('rong', 'fireBreath', 'burnTurns') ?? 2;
         const stNow = draftAsState(state, d);
         for (const { c, r } of fireCells) {

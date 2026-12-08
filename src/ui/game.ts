@@ -781,21 +781,26 @@ export function createGame(view: BoardView): GameController {
             skillbar.appendChild(b);
           }
         } else if (skill === 'phun-lua' && fireChoice && fireChoice.c === p.c && fireChoice.r === p.r) {
-          // v0.6: đang mở LỰA CHỌN CHẾ ĐỘ phun lửa — 2 chế độ CHỌN 1, dùng
-          // chế độ nào thì chế độ còn lại bị KHÓA (chỉ 1 lần phun mỗi lần
-          // triệu hồi). Thanh kỹ năng tuân quy ước đứng v0.5.2 (chặn chiều
-          // cao + cuộn nội bộ ở #skillbar trong board.css).
+          // v0.6.1: đang mở LỰA CHỌN phun lửa — 3 lựa chọn (Đốt xung quanh /
+          // Đường thẳng DỌC / Đường thẳng NGANG), dùng lựa chọn nào thì các
+          // lựa chọn còn lại bị KHÓA (chỉ 1 lần phun mỗi lần triệu hồi).
+          // Thanh kỹ năng tuân quy ước đứng v0.5.2 (chặn chiều cao + cuộn
+          // nội bộ ở #skillbar trong board.css).
           const hint = document.createElement('span');
           hint.className = 'sk-hint';
           hint.textContent =
-            'Phun lửa — chọn 1 chế độ (chỉ dùng được 1 lần; chọn chế độ này sẽ khóa chế độ còn lại):';
+            'Phun lửa — chọn 1 trong 3 lựa chọn (chỉ dùng được 1 lần; chọn lựa chọn này sẽ khóa các lựa chọn còn lại):';
           skillbar.appendChild(hint);
           for (const a of list) {
             const b = document.createElement('button');
             b.dataset.skill = skill;
-            if (a.mode === 'thap-tu') {
-              b.dataset.fireMode = 'thap-tu';
-              b.textContent = 'Thập tự hủy diệt (dải 3 ô dọc + ngang, suốt bàn)';
+            if (a.mode === 'duong-thang') {
+              b.dataset.fireMode = 'duong-thang';
+              b.dataset.fireDir = a.dir ?? '';
+              b.textContent =
+                a.dir === 'ngang'
+                  ? 'Đường thẳng NGANG (dải 3 hàng, suốt bàn)'
+                  : 'Đường thẳng DỌC (dải 3 cột, suốt bàn)';
             } else {
               b.dataset.fireMode = 'vung-quanh';
               b.textContent = 'Đốt xung quanh (8 ô kề)';
@@ -1533,8 +1538,10 @@ export function createGame(view: BoardView): GameController {
         : action.skill === 'dang-nuoc' && action.branch
           ? ` nhánh ${branchLabelForView(action.branch)}`
           : action.skill === 'phun-lua'
-            ? action.mode === 'thap-tu'
-              ? ' (thập tự hủy diệt)'
+            ? action.mode === 'duong-thang'
+              ? action.dir === 'ngang'
+                ? ' (đường thẳng ngang)'
+                : ' (đường thẳng dọc)'
               : ' (đốt xung quanh)'
             : '';
     const goneText =

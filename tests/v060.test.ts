@@ -3,9 +3,10 @@
 //  Thương Long: GIỮ vùng diệt + dâng nước; THÊM trượt chéo không giới hạn
 //  trong vùng nước + ăn tối đa 1 quân/lượt (đáp ăn trong nước hoặc ĐỚP quân
 //  địch trên ô bờ tiếp giáp ô nước đứng cuối — action mang `endAt`).
-//  Rồng: lửa 2 chế độ CHỌN 1 — Đốt xung quanh (giữ nguyên, có ô cháy) /
-//  Thập tự hủy diệt (dải 3 ô dọc + ngang suốt bàn, tâm = Rồng, không ô
-//  cháy); dùng 1 chế độ là KHÓA chế độ còn lại (uses = 1, khóa chéo).
+//  Rồng: lửa dùng chung 1 lần (uses = 1, khóa chéo) — Đốt xung quanh (giữ
+//  nguyên, có ô cháy) / đòn diện rộng suốt bàn (không ô cháy). v0.6.1
+//  ĐÍNH CHÍNH đòn diện rộng: ĐƯỜNG THẲNG chọn hướng (dọc 11×3 / ngang
+//  3×9), không phải thập tự như v0.6.0.
 // ============================================================
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -334,14 +335,15 @@ describe('v0.6 — Thương Long đớp lên bờ', () => {
 // Rồng — khóa chéo (bổ sung cho D1/D1b ở legends.test.ts)
 // ============================================================
 
-describe('v0.6 — Rồng khóa chéo hai chế độ lửa', () => {
-  it('dùng THẬP TỰ trước → đốt xung quanh cũng bị khóa (hết sạch hành động phun)', () => {
+describe('v0.6.1 — Rồng khóa chéo ba lựa chọn lửa', () => {
+  it('dùng ĐƯỜNG THẲNG trước → đốt xung quanh cũng bị khóa (hết sạch hành động phun)', () => {
     const s = lstate(SPARE, [['rong', 'm', 4, 5]], 'm');
     const s2 = applyAction(s, {
       type: 'skill',
       at: { c: 4, r: 5 },
       skill: 'phun-lua',
-      mode: 'thap-tu',
+      mode: 'duong-thang',
+      dir: 'ngang',
     });
     const rong = piece(s2, 4, 5);
     expect(rong.skillsUsed?.['phun-lua']).toBe(1);
@@ -367,7 +369,7 @@ describe('v0.6 — Rồng khóa chéo hai chế độ lửa', () => {
       mode: 'vung-quanh',
     });
     expect(s2.pieces.some((p) => p.slug === 'ho')).toBe(false); // kề → thiêu
-    expect(pieceAt(s2, 4, 0)).not.toBeUndefined(); // xa → đốt xung quanh không với tới (khác thập tự)
+    expect(pieceAt(s2, 4, 0)).not.toBeUndefined(); // xa → đốt xung quanh không với tới (khác đường thẳng)
     expect(s2.burning).toHaveLength(8);
   });
 });
@@ -412,14 +414,14 @@ describe('v0.6 — bot dùng khả năng mới', () => {
     }
   });
 
-  it('bot có Rồng thì dùng THẬP TỰ khi hiệu quả ròng vượt trội (diệt nhiều địch, không hao quân mình)', () => {
+  it('bot có Rồng thì chọn ĐƯỜNG THẲNG theo hiệu quả ròng (dải dọc diệt Voi+Sư tử giá trị hơn dải ngang)', () => {
     const s = lstate(
       [
         ['voi', 'm', 3, 0], // dải dọc (cột 3–5)
         ['su-tu', 'm', 5, 2], // dải dọc
         ['bao', 'm', 0, 5], // dải ngang (hàng 4–6)
         ['ho', 'm', 8, 4], // dải ngang
-        ['meo', 'm', 2, 9], // ngoài thập tự — Xanh vẫn còn quân sau đòn
+        ['meo', 'm', 2, 9], // ngoài cả hai dải — Xanh vẫn còn quân sau đòn
         ['voi', 'o', 8, 0],
         ['chuot', 'o', 0, 10],
       ],
@@ -435,7 +437,8 @@ describe('v0.6 — bot dùng khả năng mới', () => {
     expect(plan?.action).toMatchObject({
       type: 'skill',
       skill: 'phun-lua',
-      mode: 'thap-tu',
+      mode: 'duong-thang',
+      dir: 'doc',
     });
   });
 });

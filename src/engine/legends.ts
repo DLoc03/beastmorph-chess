@@ -11,8 +11,9 @@
 // - Rồng/Phượng bay thẳng ≤3 đáp ô đất; Ma Mút trượt thẳng ≤2; T-Rex trượt 8 hướng
 //   ≤2 + ĂN CHUỖI (action mang `path`); Rùa bất động.
 // - v0.6: Thương Long hết bất động — trượt CHÉO không giới hạn trong vùng nước +
-//   ĐỚP LÊN BỜ (action mang `endAt`); Rồng: lửa còn 2 chế độ CHỌN 1 (Vây quanh /
-//   Thập tự hủy diệt) dùng chung ĐÚNG 1 lần phun (khóa chéo).
+//   ĐỚP LÊN BỜ (action mang `endAt`); Rồng: lửa dùng chung ĐÚNG 1 lần phun
+//   (khóa chéo). v0.6.1 (đính chính): đòn diện rộng của Rồng là ĐƯỜNG THẲNG
+//   chọn hướng (dọc 11×3 / ngang 3×9), KHÔNG phải thập tự như v0.6.0.
 
 import {
   COLS,
@@ -396,14 +397,16 @@ export function skillActionsFor(state: GameState, legend: PieceState): SkillActi
 
   switch (legend.slug) {
     case 'rong': {
-      // Phun lửa (v0.6): 2 chế độ CHỌN 1 dùng chung ĐÚNG 1 lần phun
-      // (rules: fireBreath.uses = 1) — 'vung-quanh' thiêu 8 ô xung quanh
-      // (kèm ô cháy); 'thap-tu' = thập tự hủy diệt (dải dọc + dải ngang rộng
-      // fireBreath.crossWidth ô suốt bàn, Rồng ở tâm, không ô cháy). Dùng
-      // một chế độ là lần phun duy nhất hết → chế độ còn lại tự khóa.
+      // Phun lửa (v0.6.1): 3 LỰA CHỌN dùng chung ĐÚNG 1 lần phun (rules:
+      // fireBreath.uses = 1) — 'vung-quanh' thiêu 8 ô xung quanh (kèm ô
+      // cháy); 'duong-thang' = MỘT dải thẳng rộng fireBreath.crossWidth ô
+      // suốt bàn theo hướng dir ('doc' = 3 cột × 11 hàng / 'ngang' = 3 hàng
+      // × 9 cột), Rồng ở tâm dải, không ô cháy. Dùng một lựa chọn là lần
+      // phun duy nhất hết → các lựa chọn còn lại tự khóa (khóa chéo).
       if (left('phun-lua')) {
         out.push({ type: 'skill', at, skill: 'phun-lua', mode: 'vung-quanh' });
-        out.push({ type: 'skill', at, skill: 'phun-lua', mode: 'thap-tu' });
+        out.push({ type: 'skill', at, skill: 'phun-lua', mode: 'duong-thang', dir: 'doc' });
+        out.push({ type: 'skill', at, skill: 'phun-lua', mode: 'duong-thang', dir: 'ngang' });
       }
       break;
     }

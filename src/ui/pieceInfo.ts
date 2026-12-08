@@ -23,8 +23,8 @@ export const DESCRIPTIONS: Record<string, string> = {
 export const LEGEND_SKILLS: Record<string, string[]> = {
   rong: [
     'Bay thẳng tối đa 3 ô, bay qua mọi vật cản; chỉ đáp xuống ô đất (không đáp sông, không vào hang).',
-    'Phun lửa (CHỈ 1 LẦN cho mỗi lần triệu hồi — chọn 1 trong 2 chế độ, dùng chế độ nào thì chế độ còn lại bị KHÓA): ĐỐT XUNG QUANH — thiêu diệt NGAY mọi quân trong 8 ô xung quanh; THẬP TỰ HỦY DIỆT — cột dọc rộng 3 ô + hàng ngang rộng 3 ô chạy SUỐT toàn bàn, Rồng đứng ở tâm, quét sạch mọi quân trong hai dải. Cả hai chế độ đều diệt quân thường lẫn thần thú của CẢ HAI PHE (trừ chính Rồng và trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Rùa của phe nó).',
-    'Ô CHÁY KÉO DÀI (v0.3): CHỈ chế độ Đốt xung quanh mới để lại ô cháy — các ô đất trúng lửa tiếp tục cháy 2 lượt, quân nào BƯỚC VÀO ô đang cháy bị tiêu diệt ngay khi vào (trừ quân được bảo vệ tuyệt đối). Đòn Thập tự KHÔNG để lại ô cháy. Nước dâng của Thương Long dập tắt được ô cháy.',
+    'Phun lửa (CHỈ 1 LẦN cho mỗi lần triệu hồi — chọn 1 trong 3 lựa chọn, dùng lựa chọn nào thì các lựa chọn còn lại bị KHÓA): ĐỐT XUNG QUANH — thiêu diệt NGAY mọi quân trong 8 ô xung quanh; ĐƯỜNG THẲNG DỌC — MỘT dải rộng 3 cột chạy SUỐT 11 hàng (11×3), Rồng ở tâm dải; ĐƯỜNG THẲNG NGANG — MỘT dải rộng 3 hàng chạy SUỐT 9 cột (3×9), Rồng ở tâm dải. Cả ba lựa chọn đều diệt quân thường lẫn thần thú của CẢ HAI PHE (trừ chính Rồng và trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Rùa của phe nó).',
+    'Ô CHÁY KÉO DÀI (v0.3): CHỈ lựa chọn Đốt xung quanh mới để lại ô cháy — các ô đất trúng lửa tiếp tục cháy 2 lượt, quân nào BƯỚC VÀO ô đang cháy bị tiêu diệt ngay khi vào (trừ quân được bảo vệ tuyệt đối). Đòn Đường thẳng KHÔNG để lại ô cháy. Nước dâng của Thương Long dập tắt được ô cháy.',
     'Lửa phun trúng nhánh sông đang đóng băng sẽ phá băng cả nhánh.',
   ],
   'phuong-hoang': [

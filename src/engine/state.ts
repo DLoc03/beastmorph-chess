@@ -248,13 +248,18 @@ export interface SkillAction {
   branch?: RiverBranch;
   species?: string;
   /**
-   * Chỉ 'phun-lua' (v0.6): chế độ phun — 'vung-quanh' = thiêu 8 ô xung quanh
-   * Rồng (luật v0.2, kèm ô cháy kéo dài); 'thap-tu' = thập tự hủy diệt: dải
-   * dọc + dải ngang rộng fireBreath.crossWidth ô chạy suốt bàn, Rồng ở tâm,
-   * KHÔNG để lại ô cháy. Hai chế độ dùng CHUNG 1 lần phun duy nhất
-   * (fireBreath.uses = 1): dùng chế độ nào thì chế độ còn lại bị khóa.
+   * Chỉ 'phun-lua': chế độ phun — 'vung-quanh' = thiêu 8 ô xung quanh Rồng
+   * (luật v0.2, kèm ô cháy kéo dài); 'duong-thang' = ĐƯỜNG THẲNG hủy diệt
+   * (v0.6.1, đính chính từ bản thập tự của v0.6.0): MỘT dải duy nhất rộng
+   * fireBreath.crossWidth ô chạy SUỐT toàn bàn theo hướng `dir` — 'doc' =
+   * dải 3 cột × 11 hàng, 'ngang' = dải 3 hàng × 9 cột; Rồng ở TÂM dải (cột/
+   * hàng giữa của dải là cột/hàng của Rồng, dải tự cắt ở biên bàn); KHÔNG
+   * để lại ô cháy. Mọi lựa chọn dùng CHUNG 1 lần phun duy nhất
+   * (fireBreath.uses = 1): dùng lựa chọn nào thì các lựa chọn còn lại bị khóa.
    */
-  mode?: 'vung-quanh' | 'thap-tu';
+  mode?: 'vung-quanh' | 'duong-thang';
+  /** Chỉ 'phun-lua' + mode 'duong-thang': hướng của dải thẳng. */
+  dir?: 'doc' | 'ngang';
 }
 
 /**
