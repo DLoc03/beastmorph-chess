@@ -1,6 +1,6 @@
 {
  "_ghi_chu": "Mọi con số cân bằng nằm ở đây. Engine KHÔNG được code cứng các số này. Khóa có hậu tố _CONFIRM là giá trị mặc định tạm, chờ anh Hùng xác nhận.",
- "version": "0.5.2",
+ "version": "0.6.0",
  "board": {
   "cols": 9,
   "rows": 11,
@@ -310,12 +310,13 @@
     ]
    },
    "fireBreath": {
-    "uses": 2,
-    "shape": "2 chế độ: Vây quanh — 8 ô xung quanh Rồng; Đường thẳng — 5 ô liên tiếp theo 1 trong 8 hướng (ngang, dọc và chéo), bắt đầu từ ô kề Rồng (ra ngoài bàn thì cắt ngắn)",
-    "effect": "TIÊU DIỆT ngay mọi quân trên các ô bị thiêu (thường + thần thú, cả hai phe, trừ chính Rồng; trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Rùa phe mình)",
+    "uses": 1,
+    "shape": "2 chế độ CHỌN 1 (v0.6): Vây quanh — 8 ô xung quanh Rồng (kèm ô cháy kéo dài như cũ); Thập tự hủy diệt — cột dọc rộng crossWidth ô + hàng ngang rộng crossWidth ô chạy SUỐT toàn bàn, Rồng đứng ở TÂM (giao điểm của hai dải). Mỗi lần triệu hồi Rồng chỉ dùng lửa ĐÚNG 1 LẦN: dùng chế độ nào thì chế độ còn lại bị KHÓA.",
+    "effect": "TIÊU DIỆT ngay mọi quân trên các ô bị thiêu (thường + thần thú, cả hai phe, trừ chính Rồng; trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Rùa phe mình). Riêng chế độ Thập tự: KHÔNG để lại ô cháy.",
     "breaksIce": true,
-    "lineRange": 5,
+    "crossWidth": 3,
     "_v05": "v0.5 (gói A+B): phun đường thẳng mở rộng 4 → 8 hướng (thêm 4 hướng chéo), dài 4 → 5 ô, số lần phun 1 → 2. Chế độ vây quanh và cơ chế ô cháy giữ nguyên.",
+    "_v06": "v0.6 (chốt Nguyen 2026-12-08): BỎ chế độ Đường thẳng — thay bằng Thập tự hủy diệt (dải dọc + dải ngang rộng 3 ô suốt bàn, Rồng ở tâm, không ô cháy); tổng số lần dùng lửa 2 → 1 với KHÓA CHÉO hai chế độ (dùng một chế độ là mất luôn chế độ còn lại). Chế độ Vây quanh giữ nguyên 100% (gồm ô cháy burnTurns).",
     "burnTurns": 2,
     "_v03_burn": "v0.3: các ô ĐẤT trúng lửa tiếp tục CHÁY trong burnTurns lượt (đếm theo ply, giảm ở cuối mỗi lượt đi, ô mới cháy không bị trừ ngay trong lượt phun). Quân BƯỚC VÀO ô đang cháy bị tiêu diệt ngay khi vào (trừ quân được bảo vệ tuyệt đối và trừ chính ngọn lửa không hại quân đã đứng sẵn khi lửa tắt). Ô nước/sông không cháy. Vùng dâng nước của Thương Long DẬP TẮT mọi ô cháy trong phạm vi dâng."
    }
@@ -362,7 +363,8 @@
   },
   "thuong-long": {
    "move": {
-    "type": "immobile"
+    "type": "slide_diag_water",
+    "_v06": "v0.6 (chốt Nguyen 2026-12-08): Thương Long KHÔNG còn bất động — trượt CHÉO THẲNG không giới hạn ô, CHỈ trong vùng nước (sông chưa đóng băng + ô nước dâng); không lên bờ; bị quân đứng trong nước chặn như quân trượt thường (không nhảy qua). Ăn quân là MỘT PHẦN của nước đi, tối đa 1 quân/lượt: (a) đáp xuống ô nước có quân địch, hoặc (b) ĐỚP LÊN BỜ — từ ô nước cuối nó đứng, ăn 1 quân địch trên ô ĐẤT tiếp giáp (8 hướng kề) với ô nước đó. Vùng diệt + dâng nước giữ nguyên 100%."
    },
    "spawn": "ô giữa (hàng 5) của một nhánh sông chưa đóng băng, ô trống",
    "killZone": "mọi quân KHÁC (thường + thần thú, cả hai phe, không ngoại lệ trừ BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng / hào quang Rùa) đứng trên bất kỳ ô nào của NHÁNH SÔNG nó đang ở đều bị tiêu diệt — kiểm tra khi nó xuất hiện và sau mọi hành động",

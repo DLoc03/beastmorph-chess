@@ -27,7 +27,6 @@ import {
   isProtectedByAura,
   isWaterCell,
   legalActions,
-  legendDetailNumber,
   pieceAt,
   skillUsesLeft,
   reviveCells,
@@ -112,18 +111,6 @@ const SKILL_LABELS: Record<string, string> = {
 };
 
 const BRANCH_LABEL: Record<string, string> = { L: 'Trái', R: 'Phải' };
-
-/** v0.2.1: nhãn hướng phun lửa đường thẳng theo vector hướng (khóa "dc,dr"). v0.5: đủ 8 hướng (thêm 4 hướng chéo). */
-const FIRE_DIR_LABEL: Record<string, string> = {
-  '0,-1': '↑ lên',
-  '0,1': '↓ xuống',
-  '-1,0': '← trái',
-  '1,0': '→ phải',
-  '1,-1': '↗ chéo lên-phải',
-  '-1,-1': '↖ chéo lên-trái',
-  '1,1': '↘ chéo xuống-phải',
-  '-1,1': '↙ chéo xuống-trái',
-};
 
 /** Mốc năng lượng thấp nhất để biến hình (mốc rẻ nhất trong transform.tiers). */
 const MIN_TF_COST = Math.min(...Object.values(rules.transform.tiers).map((t) => t.cost));
@@ -721,24 +708,18 @@ export function createGame(view: BoardView): GameController {
     startCellTargeting(actions);
   }
 
-  // ——— A2 (v0.5): nhãn hướng/nhánh THEO GÓC NHÌN của người đang xem ———
-  // Nhánh sông L/R và hướng phun là tọa độ TUYỆT ĐỐI của bàn; ở góc nhìn Đỏ
-  // (bàn lật 180° từ v0.4.2) trái/phải trên MÀN HÌNH đảo ngược — nhãn phải
-  // dịch qua viewSide rồi mới tra bảng nhãn. HÀNH ĐỘNG gửi đi vẫn giữ tọa độ
-  // tuyệt đối (dataset.branch / a.branch / a.dir không đổi) — chỉ chữ hiển
-  // thị đổi, để người chơi Đỏ bấm "nhánh Phải" là đúng nhánh họ THẤY ở phải.
+  // ——— A2 (v0.5): nhãn nhánh THEO GÓC NHÌN của người đang xem ———
+  // Nhánh sông L/R là tọa độ TUYỆT ĐỐI của bàn; ở góc nhìn Đỏ (bàn lật 180°
+  // từ v0.4.2) trái/phải trên MÀN HÌNH đảo ngược — nhãn phải dịch qua
+  // viewSide rồi mới tra bảng nhãn. HÀNH ĐỘNG gửi đi vẫn giữ tọa độ tuyệt
+  // đối (dataset.branch / a.branch không đổi) — chỉ chữ hiển thị đổi, để
+  // người chơi Đỏ bấm "nhánh Phải" là đúng nhánh họ THẤY ở phải.
+  // (v0.6: nhãn hướng phun lửa đã bỏ cùng chế độ Đường thẳng.)
   function branchLabelForView(branch: string | undefined): string {
     if (!branch) return '';
     const shown =
       view.getViewSide() === 'o' ? (branch === 'L' ? 'R' : 'L') : branch;
     return BRANCH_LABEL[shown] ?? '';
-  }
-
-  function fireDirLabelForView(dir: Pos): string {
-    const flip = view.getViewSide() === 'o';
-    const dc = flip ? -dir.c : dir.c;
-    const dr = flip ? -dir.r : dir.r;
-    return FIRE_DIR_LABEL[`${dc},${dr}`] ?? '';
   }
 
   // ——— Thanh kỹ năng / hiến tế (v0.2: còn Phun lửa, Dâng nước, Đóng băng sông) ———
@@ -800,24 +781,24 @@ export function createGame(view: BoardView): GameController {
             skillbar.appendChild(b);
           }
         } else if (skill === 'phun-lua' && fireChoice && fireChoice.c === p.c && fireChoice.r === p.r) {
-          // v0.2.1: đang mở LỰA CHỌN CHẾ ĐỘ phun lửa — Vây quanh hoặc Đường
-          // thẳng theo 1 hướng; v0.5: đường thẳng có 8 hướng, dài đọc từ rules.
+          // v0.6: đang mở LỰA CHỌN CHẾ ĐỘ phun lửa — 2 chế độ CHỌN 1, dùng
+          // chế độ nào thì chế độ còn lại bị KHÓA (chỉ 1 lần phun mỗi lần
+          // triệu hồi). Thanh kỹ năng tuân quy ước đứng v0.5.2 (chặn chiều
+          // cao + cuộn nội bộ ở #skillbar trong board.css).
           const hint = document.createElement('span');
           hint.className = 'sk-hint';
-          hint.textContent = 'Phun lửa — chọn chế độ:';
+          hint.textContent =
+            'Phun lửa — chọn 1 chế độ (chỉ dùng được 1 lần; chọn chế độ này sẽ khóa chế độ còn lại):';
           skillbar.appendChild(hint);
-          const fireRange = legendDetailNumber('rong', 'fireBreath', 'lineRange') ?? 5;
           for (const a of list) {
             const b = document.createElement('button');
             b.dataset.skill = skill;
-            if (a.mode === 'duong-thang' && a.dir) {
-              b.dataset.fireMode = 'duong-thang';
-              b.dataset.fireDir = `${a.dir.c},${a.dir.r}`;
-              // A2 (v0.5): nhãn hướng theo GÓC NHÌN người bấm
-              b.textContent = `Đường thẳng ${fireDirLabelForView(a.dir)} (${fireRange} ô)`;
+            if (a.mode === 'thap-tu') {
+              b.dataset.fireMode = 'thap-tu';
+              b.textContent = 'Thập tự hủy diệt (dải 3 ô dọc + ngang, suốt bàn)';
             } else {
               b.dataset.fireMode = 'vung-quanh';
-              b.textContent = 'Vây quanh (8 ô)';
+              b.textContent = 'Đốt xung quanh (8 ô kề)';
             }
             b.addEventListener('click', () => void doSkill(a));
             skillbar.appendChild(b);
@@ -831,7 +812,7 @@ export function createGame(view: BoardView): GameController {
           skillbar.appendChild(cancel);
         } else if (skill === 'phun-lua') {
           // v0.2.1: bấm nút Phun lửa → mở lựa chọn 2 chế độ (chưa phun ngay).
-          // v0.5: số lần còn lại đọc thật từ engine (fireBreath.uses = 2).
+          // v0.6: số lần còn lại đọc thật từ engine (fireBreath.uses = 1).
           const b = document.createElement('button');
           b.dataset.skill = skill;
           b.textContent = `${label} (còn ${skillUsesLeft(state, p, 'phun-lua')} lần)`;
@@ -1386,8 +1367,12 @@ export function createGame(view: BoardView): GameController {
       moving.kind === 'legend'
         ? `Thần thú ${pieceName(moving.slug)}`
         : pieceName(moving.slug);
+    // v0.6: Thương Long ĐỚP LÊN BỜ — `to` là ô bờ của nạn nhân, ô nó thực
+    // đứng lại là `endAt` (ô nước); nhật ký + hoạt họa đi theo `endAt`.
+    const endPos =
+      action.type === 'move' && action.endAt ? action.endAt : to;
     logLine(
-      `${SIDE_LABEL[moving.side]} · ${who} (${from.c},${from.r}) → (${to.c},${to.r})` +
+      `${SIDE_LABEL[moving.side]} · ${who} (${from.c},${from.r}) → (${endPos.c},${endPos.r})` +
         (capturedList.length > 1
           ? ` ăn chuỗi ${capturedList.map((p) => pieceName(p.slug)).join(', ')}`
           : captured
@@ -1406,7 +1391,7 @@ export function createGame(view: BoardView): GameController {
       }
       if (prev.c !== to.c || prev.r !== to.r) await view.animateMove(prev, to);
     } else {
-      await view.animateMove(from, to);
+      await view.animateMove(from, endPos);
     }
     syncBoard();
     animating = false;
@@ -1548,9 +1533,9 @@ export function createGame(view: BoardView): GameController {
         : action.skill === 'dang-nuoc' && action.branch
           ? ` nhánh ${branchLabelForView(action.branch)}`
           : action.skill === 'phun-lua'
-            ? action.mode === 'duong-thang' && action.dir
-              ? ` (đường thẳng hướng ${fireDirLabelForView(action.dir)})`
-              : ' (vây quanh)'
+            ? action.mode === 'thap-tu'
+              ? ' (thập tự hủy diệt)'
+              : ' (đốt xung quanh)'
             : '';
     const goneText =
       gone.length > 0
@@ -1823,7 +1808,12 @@ export function createGame(view: BoardView): GameController {
       const chosen = cands[0];
       const mover = pieceAt(state, from.c, from.r);
       if (chosen && mover && !isAbsolutelyProtected(state, mover)) {
-        const cells = chosen.path && chosen.path.length > 0 ? chosen.path : [chosen.to];
+        // v0.6: Thương Long đớp bờ đứng ở `endAt` (ô nước, không cháy) — ô
+        // bờ `to` nó không bước vào nên không cảnh báo cháy ở đó.
+        const cells =
+          chosen.path && chosen.path.length > 0
+            ? chosen.path
+            : [chosen.endAt ?? chosen.to];
         if (cells.some((p) => isBurningCell(p.c, p.r))) {
           const key = `move:${from.c},${from.r}>${to.c},${to.r}`;
           if (!burnConfirm(key)) {

@@ -23,8 +23,8 @@ export const DESCRIPTIONS: Record<string, string> = {
 export const LEGEND_SKILLS: Record<string, string[]> = {
   rong: [
     'Bay thẳng tối đa 3 ô, bay qua mọi vật cản; chỉ đáp xuống ô đất (không đáp sông, không vào hang).',
-    'Phun lửa (2 lần, chọn 1 trong 2 chế độ mỗi lần): VÂY QUANH — thiêu diệt NGAY mọi quân trong 8 ô xung quanh; ĐƯỜNG THẲNG — thiêu 5 ô liên tiếp theo 1 trong 8 hướng (ngang, dọc và chéo), bắt đầu từ ô kề Rồng. Quân thường lẫn thần thú, của CẢ HAI PHE (trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Rùa của phe nó).',
-    'Ô CHÁY KÉO DÀI (v0.3): các ô đất trúng lửa tiếp tục cháy 2 lượt — quân nào BƯỚC VÀO ô đang cháy bị tiêu diệt ngay khi vào (trừ quân được bảo vệ tuyệt đối). Nước dâng của Thương Long dập tắt được ô cháy.',
+    'Phun lửa (CHỈ 1 LẦN cho mỗi lần triệu hồi — chọn 1 trong 2 chế độ, dùng chế độ nào thì chế độ còn lại bị KHÓA): ĐỐT XUNG QUANH — thiêu diệt NGAY mọi quân trong 8 ô xung quanh; THẬP TỰ HỦY DIỆT — cột dọc rộng 3 ô + hàng ngang rộng 3 ô chạy SUỐT toàn bàn, Rồng đứng ở tâm, quét sạch mọi quân trong hai dải. Cả hai chế độ đều diệt quân thường lẫn thần thú của CẢ HAI PHE (trừ chính Rồng và trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Rùa của phe nó).',
+    'Ô CHÁY KÉO DÀI (v0.3): CHỈ chế độ Đốt xung quanh mới để lại ô cháy — các ô đất trúng lửa tiếp tục cháy 2 lượt, quân nào BƯỚC VÀO ô đang cháy bị tiêu diệt ngay khi vào (trừ quân được bảo vệ tuyệt đối). Đòn Thập tự KHÔNG để lại ô cháy. Nước dâng của Thương Long dập tắt được ô cháy.',
     'Lửa phun trúng nhánh sông đang đóng băng sẽ phá băng cả nhánh.',
   ],
   'phuong-hoang': [
@@ -43,8 +43,10 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
     'HÀO QUANG BẢO VỆ TUYỆT ĐỐI (v0.3): mọi quân ĐỒNG MINH (thường + thần thú, trừ chính Rùa) đứng trong 8 ô quanh Rùa thì KHÔNG THỂ BỊ TIÊU DIỆT bởi bất cứ thứ gì — ăn trực tiếp, lửa Rồng và ô cháy, đóng băng sông Ma Mút, vùng diệt + dâng nước Thương Long, tan băng, nước rút — và không bị aura đóng băng của Ma Mút giữ chân. Rời vùng hoặc Rùa rời bàn là mất bảo vệ ngay.',
   ],
   'thuong-long': [
-    'Không di chuyển. Xuất hiện ở ô giữa (hàng 5) của một nhánh sông chưa đóng băng.',
-    'VÙNG DIỆT: mọi quân KHÁC (quân thường lẫn thần thú, cả hai phe, không ngoại lệ trừ BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng / hào quang Rùa) đứng trên bất kỳ ô nào của nhánh sông nó đang ở đều bị tiêu diệt — kiểm tra ngay khi nó xuất hiện và sau mọi hành động.',
+    'Xuất hiện ở ô giữa (hàng 5) của một nhánh sông chưa đóng băng.',
+    'DI CHUYỂN (v0.6): trượt CHÉO THẲNG không giới hạn ô, chỉ trong vùng nước (sông + ô nước dâng); không lên bờ; bị quân đứng trong nước chặn đường như quân trượt thường.',
+    'ĐỚP MỒI (v0.6): mỗi lượt ăn tối đa 1 quân địch như một phần của nước đi — hoặc đáp xuống ô nước có quân địch, hoặc từ ô nước đứng cuối ĐỚP quân địch đứng trên ô ĐẤT tiếp giáp (8 hướng) với ô nước đó (nó vẫn ở dưới nước, không lên bờ). Ăn chủ động chỉ áp quân địch và vẫn bị BẢO VỆ TUYỆT ĐỐI chặn như mọi thần thú.',
+    'VÙNG DIỆT: mọi quân KHÁC (quân thường lẫn thần thú, cả hai phe, không ngoại lệ trừ BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng / hào quang Rùa) đứng trên bất kỳ ô nào của nhánh sông nó đang ở đều bị tiêu diệt — kiểm tra ngay khi nó xuất hiện và sau mọi hành động. Vùng diệt tính theo vị trí hiện tại của nó trong nhánh.',
     'Dâng nước (1 lần): các ô đất kề (8 hướng) với các ô sông của nhánh nó ở trở thành nước thuộc vùng diệt, tới khi nó rời bàn. Nước dâng DẬP TẮT mọi ô cháy trong phạm vi dâng.',
     'Nếu nhánh sông của nó bị đóng băng (Ma mút) thì nó cũng bị tiêu diệt như mọi quân trên sông.',
   ],

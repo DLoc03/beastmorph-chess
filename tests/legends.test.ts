@@ -456,100 +456,105 @@ describe('D1 — Rồng', () => {
     expect(s2.pieces.some((p) => p.slug === 'chuot')).toBe(true);
   });
 
-  it('phun lửa dùng 2 lần (v0.5 gói B): đã dùng 1 lần vẫn còn; dùng đủ 2 lần mới hết', () => {
+  it('phun lửa CHỈ 1 lần mỗi lần triệu hồi (v0.6 — khóa chéo 2 chế độ): đã dùng 1 lần là hết cả hai chế độ', () => {
+    const fresh = lstate(SPARE, [['rong', 'm', 4, 5]], 'm');
+    expect(
+      skillsFrom(fresh, 4, 5).filter((a) => a.skill === 'phun-lua'),
+    ).toHaveLength(2); // đốt xung quanh + thập tự
     const used1 = lstate(
       SPARE,
       [['rong', 'm', 4, 5, { skillsUsed: { 'phun-lua': 1 } }]],
       'm',
     );
-    expect(skillsFrom(used1, 4, 5).some((a) => a.skill === 'phun-lua')).toBe(true);
-    const used2 = lstate(
-      SPARE,
-      [['rong', 'm', 4, 5, { skillsUsed: { 'phun-lua': 2 } }]],
-      'm',
-    );
-    expect(skillsFrom(used2, 4, 5).some((a) => a.skill === 'phun-lua')).toBe(false);
+    expect(skillsFrom(used1, 4, 5).some((a) => a.skill === 'phun-lua')).toBe(false);
   });
 });
 
 // ============================================================
-// D1b — Phun lửa 2 CHẾ ĐỘ: Vây quanh / Đường thẳng (v0.5: 8 hướng, dài 5 ô)
+// D1b — Phun lửa 2 CHẾ ĐỘ CHỌN 1 (v0.6): Đốt xung quanh / Thập tự hủy diệt
+// (v0.2.1–v0.5 là Vây quanh / Đường thẳng — v0.6 BỎ đường thẳng, thay thập tự
+// và khóa chéo: mỗi lần triệu hồi chỉ 1 lần phun duy nhất)
 // ============================================================
 
-describe('D1b — Phun lửa đường thẳng (v0.2.1, mở rộng ở v0.5)', () => {
-  it('legalActions sinh đủ: 1 vây quanh + 8 đường thẳng (cắt hướng ra ngoài bàn)', () => {
+describe('D1b — Phun lửa thập tự hủy diệt (v0.6)', () => {
+  it('legalActions sinh đúng 2 hành động phun: đốt xung quanh + thập tự (không còn đường thẳng)', () => {
     const s = lstate(SPARE, [['rong', 'm', 4, 8]], 'm');
     const fires = skillsFrom(s, 4, 8).filter((a) => a.skill === 'phun-lua');
+    expect(fires).toHaveLength(2);
     expect(fires.filter((a) => a.mode === 'vung-quanh')).toHaveLength(1);
-    expect(fires.filter((a) => a.mode === 'duong-thang')).toHaveLength(8);
-    // Rồng ở góc (0,3): 3 hướng có thành phần trái (dc = -1) ra ngoài bàn → còn 5 hướng
+    expect(fires.filter((a) => a.mode === 'thap-tu')).toHaveLength(1);
+    // Rồng ở góc bàn vẫn sinh đủ 2 chế độ (thập tự tự cắt ở mép)
     const corner = lstate(SPARE, [['rong', 'm', 0, 3]], 'm');
-    const cf = skillsFrom(corner, 0, 3).filter((a) => a.skill === 'phun-lua');
-    expect(cf.filter((a) => a.mode === 'duong-thang')).toHaveLength(5);
     expect(
-      cf.some((a) => a.mode === 'duong-thang' && a.dir?.c === -1),
-    ).toBe(false);
+      skillsFrom(corner, 0, 3).filter((a) => a.skill === 'phun-lua'),
+    ).toHaveLength(2);
   });
 
-  it('đường thẳng: thiêu đúng 5 ô liên tiếp theo hướng — cả hai phe, gồm thần thú; ô thứ 6 an toàn', () => {
+  it('thập tự: quét dải dọc 3 ô + dải ngang 3 ô SUỐT BÀN — cả hai phe, gồm thần thú; ngoài dải an toàn; KHÔNG ô cháy', () => {
     const s = lstate(
       [
         ...SPARE,
-        ['meo', 'o', 4, 6], // ô 1 theo hướng lên
-        ['cho', 'm', 4, 5], // ô 2 — quân MÌNH cũng bị thiêu
-        ['voi', 'o', 4, 3], // ô 4
-        ['ho', 'o', 4, 2], // ô 5 — TRONG tầm lửa từ v0.5 (trước v0.5 an toàn ở ô này)
-        ['soi', 'o', 4, 1], // ô 6 — ngoài tầm lửa, an toàn
-        ['bao', 'o', 5, 7], // chéo kề — không thuộc đường thẳng, an toàn
+        ['meo', 'o', 4, 0], // đầu cột trên — trong dải dọc (cột 3–5)
+        ['cho', 'm', 3, 10], // cuối cột dưới — quân MÌNH cũng bị quét
+        ['voi', 'o', 0, 5], // đầu hàng trái — trong dải ngang (hàng 4–6); SPARE còn Voi m ở (0,10)
+        ['ho', 'o', 8, 6], // cuối hàng phải — trong dải ngang
+        ['soi', 'o', 2, 3], // cột 2 / hàng 3 — NGOÀI thập tự, an toàn
+        ['bao', 'o', 6, 7], // cột 6 / hàng 7 — ngoài thập tự, an toàn
       ],
       [
-        ['rong', 'm', 4, 7],
-        ['t-rex', 'o', 4, 4], // ô 3 — thần thú cũng bị thiêu
+        ['rong', 'm', 4, 5],
+        ['t-rex', 'o', 5, 2], // thần thú địch trong dải dọc — cũng bị quét
       ],
       'm',
     );
     const s2 = applyAction(s, {
       type: 'skill',
-      at: { c: 4, r: 7 },
+      at: { c: 4, r: 5 },
       skill: 'phun-lua',
-      mode: 'duong-thang',
-      dir: { c: 0, r: -1 },
+      mode: 'thap-tu',
     });
-    expect(s2.pieces.some((p) => p.slug === 'rong')).toBe(true);
-    expect(pieceAt(s2, 4, 6)).toBeUndefined();
+    expect(s2.pieces.some((p) => p.slug === 'rong')).toBe(true); // tâm thập tự — chính Rồng không sao
+    expect(pieceAt(s2, 4, 0)).toBeUndefined();
     expect(s2.pieces.some((p) => p.slug === 'cho')).toBe(false);
+    expect(pieceAt(s2, 0, 5)).toBeUndefined();
+    expect(s2.pieces.some((p) => p.slug === 'ho')).toBe(false);
     expect(s2.pieces.some((p) => p.slug === 't-rex')).toBe(false);
-    expect(pieceAt(s2, 4, 3)).toBeUndefined();
-    expect(s2.pieces.some((p) => p.slug === 'ho')).toBe(false); // ô thứ 5 — cháy từ v0.5
-    expect(s2.pieces.some((p) => p.slug === 'soi')).toBe(true); // ô thứ 6 an toàn
-    expect(s2.pieces.some((p) => p.slug === 'bao')).toBe(true); // ngoài đường thẳng
-    // Đã dùng 1 trong 2 lần phun (v0.5) — skillsUsed tăng lên 1, vẫn còn 1 lần
-    expect(piece(s2, 4, 7).skillsUsed?.['phun-lua']).toBe(1);
+    expect(s2.pieces.some((p) => p.slug === 'soi')).toBe(true); // ngoài dải
+    expect(s2.pieces.some((p) => p.slug === 'bao')).toBe(true); // ngoài dải
+    // Đòn thập tự KHÔNG để lại ô cháy nào
+    expect(s2.burning).toEqual([]);
+    // Đã dùng lần phun DUY NHẤT — skillsUsed = 1 (khóa chéo kiểm riêng ở D1)
+    expect(piece(s2, 4, 5).skillsUsed?.['phun-lua']).toBe(1);
   });
 
-  it('đường thẳng cắt ngắn ở mép bàn (Rồng ở cột 6 phun phải chỉ cháy 2 ô)', () => {
+  it('thập tự cắt ở mép bàn: Rồng ở cột 0 → dải dọc chỉ còn cột 0–1', () => {
     const s = lstate(
-      [...SPARE, ['meo', 'o', 7, 8], ['ho', 'o', 8, 8]],
-      [['rong', 'm', 6, 8]],
+      [
+        ...SPARE,
+        ['meo', 'o', 1, 0], // cột 1 — trong dải dọc đã cắt
+        ['ho', 'o', 2, 0], // cột 2 — ngoài dải (Rồng ở cột 0), an toàn
+        ['bao', 'o', 8, 4], // hàng 4 — trong dải ngang (hàng 3–5)
+      ],
+      [['rong', 'm', 0, 4]],
       'm',
     );
     const s2 = applyAction(s, {
       type: 'skill',
-      at: { c: 6, r: 8 },
+      at: { c: 0, r: 4 },
       skill: 'phun-lua',
-      mode: 'duong-thang',
-      dir: { c: 1, r: 0 },
+      mode: 'thap-tu',
     });
     expect(s2.pieces.some((p) => p.slug === 'meo')).toBe(false);
-    expect(s2.pieces.some((p) => p.slug === 'ho')).toBe(false);
+    expect(s2.pieces.some((p) => p.slug === 'ho')).toBe(true);
+    expect(s2.pieces.some((p) => p.slug === 'bao')).toBe(false);
     expect(s2.pieces.some((p) => p.slug === 'rong')).toBe(true);
   });
 
-  it('đường thẳng vẫn phá băng khi ô bị thiêu là sông đóng băng; quân được bảo hộ Phượng trong đường lửa thì sống', () => {
+  it('thập tự vẫn phá băng khi dải lửa phủ ô sông đóng băng; hệ quả tan băng áp như thường', () => {
     const s = lstate(
       [...SPARE, ['cho', 'm', 2, 6], ['chuot', 'm', 2, 5]],
       [
-        ['rong', 'o', 1, 3],
+        ['rong', 'o', 0, 8],
         ['ma-mut-bang', 'o', 8, 2],
       ],
       'o',
@@ -558,31 +563,37 @@ describe('D1b — Phun lửa đường thẳng (v0.2.1, mở rộng ở v0.5)', 
         frozenBy: { L: 'o:legend:ma-mut-bang', R: null },
       },
     );
-    // Phun thẳng XUỐNG từ (1,3): ô (1,4),(1,5),(1,6) là băng nhánh L + (1,7) đất.
-    // Chó (2,6) và Chuột (2,5) đứng trên băng nhánh L nhưng NGOÀI đường lửa —
-    // chúng chỉ chịu hệ quả TAN BĂNG: Chó không biết bơi → bị loại, Chuột sống.
+    // Rồng Đỏ (0,8): dải dọc cột 0–1 phủ các ô băng (1,4),(1,5),(1,6) của
+    // nhánh L → tan cả nhánh. Chó (2,6) và Chuột (2,5) đứng trên băng ở cột
+    // 2 — NGOÀI cả hai dải thập tự (dải ngang là hàng 7–9) nên chỉ chịu hệ
+    // quả TAN BĂNG: Chó không biết bơi → bị loại; Chuột bơi được → sống.
     const s2 = applyAction(s, {
       type: 'skill',
-      at: { c: 1, r: 3 },
+      at: { c: 0, r: 8 },
       skill: 'phun-lua',
-      mode: 'duong-thang',
-      dir: { c: 0, r: 1 },
+      mode: 'thap-tu',
     });
     expect(s2.frozen.L).toBe(false); // băng tan cả nhánh
-    expect(s2.pieces.some((p) => p.slug === 'cho')).toBe(false); // Chó trên băng (2,6) bị loại khi tan
-    expect(s2.pieces.some((p) => p.slug === 'chuot')).toBe(true); // Chuột bơi được
+    expect(s2.pieces.some((p) => p.slug === 'cho')).toBe(false);
+    expect(s2.pieces.some((p) => p.slug === 'chuot')).toBe(true);
   });
 
-  it('đường thẳng: quân có bảo hộ Phượng đứng trong đường lửa thì KHÔNG bị thiêu', () => {
+  it('thập tự: quân được BẢO VỆ TUYỆT ĐỐI trong dải lửa thì SỐNG (hào quang Rùa + bảo hộ Phượng)', () => {
     const s = lstate(
-      [...SPARE, ['soi', 'm', 4, 6], ['meo', 'o', 4, 5]],
       [
-        ['rong', 'o', 4, 7],
+        ...SPARE,
+        ['soi', 'm', 4, 9], // trong dải dọc — được bảo hộ Phượng
+        ['meo', 'm', 4, 2], // trong dải dọc — kề Rùa mình → hào quang bảo vệ
+        ['bao', 'o', 4, 0], // trong dải dọc — không bảo vệ → bị quét
+      ],
+      [
+        ['rong', 'o', 4, 5],
         ['phuong-hoang', 'm', 0, 0],
+        ['rua-co-dai', 'm', 4, 3],
       ],
       'o',
     );
-    const soi = piece(s, 4, 6);
+    const soi = piece(s, 4, 9);
     const guarded: GameState = {
       ...s,
       pieces: s.pieces.map((p) =>
@@ -591,16 +602,17 @@ describe('D1b — Phun lửa đường thẳng (v0.2.1, mở rộng ở v0.5)', 
     };
     const s2 = applyAction(guarded, {
       type: 'skill',
-      at: { c: 4, r: 7 },
+      at: { c: 4, r: 5 },
       skill: 'phun-lua',
-      mode: 'duong-thang',
-      dir: { c: 0, r: -1 },
+      mode: 'thap-tu',
     });
-    expect(s2.pieces.some((p) => p.slug === 'soi')).toBe(true); // bảo hộ → sống
-    expect(s2.pieces.some((p) => p.slug === 'meo')).toBe(false); // quân thường trong đường lửa bị thiêu
+    expect(s2.pieces.some((p) => p.slug === 'soi')).toBe(true); // bảo hộ Phượng → sống
+    expect(s2.pieces.some((p) => p.slug === 'meo')).toBe(true); // hào quang Rùa → sống
+    expect(s2.pieces.some((p) => p.slug === 'bao')).toBe(false); // không bảo vệ → bị quét
+    expect(s2.pieces.some((p) => p.slug === 'rong')).toBe(true);
   });
 
-  it('action phun lửa thiếu mode / sai hướng đều bị chặn', () => {
+  it('action phun lửa thiếu mode bị chặn; chế độ đường thẳng cũ không còn hợp lệ', () => {
     const s = lstate(SPARE, [['rong', 'm', 4, 5]], 'm');
     expect(() =>
       applyAction(s, { type: 'skill', at: { c: 4, r: 5 }, skill: 'phun-lua' }),
@@ -610,13 +622,13 @@ describe('D1b — Phun lửa đường thẳng (v0.2.1, mở rộng ở v0.5)', 
         type: 'skill',
         at: { c: 4, r: 5 },
         skill: 'phun-lua',
+        // @ts-expect-error chế độ cũ của v0.2.1–v0.5 — engine v0.6 không còn sinh/chấp nhận
         mode: 'duong-thang',
-        dir: { c: 2, r: 0 }, // không phải vector hướng đơn vị — không hợp lệ
-        // (v0.5: hướng chéo {1,1} NAY HỢP LỆ — xem test phun chéo ở v050.test.ts)
       }),
     ).toThrow();
   });
 });
+
 
 // ============================================================
 // D2 — Phượng hoàng: bay 3 + triệu hồi kèm hồi sinh + bảo hộ Phượng
@@ -805,14 +817,16 @@ describe('D2 — Phượng hoàng', () => {
 });
 
 // ============================================================
-// D3 — Thương Long: bất động, vùng diệt, dâng nước
+// D3 — Thương Long: vùng diệt, dâng nước (v0.6 thêm di chuyển — xem v060.test.ts)
 // ============================================================
 
 describe('D3 — Thương Long', () => {
-  it('không có nước di chuyển nào', () => {
+  it('v0.6: có nước di chuyển — trượt chéo trong nước (chi tiết ở v060.test.ts)', () => {
     const s = lstate(SPARE, [['thuong-long', 'm', 1, 5]], 'm');
-    expect(targets(s, 1, 5)).toEqual([]);
-    expect(movesFrom(s, 1, 5)).toHaveLength(0);
+    // Từ ô giữa nhánh L (1,5): chéo tới (2,4) và (2,6); các hướng chéo còn
+    // lại đáp đất nên không có.
+    expect(targets(s, 1, 5).sort()).toEqual(['2,4', '2,6']);
+    expect(movesFrom(s, 1, 5).length).toBeGreaterThan(0);
   });
 
   it('vùng diệt: ngay khi xuất hiện, MỌI quân khác trên nhánh sông của nó bị tiêu diệt (cả hai phe, gồm thần thú)', () => {

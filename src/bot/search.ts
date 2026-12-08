@@ -144,7 +144,9 @@ function isBurnSuicidal(state: GameState, a: Action): boolean {
     case 'move': {
       const mover = pieceAt(state, a.from.c, a.from.r);
       if (!mover || isAbsolutelyProtected(state, mover)) return false;
-      const cells = a.path && a.path.length > 0 ? a.path : [a.to];
+      // v0.6: Thương Long đớp bờ đứng lại ở `endAt` (ô nước) — ô `to` trên bờ
+      // nó KHÔNG bước vào, không xét cháy ở đó.
+      const cells = a.path && a.path.length > 0 ? a.path : [a.endAt ?? a.to];
       return cells.some((p) => hitsBurn(p.c, p.r));
     }
     case 'transform': {

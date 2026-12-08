@@ -1,7 +1,9 @@
 // ============================================================
 // v0.5.0 — Test UI:
-//  A2: nhãn nhánh sông / hướng phun lửa theo GÓC NHÌN người bấm (ghế Đỏ lật).
-//  B1 (UI): nút Phun lửa ghi "còn 2 lần", nút hướng ghi "(5 ô)".
+//  A2: nhãn nhánh sông theo GÓC NHÌN người bấm (ghế Đỏ lật); nhãn hướng phun
+//      lửa đã bỏ ở v0.6 cùng chế độ Đường thẳng.
+//  B1 (UI): v0.5 nút Phun lửa ghi "còn 2 lần" + nút hướng "(5 ô)" — v0.6:
+//      "còn 1 lần" + 2 nút chế độ (Đốt xung quanh / Thập tự hủy diệt).
 //  E1: badge đếm ngược thần thú có class warn (≤2) / crit (≤1).
 //  E2: thần thú rời bàn để lại bóng ma .legend-vanish rồi tự mất.
 //  Cẩm nang: dải chuỗi cấp độ ở tab Quân thường + CSS khóa vùng cuộn (.book-body).
@@ -118,7 +120,7 @@ describe('A2 — nhãn nhánh/hướng theo góc nhìn (v0.5)', () => {
     expect(rBtn2.textContent).toContain('Trái');
   });
 
-  it('Rồng phun lửa: nhãn hướng dịch theo góc nhìn Đỏ; nút ghi còn 2 lần + dài 5 ô', async () => {
+  it('Rồng phun lửa (v0.6): nút ghi còn 1 lần; lựa chọn chế độ có đủ 2 chế độ + ghi rõ khóa chéo — ở góc nhìn Đỏ', async () => {
     const g = buildFreshGame();
     g.view.setViewSide('o');
     g.game.loadState(bmState(SPARE, [['rong', 'o', 4, 5]], 'o'));
@@ -126,22 +128,20 @@ describe('A2 — nhãn nhánh/hướng theo góc nhìn (v0.5)', () => {
     tokAt(g.view, 5, 4).click();
     const bar = $('skillbar')!;
     const main = bar.querySelector('button[data-skill="phun-lua"]') as HTMLButtonElement;
-    expect(main.textContent).toContain('còn 2 lần'); // B1: uses 1 → 2
+    expect(main.textContent).toContain('còn 1 lần'); // v0.6: uses 2 → 1 (khóa chéo)
     main.click();
     await tick();
-    const dirBtn = (dir: string) =>
-      bar.querySelector(`button[data-fire-dir="${dir}"]`) as HTMLButtonElement;
-    // Hướng TUYỆT ĐỐI (0,-1) = tiến về phía Xanh; trên màn hình Đỏ nó chỉ XUỐNG
-    expect(dirBtn('0,-1').textContent).toContain('↓');
-    expect(dirBtn('0,-1').textContent).toContain('(5 ô)'); // B1: lineRange 4 → 5
-    expect(dirBtn('0,1').textContent).toContain('↑');
-    // Hướng chéo tuyệt đối (1,1) → trên màn hình Đỏ thành (-1,-1) = ↖
-    expect(dirBtn('1,1').textContent).toContain('↖');
-    // Đủ 8 hướng đường thẳng
-    expect(bar.querySelectorAll('button[data-fire-mode="duong-thang"]')).toHaveLength(8);
+    // Hai lựa chọn chế độ, nhãn KHÔNG phụ thuộc góc nhìn (thập tự đối xứng tâm)
+    expect(bar.querySelector('button[data-fire-mode="vung-quanh"]')).not.toBeNull();
+    const cross = bar.querySelector('button[data-fire-mode="thap-tu"]') as HTMLButtonElement;
+    expect(cross).not.toBeNull();
+    expect(cross.textContent).toContain('Thập tự hủy diệt');
+    expect(bar.textContent).toContain('khóa chế độ còn lại');
+    // Không còn nút hướng đường thẳng của v0.5
+    expect(bar.querySelectorAll('button[data-fire-mode="duong-thang"]')).toHaveLength(0);
   });
 
-  it('Rồng phun lửa ở góc nhìn Xanh: nhãn giữ nguyên như cũ', async () => {
+  it('Rồng phun lửa (v0.6) ở góc nhìn Xanh: cùng 2 lựa chọn chế độ', async () => {
     const g = buildFreshGame();
     g.game.loadState(bmState(SPARE, [['rong', 'm', 4, 5]], 'm'));
     await tick();
@@ -149,10 +149,8 @@ describe('A2 — nhãn nhánh/hướng theo góc nhìn (v0.5)', () => {
     const bar = $('skillbar')!;
     (bar.querySelector('button[data-skill="phun-lua"]') as HTMLButtonElement).click();
     await tick();
-    const up = bar.querySelector('button[data-fire-dir="0,-1"]') as HTMLButtonElement;
-    expect(up.textContent).toContain('↑');
-    const diag = bar.querySelector('button[data-fire-dir="1,1"]') as HTMLButtonElement;
-    expect(diag.textContent).toContain('↘');
+    expect(bar.querySelector('button[data-fire-mode="vung-quanh"]')).not.toBeNull();
+    expect(bar.querySelector('button[data-fire-mode="thap-tu"]')).not.toBeNull();
   });
 });
 

@@ -21,6 +21,7 @@ import {
 } from './moves';
 import {
   legendBranch,
+  mosasaurActions,
   mosasaurZoneCells,
   reviveCells,
   skillActionsFor,
@@ -41,6 +42,8 @@ import {
   SPIRIT_MAX,
   SPIRIT_PASSIVE_PER_TURN,
   SPIRIT_REACTION,
+  COLS,
+  ROWS,
   altarOwnerAt,
   captureEnergyGain,
   inBounds,
@@ -481,6 +484,40 @@ function applyMove(state: GameState, action: MoveAction): GameState {
   const target = draftPieceAt(d, action.to.c, action.to.r);
 
   if (piece.kind === 'legend') {
+    // ——— Thương Long (v0.6): trượt chéo trong nước + ĐỚP LÊN BỜ ———
+    // Action đớp bờ mang `to` = ô bờ của nạn nhân và `endAt` = ô nước đứng
+    // cuối; action trượt/đáp ăn trong nước thì ô đứng cuối chính là `to`.
+    // Kiểm hợp lệ bằng cách đối chiếu NGUYÊN hành động với mosasaurActions
+    // (mỗi ô đích chỉ có đúng 1 hành động tất định).
+    if (piece.slug === 'thuong-long') {
+      const legalAct = mosasaurActions(state, piece).find(
+        (a) =>
+          a.to.c === action.to.c &&
+          a.to.r === action.to.r &&
+          (a.endAt?.c ?? -1) === (action.endAt?.c ?? -1) &&
+          (a.endAt?.r ?? -1) === (action.endAt?.r ?? -1),
+      );
+      if (!legalAct) {
+        throw new Error('Nước đi của Thương Long không hợp lệ.');
+      }
+      if (target) {
+        // Ăn đúng 1 quân: quân thường qua captureNormal (đền ⚡/+🔮 như thần
+        // thú ăn thường), thần thú địch thì hạ ngay như luật ăn của thần thú.
+        if (target.kind === 'legend') {
+          removePiece(d, target, { lost: false });
+        } else {
+          captureNormal(d, target, true);
+        }
+      }
+      const end = legalAct.endAt ?? legalAct.to;
+      dp.c = end.c;
+      dp.r = end.r;
+      burnEntryCheck(d, dp); // ô nước không cháy — giữ kiểm tra chung cho thống nhất
+      // Không afterLegendArrives: Thương Long luôn đứng trong NƯỚC — bẫy là
+      // ô đất, kể cả ô đất bị dâng nước thành sông thì con thú đang bơi trên
+      // mặt nước cũng không "bước vào bẫy".
+      return transition(state, d);
+    }
     // ——— T-Rex ĂN CHUỖI (v0.2): action mang `path` các ô đáp ăn liên tiếp ———
     if (piece.slug === 't-rex' && action.path && action.path.length > 0) {
       const path = action.path;
@@ -811,9 +848,7 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       (a.target?.r ?? -1) === (action.target?.r ?? -1) &&
       a.branch === action.branch &&
       a.species === action.species &&
-      a.mode === action.mode &&
-      (a.dir?.c ?? -99) === (action.dir?.c ?? -99) &&
-      (a.dir?.r ?? -99) === (action.dir?.r ?? -99),
+      a.mode === action.mode,
   );
   if (!legal) {
     throw new Error(`Kỹ năng "${action.skill}" không hợp lệ trong thế cờ này.`);
@@ -828,18 +863,31 @@ function applySkill(state: GameState, action: SkillAction): GameState {
   switch (action.skill) {
     case 'phun-lua': {
       useSkill('phun-lua');
-      // v0.2.1 — 2 chế độ (dùng chung 1 lượt dùng):
-      //  'vung-quanh': 8 ô xung quanh Rồng (luật v0.2).
-      //  'duong-thang': fireBreath.lineRange ô LIÊN TIẾP theo hướng `dir`, bắt
-      //  đầu từ ô kề Rồng; ra khỏi bàn thì cắt ngắn.
+      // v0.6 — 2 chế độ CHỌN 1 (dùng chung ĐÚNG 1 lần phun — khóa chéo):
+      //  'vung-quanh': 8 ô xung quanh Rồng (luật v0.2, kèm ô cháy kéo dài).
+      //  'thap-tu': THẬP TỰ HỦY DIỆT — cột dọc rộng fireBreath.crossWidth ô
+      //  + hàng ngang rộng crossWidth ô chạy SUỐT toàn bàn, Rồng đứng ở TÂM
+      //  (giao điểm hai dải); quét mọi quân trong hai dải (cả đồng minh và
+      //  thần thú khác, trừ chính Rồng và trừ BẢO VỆ TUYỆT ĐỐI) và KHÔNG
+      //  để lại ô cháy.
       const fireCells: Pos[] = [];
-      if (action.mode === 'duong-thang' && action.dir) {
-        const range = legendDetailNumber('rong', 'fireBreath', 'lineRange') ?? 4;
-        for (let s = 1; s <= range; s++) {
-          const c = legend.c + action.dir.c * s;
-          const r = legend.r + action.dir.r * s;
-          if (!inBounds(c, r)) break;
+      if (action.mode === 'thap-tu') {
+        const width = legendDetailNumber('rong', 'fireBreath', 'crossWidth') ?? 3;
+        const half = Math.floor(width / 2);
+        const seen = new Set<string>();
+        const push = (c: number, r: number): void => {
+          if (!inBounds(c, r)) return;
+          if (c === legend.c && r === legend.r) return; // ô của chính Rồng
+          const k = posKey(c, r);
+          if (seen.has(k)) return;
+          seen.add(k);
           fireCells.push({ c, r });
+        };
+        for (let dc = -half; dc <= half; dc++) {
+          for (let r = 0; r < ROWS; r++) push(legend.c + dc, r);
+        }
+        for (let dr = -half; dr <= half; dr++) {
+          for (let c = 0; c < COLS; c++) push(c, legend.r + dr);
         }
       } else {
         for (let dc = -1; dc <= 1; dc++) {
@@ -873,17 +921,21 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       // fireBreath.burnTurns ply (xem transition để biết cách đếm ngược).
       // Ô sông/ô nước không cháy (nước dập ngay); quân được bảo vệ tuyệt đối
       // đang đứng trên ô vẫn vô sự — ô cháy chỉ diệt quân BƯỚC VÀO sau này.
-      const burnTurns = legendDetailNumber('rong', 'fireBreath', 'burnTurns') ?? 2;
-      const stNow = draftAsState(state, d);
-      for (const { c, r } of fireCells) {
-        if (terrainAt(c, r) === 'song') continue;
-        if (isWaterCell(stNow, c, r)) continue;
-        const key = posKey(c, r);
-        d.burning = [
-          ...d.burning.filter((b) => posKey(b.c, b.r) !== key),
-          { c, r, owner: legend.side, turnsLeft: burnTurns },
-        ];
-        d.freshBurn.add(key);
+      // v0.6: CHỈ chế độ 'vung-quanh' mới để lại ô cháy — đòn thập tự hủy
+      // diệt quét sạch một lần, KHÔNG cháy kéo dài (chốt Nguyen 2026-12-08).
+      if (action.mode !== 'thap-tu') {
+        const burnTurns = legendDetailNumber('rong', 'fireBreath', 'burnTurns') ?? 2;
+        const stNow = draftAsState(state, d);
+        for (const { c, r } of fireCells) {
+          if (terrainAt(c, r) === 'song') continue;
+          if (isWaterCell(stNow, c, r)) continue;
+          const key = posKey(c, r);
+          d.burning = [
+            ...d.burning.filter((b) => posKey(b.c, b.r) !== key),
+            { c, r, owner: legend.side, turnsLeft: burnTurns },
+          ];
+          d.freshBurn.add(key);
+        }
       }
       break;
     }

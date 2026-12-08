@@ -9,7 +9,10 @@
 //   đáp lên ô đối thủ như nước ăn thường (không phân cấp).
 // - Quân thường (kể cả biến hình) vẫn KHÔNG ăn được thần thú (xem moves.canCapture).
 // - Rồng/Phượng bay thẳng ≤3 đáp ô đất; Ma Mút trượt thẳng ≤2; T-Rex trượt 8 hướng
-//   ≤2 + ĂN CHUỖI (action mang `path`); Rùa và Thương Long bất động.
+//   ≤2 + ĂN CHUỖI (action mang `path`); Rùa bất động.
+// - v0.6: Thương Long hết bất động — trượt CHÉO không giới hạn trong vùng nước +
+//   ĐỚP LÊN BỜ (action mang `endAt`); Rồng: lửa còn 2 chế độ CHỌN 1 (Vây quanh /
+//   Thập tự hủy diệt) dùng chung ĐÚNG 1 lần phun (khóa chéo).
 
 import {
   COLS,
@@ -88,7 +91,7 @@ type Landing = 'empty' | 'capture';
 
 /**
  * Phân loại ô đáp của một thần thú ĐI BỘ/BAY trên cạn: thần thú v0.2 chỉ đáp ô ĐẤT
- * (băng tính như đất; Thương Long không di chuyển nên không có ngoại lệ nước),
+ * (băng tính như đất; Thương Long đi theo luật nước riêng ở mosasaurActions),
  * không vào hang. Trả 'capture' nếu ô có địch ăn được.
  */
 function classifyLanding(
@@ -106,12 +109,99 @@ function classifyLanding(
   return canLegendCapture(state, piece, occ) ? 'capture' : null;
 }
 
+const DIAG_DIRS: readonly (readonly [number, number])[] = [
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+];
+
+/**
+ * Nước đi của Thương Long (v0.6 — thiết kế lại theo chốt Nguyen 2026-12-08):
+ * TRƯỢT CHÉO THẲNG không giới hạn ô, CHỈ trong vùng nước (sông chưa đóng băng
+ * hoặc ô nước dâng — isWaterCell); không lên bờ; bị quân đứng trong nước chặn
+ * như quân trượt thường (quân mình / địch được BẢO VỆ TUYỆT ĐỐI chặn cứng;
+ * địch ăn được thì đáp ăn và dừng tia).
+ * Ăn quân là MỘT PHẦN của nước đi, tối đa 1 quân/lượt:
+ *  (a) đáp xuống ô nước có quân địch (action thường, đứng tại ô đó);
+ *  (b) ĐỚP LÊN BỜ: từ ô nước ĐỨNG CUỐI (gồm cả ô hiện tại — đứng yên vẫn đớp
+ *      được), ăn 1 quân địch trên ô ĐẤT tiếp giáp 8 hướng với ô nước đó.
+ *      Hành động mang `to` = ô bờ của nạn nhân + `endAt` = ô nước đứng cuối.
+ *      Mỗi quân bờ chỉ sinh ĐÚNG 1 hành động: ô đứng cần ÍT bước trượt nhất
+ *      thắng (đứng yên tại chỗ = 0 bước, thắng mọi ô phải trượt tới); hòa
+ *      bước thì theo thứ tự đọc (r rồi c) — tất định để client/server khớp.
+ * Vùng diệt + dâng nước KHÔNG đổi (xem mosasaurZoneCells / applyMosasaurZones).
+ */
+export function mosasaurActions(state: GameState, piece: PieceState): MoveAction[] {
+  const from = { c: piece.c, r: piece.r };
+  const out: MoveAction[] = [];
+  // Các ô nước Thương Long ĐỨNG ĐƯỢC sau nước đi mà chưa ăn con nào: ô hiện
+  // tại (0 bước) + mọi ô nước trống trượt tới được — nguồn cho nước đớp bờ.
+  const stands: { pos: Pos; steps: number }[] = [{ pos: from, steps: 0 }];
+  for (const [dc, dr] of DIAG_DIRS) {
+    let steps = 0;
+    let c = piece.c + dc;
+    let r = piece.r + dr;
+    while (inBounds(c, r) && isWaterCell(state, c, r)) {
+      steps += 1;
+      const occ = pieceAt(state, c, r);
+      if (!occ) {
+        out.push({ type: 'move', from, to: { c, r } });
+        stands.push({ pos: { c, r }, steps });
+        c += dc;
+        r += dr;
+        continue;
+      }
+      // Ô nước có quân: địch ăn được → đáp ăn (đứng tại ô đó, tia dừng, và ô
+      // này KHÔNG vào `stands` — đã ăn 1 quân là hết phần ăn của lượt).
+      if (occ.side !== piece.side && canLegendCapture(state, piece, occ)) {
+        out.push({ type: 'move', from, to: { c, r } });
+      }
+      break; // mọi quân trong nước đều chặn tia trượt
+    }
+  }
+  // Đớp lên bờ từ mọi ô đứng được (kể cả ô hiện tại).
+  const bank = new Map<string, { to: Pos; endAt: Pos; steps: number }>();
+  for (const { pos, steps } of stands) {
+    for (const [dc, dr] of DIRS8) {
+      const c = pos.c + dc;
+      const r = pos.r + dr;
+      if (!inBounds(c, r)) continue;
+      if (isWaterCell(state, c, r)) continue; // chỉ đớp quân trên ĐẤT
+      if (terrainAt(c, r) === 'hang') continue; // thần thú không vào hang
+      const occ = pieceAt(state, c, r);
+      if (!occ || occ.side === piece.side) continue;
+      if (!canLegendCapture(state, piece, occ)) continue; // bảo vệ tuyệt đối → không đớp được
+      const key = posKey(c, r);
+      const prev = bank.get(key);
+      if (
+        !prev ||
+        steps < prev.steps ||
+        (steps === prev.steps &&
+          (pos.r < prev.endAt.r || (pos.r === prev.endAt.r && pos.c < prev.endAt.c)))
+      ) {
+        bank.set(key, { to: { c, r }, endAt: { ...pos }, steps });
+      }
+    }
+  }
+  for (const { to, endAt } of bank.values()) {
+    out.push({ type: 'move', from, to, endAt });
+  }
+  return out;
+}
+
 /** Ô đích đi/ăn của một thần thú theo cách đi của loài nó (T-Rex: chỉ các ô `to` khả dĩ). */
 export function legendMoveTargets(state: GameState, piece: PieceState): Pos[] {
   switch (piece.slug) {
     case 'rua-co-dai':
+      return []; // Rùa bất động (move.type = 'immobile')
     case 'thuong-long':
-      return []; // Rùa + Thương Long bất động (move.type = 'immobile')
+      // v0.6: ô nước trượt tới được + ô bờ đớp được (các `to` của mosasaurActions)
+      return [
+        ...new Map(
+          mosasaurActions(state, piece).map((a) => [posKey(a.to.c, a.to.r), a.to]),
+        ).values(),
+      ];
     case 'rong':
     case 'phuong-hoang': {
       // Bay thẳng ≤ maxSteps ô, bay QUA mọi vật cản — chỉ ô đáp mới xét chặn; chỉ đáp ô đất.
@@ -201,6 +291,8 @@ export function trexActions(state: GameState, trex: PieceState): MoveAction[] {
 /** Mọi hành động 'move' hợp lệ của một thần thú (T-Rex kèm các chuỗi ăn trong `path`). */
 export function legendMoveActions(state: GameState, piece: PieceState): MoveAction[] {
   if (piece.slug === 't-rex') return trexActions(state, piece);
+  // v0.6: Thương Long sinh hành động riêng (nước đớp bờ mang `endAt`)
+  if (piece.slug === 'thuong-long') return mosasaurActions(state, piece);
   const from = { c: piece.c, r: piece.r };
   return legendMoveTargets(state, piece).map((to) => ({ type: 'move' as const, from, to }));
 }
@@ -304,24 +396,14 @@ export function skillActionsFor(state: GameState, legend: PieceState): SkillActi
 
   switch (legend.slug) {
     case 'rong': {
-      // Phun lửa: 2 chế độ dùng chung số lần phun (rules: fireBreath.uses —
-      // v0.5 nâng lên 2) — 'vung-quanh' thiêu 8 ô xung quanh; 'duong-thang'
-      // thiêu các ô liên tiếp theo 1 trong 8 HƯỚNG (v0.5 gói A: thêm 4 hướng
-      // chéo; dài lineRange = 5 ô) — chỉ sinh hướng có ít nhất ô kề Rồng còn
-      // trong bàn.
+      // Phun lửa (v0.6): 2 chế độ CHỌN 1 dùng chung ĐÚNG 1 lần phun
+      // (rules: fireBreath.uses = 1) — 'vung-quanh' thiêu 8 ô xung quanh
+      // (kèm ô cháy); 'thap-tu' = thập tự hủy diệt (dải dọc + dải ngang rộng
+      // fireBreath.crossWidth ô suốt bàn, Rồng ở tâm, không ô cháy). Dùng
+      // một chế độ là lần phun duy nhất hết → chế độ còn lại tự khóa.
       if (left('phun-lua')) {
         out.push({ type: 'skill', at, skill: 'phun-lua', mode: 'vung-quanh' });
-        for (const [dc, dr] of DIRS8) {
-          if (inBounds(legend.c + dc, legend.r + dr)) {
-            out.push({
-              type: 'skill',
-              at,
-              skill: 'phun-lua',
-              mode: 'duong-thang',
-              dir: { c: dc, r: dr },
-            });
-          }
-        }
+        out.push({ type: 'skill', at, skill: 'phun-lua', mode: 'thap-tu' });
       }
       break;
     }

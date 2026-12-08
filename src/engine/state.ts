@@ -190,6 +190,12 @@ export interface MoveAction {
    * Nước đi thường / ăn đơn không có trường này.
    */
   path?: Pos[];
+  /**
+   * Chỉ Thương Long ĂN BỜ (v0.6): ô NƯỚC mà Thương Long thực sự đứng lại sau
+   * nước đi — còn `to` là ô BỜ chứa quân bị đớp (Thương Long không lên bờ).
+   * Mọi nước đi khác không có trường này: ô đứng cuối luôn là `to`.
+   */
+  endAt?: Pos;
 }
 
 /**
@@ -230,7 +236,7 @@ export interface SacrificeAction {
 
 /**
  * Nước dùng kỹ năng bá chủ: bá chủ tại ô `at` dùng kỹ năng `skill`. Tốn trọn 1 lượt.
- * Khóa kỹ năng v0.2: 'phun-lua' (Rồng — v0.2.1 có 2 chế độ, xem `mode`/`dir`),
+ * Khóa kỹ năng v0.2: 'phun-lua' (Rồng — 2 chế độ CHỌN 1, xem `mode`),
  * 'dang-nuoc' (Thương long, `branch` = nhánh của chính nó — dâng nước quanh nhánh),
  * 'dong-bang-song' (Ma mút, `branch` — diệt mọi quân trên sông của nhánh + đóng băng).
  */
@@ -242,13 +248,13 @@ export interface SkillAction {
   branch?: RiverBranch;
   species?: string;
   /**
-   * Chỉ 'phun-lua' (v0.2.1): chế độ phun — 'vung-quanh' = thiêu 8 ô xung quanh
-   * Rồng (luật v0.2); 'duong-thang' = thiêu các ô liên tiếp theo 1 hướng.
-   * Cả 2 chế độ dùng chung số lần phun của Phun lửa (v0.5: 2 lần).
+   * Chỉ 'phun-lua' (v0.6): chế độ phun — 'vung-quanh' = thiêu 8 ô xung quanh
+   * Rồng (luật v0.2, kèm ô cháy kéo dài); 'thap-tu' = thập tự hủy diệt: dải
+   * dọc + dải ngang rộng fireBreath.crossWidth ô chạy suốt bàn, Rồng ở tâm,
+   * KHÔNG để lại ô cháy. Hai chế độ dùng CHUNG 1 lần phun duy nhất
+   * (fireBreath.uses = 1): dùng chế độ nào thì chế độ còn lại bị khóa.
    */
-  mode?: 'vung-quanh' | 'duong-thang';
-  /** Chỉ 'phun-lua' chế độ 'duong-thang': vector hướng đơn vị (v0.5: 1 trong 8 hướng — ngang, dọc và chéo). */
-  dir?: Pos;
+  mode?: 'vung-quanh' | 'thap-tu';
 }
 
 /**

@@ -489,3 +489,33 @@ chủ dự án duyệt** rồi mới sang giai đoạn tiếp theo.
       cuộn + nút đóng bấm được. Ảnh: v052-start-1366x600.png,
       v052-book-1366x600.png, v052-drawer-1366x600.png.
 - [x] VERSION/package/lock/rules.json → 0.5.2; CHANGELOG [0.5.2].
+
+## v0.6.0 — Thiết kế lại Thương Long + Rồng (chốt Nguyen 2026-12-08)
+
+- [x] Thương Long: GIỮ NGUYÊN vùng diệt + dâng nước + giá 16🔮/tồn tại 6;
+      THÊM trượt chéo không giới hạn trong nước (chặn bởi quân trong nước)
+      + ăn tối đa 1 quân/lượt (đáp ăn trong nước hoặc ĐỚP quân địch trên
+      ô bờ tiếp giáp 8 hướng với ô nước đứng cuối; action `move` thêm
+      trường tùy chọn `endAt`, protocol online không đổi type).
+- [x] Rồng: lửa 2 chế độ CHỌN 1 — Đốt xung quanh (giữ nguyên + ô cháy) /
+      Thập tự hủy diệt (dải 3 ô dọc + ngang suốt bàn, Rồng ở tâm, quét cả
+      đồng minh + thần thú, trừ bảo vệ tuyệt đối, KHÔNG ô cháy); tổng lần
+      phun 2 → 1 (fireBreath.uses), khóa chéo; bỏ chế độ Đường thẳng.
+- [x] Bot: đớp bờ khi ăn được; thập tự khi hiệu quả ròng tốt (qua negamax
+      + lượng giá chất liệu như cũ, không thêm heuristic riêng).
+- [x] UI: highlight Thương Long gồm ô trượt chéo trong nước + ô bờ ăn
+      được (đúng cả góc Đỏ lật 180°); thanh chọn chế độ lửa đủ 2 lựa
+      chọn + ghi rõ khóa chéo; cẩm nang/drawer cập nhật 2 mục.
+- [x] Test: 325/325 PASS (mới: tests/v060.test.ts 17 test; cập nhật D1/
+      D1b/D3 legends.test.ts, B1 v050.test.ts, UI lửa game-legends +
+      v050-ui); typecheck chính + worker sạch; build PASS.
+- [x] Kiểm chứng trình duyệt thật (Playwright, build local): ảnh
+      v060-mosasaur-highlights.png (ô sáng đúng 2,4 · 2,6 · 0,5 · 3,4),
+      v060-dragon-fire-choice.png (đủ 2 chế độ + dòng khóa chéo).
+- [x] Selfplay 40 ván (Dễ Xanh vs Khó Đỏ, think 150ms): Thương Long
+      được gọi 49 lần (1,23/ván), 29 nước đi — 22 lần đớp bờ; Rồng chỉ
+      được gọi 1 lần trong 40 ván (bot hiếm khi tích đủ 25🔮 trong tầm
+      nhìn tìm kiếm) nên chưa có dữ liệu dùng lửa thập tự từ selfplay —
+      hành vi thập tự đã phủ bằng test engine/UI + test bot chọn thập tự
+      ở thế cờ hiệu quả ròng cao.
+- [x] VERSION/package/lock/rules.json → 0.6.0; CHANGELOG [0.6.0].

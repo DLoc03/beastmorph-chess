@@ -2,6 +2,54 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.6.0] — 2026-12-08
+
+**Thiết kế lại kỹ năng Thương Long + Rồng (chốt Nguyen 2026-12-08):**
+
+1. **Thương Long — giữ cơ chế cũ, THÊM di chuyển + đớp bờ (buff có chủ
+   đích):** lý do anh nêu — thống kê thực tế cho thấy khi có Thương Long,
+   người chơi né sông nên nó gần như không được dùng. GIỮ NGUYÊN 100%:
+   vùng diệt (dâng nước + tiêu diệt bất kỳ quân nào di chuyển xuống sông /
+   đứng trong nhánh sông của nó), dâng nước 1 lần, giá 16🔮, tồn tại 6,
+   cách triệu hồi. THÊM:
+   - **Di chuyển:** trượt CHÉO THẲNG không giới hạn ô, chỉ trong vùng
+     nước (sông chưa đóng băng + ô nước dâng); không lên bờ; bị quân
+     đứng trong nước chặn như quân trượt thường.
+   - **Đớp mồi:** tối đa 1 quân địch mỗi lượt như một phần của nước đi —
+     đáp xuống ô nước có quân địch, hoặc từ ô nước đứng cuối ĐỚP quân
+     địch trên ô ĐẤT tiếp giáp (8 hướng) với ô nước đó (nó vẫn ở dưới
+     nước). Ăn chủ động vẫn bị BẢO VỆ TUYỆT ĐỐI chặn như mọi thần thú.
+     Khi nhiều ô nước cùng đớp được một quân, ô đứng cần ít bước trượt
+     nhất thắng (tất định, client/server khớp nhau).
+   - Vùng diệt tính theo vị trí hiện tại: nó bơi đi nơi khác trong nhánh
+     thì vùng diệt vẫn là cả nhánh đó + ô nước dâng của nó.
+2. **Rồng — lửa thành 2 CHẾ ĐỘ CHỌN 1, khóa chéo:** mỗi lần triệu hồi
+   Rồng chỉ dùng lửa ĐÚNG 1 LẦN (fireBreath.uses 2 → 1); dùng chế độ nào
+   thì chế độ còn lại bị khóa:
+   - **Đốt xung quanh (giữ nguyên):** thiêu 8 ô kề + ô cháy kéo dài như cũ.
+   - **Thập tự hủy diệt (MỚI, thay chế độ Đường thẳng của v0.2.1–v0.5):**
+     cột dọc rộng 3 ô + hàng ngang rộng 3 ô chạy SUỐT toàn bàn, Rồng ở
+     tâm; quét sạch MỌI quân trong hai dải — kể cả đồng minh và thần thú
+     khác — trừ chính Rồng và trừ quân được BẢO VỆ TUYỆT ĐỐI (hào quang
+     Rùa / bảo hộ Phượng); KHÔNG để lại ô cháy. Lửa thập tự vẫn phá băng
+     như mọi lửa Rồng.
+   - Bay 3 ô, giá 25🔮, tồn tại 5: giữ nguyên. Thanh kỹ năng hiện 2 lựa
+     chọn với nhãn rõ ràng + dòng ghi chú khóa chéo.
+3. **Kỹ thuật:** nước đớp bờ dùng lại action `move` với trường tùy chọn
+   mới `endAt` (ô nước đứng cuối; `to` = ô bờ của nạn nhân) — protocol
+   online không đổi type, server đối chiếu nguyên hành động với
+   legalActions như cũ. Bot dùng được cả hai khả năng mới qua tìm kiếm
+   (đớp bờ khi ăn được; thập tự khi hiệu quả ròng tốt).
+4. **Cẩm nang + drawer** cập nhật mục Thương Long (thêm Di chuyển + Đớp
+   mồi) và mục Rồng (2 chế độ chọn 1, khóa chéo, thập tự).
+5. **Kiểm chứng:** 325/325 test PASS (thêm `tests/v060.test.ts` 17 test;
+   cập nhật các test mã hóa luật cũ: D1/D1b/D3 ở legends.test.ts, B1 ở
+   v050.test.ts, UI lửa ở game-legends.test.ts + v050-ui.test.ts);
+   typecheck chính + worker sạch; build PASS; kiểm chứng trình duyệt
+   thật trên bản build local (highlight Thương Long gồm ô trượt chéo
+   trong nước + ô bờ ăn được ở cả hai góc nhìn ghế; thanh chọn chế độ
+   lửa đủ 2 lựa chọn) + selfplay bot-vs-bot 40 ván.
+
 ## [0.5.2] — 2026-12-05
 
 **Vá lỗi dialog bị header che + QUY ƯỚC ĐỨNG về chiều cao dialog:**

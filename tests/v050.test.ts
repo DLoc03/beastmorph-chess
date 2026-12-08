@@ -3,7 +3,8 @@
 //  A1: bẫy địch chặn hình trượt vô hạn (đáp + băng qua, cả hai phe; Pháo đi
 //      thường bị chặn nhưng ĐƯỜNG ĂN của Pháo không đổi; quân bước/nhảy
 //      không chịu A1).
-//  B1: Rồng phun lửa đường thẳng 8 hướng (thêm chéo), dài 5 ô, 2 lần dùng.
+//  B1: Rồng phun lửa (v0.5: đường thẳng 8 hướng/5 ô/2 lần — v0.6 thay bằng
+//      thập tự hủy diệt + khóa chéo 1 lần, xem khối B1 → v0.6 ở dưới).
 //  B3: Kim rút khỏi roster nhưng luật Kim (legacy) vẫn sinh + áp được.
 //  C1–C4: Vua / Tượng tướng (chặn điểm + biên nửa bàn) / Sĩ (biên nửa bàn) /
 //      Hương Xa (hướng tiến hai phe + A1) / Alfil (nhảy qua quân).
@@ -176,19 +177,20 @@ describe('A1 — bẫy chặn quân trượt (v0.5)', () => {
 });
 
 // ============================================================
-// B1 — Rồng gói A+B: 8 hướng, dài 5, 2 lần
+// B1 — Rồng phun lửa: v0.5 là gói A+B (đường thẳng 8 hướng / 5 ô / 2 lần);
+// v0.6 THAY BẰNG thập tự hủy diệt + khóa chéo 1 lần (chốt Nguyen 2026-12-08).
+// Hai test dưới ghi lại đúng điểm thay đổi đó.
 // ============================================================
-describe('B1 — Rồng phun lửa v0.5 (8 hướng / 5 ô / 2 lần)', () => {
-  it('phun CHÉO: thiêu đúng đường chéo 5 ô, quân ngoài đường chéo sống', () => {
+describe('B1 → v0.6 — Rồng: bỏ đường thẳng, thay thập tự + khóa chéo', () => {
+  it('đường chéo cũ KHÔNG còn bị thiêu trọn: chỉ ô lọt vào dải thập tự mới chết', () => {
     const s = lstate(
       [
         ...SPARE,
-        ['meo', 'o', 4, 5], // chéo ô 1
-        ['cho', 'o', 5, 4], // chéo ô 2
-        ['voi', 'o', 6, 3], // chéo ô 3
-        ['ho', 'o', 7, 2], // chéo ô 4
-        ['bao', 'o', 8, 1], // chéo ô 5
-        ['soi', 'o', 4, 6], // thẳng kề — KHÔNG thuộc đường chéo, sống
+        ['meo', 'o', 4, 5], // trong dải dọc của Rồng (3,6): cột 2–4 → chết
+        ['cho', 'o', 5, 4], // trên đường chéo cũ nhưng NGOÀI thập tự → sống
+        ['voi', 'o', 6, 3], // ngoài thập tự → sống (SPARE còn Voi m ở (0,10))
+        ['bao', 'o', 8, 1], // ngoài thập tự → sống
+        ['soi', 'o', 4, 6], // trong dải ngang (hàng 5–7) → chết
       ],
       [['rong', 'm', 3, 6]],
       'm',
@@ -197,20 +199,18 @@ describe('B1 — Rồng phun lửa v0.5 (8 hướng / 5 ô / 2 lần)', () => {
       type: 'skill',
       at: { c: 3, r: 6 },
       skill: 'phun-lua',
-      mode: 'duong-thang',
-      dir: { c: 1, r: -1 },
+      mode: 'thap-tu',
     });
-    // Cả 5 ô trên đường chéo đều bị thiêu (kiểm theo TỌA ĐỘ — SPARE có Voi Đỏ khác ở (8,0))
-    for (const [c, r] of [[4, 5], [5, 4], [6, 3], [7, 2], [8, 1]] as const) {
-      expect(pieceAt(s2, c, r)).toBeUndefined();
-    }
-    expect(s2.pieces.some((p) => p.slug === 'soi')).toBe(true);
-    // Ô cháy kéo dài nằm dọc đường chéo đã phun
-    expect(s2.burning.some((b) => b.c === 5 && b.r === 4)).toBe(true);
-    expect(s2.burning.some((b) => b.c === 8 && b.r === 1)).toBe(true);
+    expect(pieceAt(s2, 4, 5)).toBeUndefined();
+    expect(pieceAt(s2, 4, 6)).toBeUndefined();
+    expect(s2.pieces.some((p) => p.slug === 'cho')).toBe(true);
+    expect(pieceAt(s2, 6, 3)).not.toBeUndefined();
+    expect(s2.pieces.some((p) => p.slug === 'bao')).toBe(true);
+    // Thập tự không để ô cháy (đường thẳng cũ có)
+    expect(s2.burning).toEqual([]);
   });
 
-  it('phun 2 lần trong cùng một ván: sau lần 1 vẫn còn hành động phun', () => {
+  it('khóa chéo: dùng 1 lần (bất kỳ chế độ nào) là hết lửa — không còn lần 2 như v0.5', () => {
     const s = lstate(SPARE, [['rong', 'm', 4, 5]], 'm');
     const s2 = applyAction(s, {
       type: 'skill',
@@ -220,7 +220,7 @@ describe('B1 — Rồng phun lửa v0.5 (8 hướng / 5 ô / 2 lần)', () => {
     });
     const rong = piece(s2, 4, 5);
     expect(rong.skillsUsed?.['phun-lua']).toBe(1);
-    expect(skillActionsFor(s2, rong).some((a) => a.skill === 'phun-lua')).toBe(true);
+    expect(skillActionsFor(s2, rong).some((a) => a.skill === 'phun-lua')).toBe(false);
   });
 });
 
