@@ -25,14 +25,23 @@ const COLS: Record<Side, [number, number, number]> = {
   o: [255, 50, 66],
 };
 
-/** Bảng căn tiếng gầm (port nguyên từ reference): pk = giây đỉnh tiếng, g = hệ số âm lượng. */
-const ROAR: Record<string, { pk: number; g: number }> = {
+/** Bảng căn tiếng gầm: pk = giây đỉnh tiếng (đỉnh rơi đúng mốc va chạm
+ *  1360ms của vũ đạo thường), g = hệ số âm lượng cân theo RMS/đỉnh file.
+ *  6 con gốc port từ reference; 4 con mới dùng file Nguyen cấp 2026-12-14
+ *  (đo pk/gain bằng ffmpeg: nguu-loc 4,30s đỉnh 2,50s; lac-viet 1,87s
+ *  đỉnh 0,65s tiếng nhỏ nên gain 1,8; ho-ly 3,12s đỉnh đầu 0,65s tiếng lớn
+ *  nên gain 0,75; dia-long 4,69s đỉnh 0,35s). `file` khi tên file khác slug. */
+const ROAR: Record<string, { pk: number; g: number; file?: string }> = {
   rong: { pk: 1.71, g: 1.3 },
   'phuong-hoang': { pk: 0.07, g: 1.0 },
   't-rex': { pk: 2.56, g: 0.85 },
   'rua-co-dai': { pk: 1.65, g: 0.9 },
   'thuong-long': { pk: 1.49, g: 3.0 },
   'ma-mut-bang': { pk: 1.24, g: 0.7 },
+  'nguu-loc': { pk: 2.5, g: 0.9 },
+  'chim-lac-viet': { pk: 0.65, g: 1.8, file: 'lac-viet' },
+  'ho-ly': { pk: 0.65, g: 0.75 },
+  'dia-long': { pk: 0.35, g: 1.35 },
 };
 const IMPACT_MS = 1360; // thời điểm va chạm trong cảnh triệu hồi (như reference)
 
@@ -52,7 +61,7 @@ export interface SummonFx {
   skip: () => void;
   /** Quay chậm (dev, như reference): TS = 0.35 khi bật. */
   setSlowMo: (on: boolean) => void;
-  /** Tải trước 6 file tiếng gầm bằng Web Audio. */
+  /** Tải trước file tiếng gầm (10 thần thú) + file Đế Giang bằng Web Audio. */
   preload: () => Promise<void>;
   isRunning: () => boolean;
 }
@@ -181,17 +190,28 @@ export function createSummonFx(deps: {
     } catch {
       return;
     }
-    await Promise.all(
-      Object.keys(ROAR).map(async (k) => {
-        if (BUF[k]) return;
-        try {
-          const r = await fetch(`assets/sounds/${k}.mp3`);
-          BUF[k] = await a.decodeAudioData(await r.arrayBuffer());
-        } catch {
-          /* thiếu file — bỏ qua loài đó */
-        }
-      }),
-    );
+    const jobs = Object.keys(ROAR).map(async (k) => {
+      if (BUF[k]) return;
+      try {
+        const r = await fetch(`assets/sounds/${ROAR[k]!.file ?? k}.mp3`);
+        BUF[k] = await a.decodeAudioData(await r.arrayBuffer());
+      } catch {
+        /* thiếu file — bỏ qua loài đó */
+      }
+    });
+    if (CHAOS_SOUND_FILE && !BUF['de-giang']) {
+      jobs.push(
+        (async () => {
+          try {
+            const r = await fetch(CHAOS_SOUND_FILE);
+            BUF['de-giang'] = await a.decodeAudioData(await r.arrayBuffer());
+          } catch {
+            /* thiếu file — âm tổng hợp vẫn chạy */
+          }
+        })(),
+      );
+    }
+    await Promise.all(jobs);
   }
   function roar(slug: string): void {
     if (!deps.soundOn() || !BUF[slug]) return;
@@ -214,12 +234,16 @@ export function createSummonFx(deps: {
   // va chạm sâu → chuông trầm ngân dài. Mọi lớp đi qua một master gain để
   // bấm bỏ qua/tắt tiếng là im ngay.
   //
-  // ĐIỂM MÓC FILE ÂM THANH (Nguyen sẽ tự gắn sound): đặt file vào
-  // public/assets/sounds/ rồi điền đường dẫn vào CHAOS_SOUND_FILE bên dưới
-  // (ví dụ 'assets/sounds/de-giang.mp3'). Khi có file, cảnh chào sân phát
-  // file đó THAY cho toàn bộ lớp âm tổng hợp (charge/impact/bell/ping);
-  // để null thì giữ âm tổng hợp WebAudio như hiện tại.
-  const CHAOS_SOUND_FILE: string | null = null;
+  // File âm thanh Đế Giang do Nguyen cấp (2026-12-14): lớp âm CHÍNH của
+  // cảnh chào sân; các lớp tổng hợp bên dưới (trầm swell, va chạm, chuông
+  // lệch, ping bảy khiếu) giữ vai trò lớp trầm/glitch PHỤ underneath.
+  // File dài 3,20s, đỉnh năng lượng ở 1,65s, RMS cao (0,44) nên gain 0,55;
+  // phát trễ 0,28s để đỉnh rơi đúng mốc va chạm giáng lâm ~1,93s.
+  // Đổi file khác: thay file trong public/assets/sounds/ và sửa hai hằng
+  // CHAOS_SOUND_FILE / CHAOS_SOUND_PEAK_S cho khớp đỉnh của file mới.
+  const CHAOS_SOUND_FILE: string | null = 'assets/sounds/de-giang.mp3';
+  const CHAOS_SOUND_PEAK_S = 1.65;
+  const CHAOS_IMPACT_S = 1.93;
   let chaosGain: GainNode | null = null;
   let chaosFileSrc: AudioBufferSourceNode | null = null;
   function chaosMaster(): GainNode {
@@ -246,29 +270,35 @@ export function createSummonFx(deps: {
     }
     chaosGain = null;
   }
-  /** Phát file âm thanh riêng của Đế Giang nếu Nguyen đã gắn (xem CHAOS_SOUND_FILE). */
-  async function playChaosSoundFile(): Promise<boolean> {
+  /** Phát file âm thanh Đế Giang (lớp chính), đỉnh căn vào mốc va chạm. */
+  async function playChaosSoundFile(delayS = 0): Promise<boolean> {
     if (!CHAOS_SOUND_FILE || !deps.soundOn()) return false;
     try {
       const a = ac();
       if (a.state === 'suspended') void a.resume();
-      const r = await fetch(CHAOS_SOUND_FILE);
-      const buf = await a.decodeAudioData(await r.arrayBuffer());
+      let buf = BUF['de-giang'];
+      if (!buf) {
+        const r = await fetch(CHAOS_SOUND_FILE);
+        buf = await a.decodeAudioData(await r.arrayBuffer());
+        BUF['de-giang'] = buf;
+      }
       const srcNode = a.createBufferSource();
+      const g = a.createGain();
+      g.gain.value = 0.55;
       srcNode.buffer = buf;
       srcNode.playbackRate.value = TS;
-      srcNode.connect(chaosMaster());
-      srcNode.start();
+      srcNode.connect(g).connect(chaosMaster());
+      srcNode.start(a.currentTime + delayS / TS);
       chaosFileSrc = srcNode;
       return true;
     } catch {
-      return false; // thiếu file/hỏng → quay về âm tổng hợp
+      return false; // thiếu file/hỏng → chỉ còn lớp tổng hợp phụ
     }
   }
   /** Chặng tụ lực: sub swell rất trầm + saw lệch tông rung méo + gió xoáy
    *  + lớp nhiễu trầm và tiếng rít lệch — nặng và bất an. */
   function playChaosCharge(): void {
-    if (!deps.soundOn() || CHAOS_SOUND_FILE) return;
+    if (!deps.soundOn()) return;
     try {
       const a = ac();
       if (a.state === 'suspended') void a.resume();
@@ -353,7 +383,7 @@ export function createSummonFx(deps: {
   }
   /** Va chạm giáng lâm: sâu, dài, kèm partial kim loại lệch tông và glitch trầm. */
   function playChaosImpact(): void {
-    if (!deps.soundOn() || CHAOS_SOUND_FILE) return;
+    if (!deps.soundOn()) return;
     try {
       const a = ac();
       if (a.state === 'suspended') void a.resume();
@@ -423,7 +453,7 @@ export function createSummonFx(deps: {
   /** Âm trầm chính lúc sóng xung kích lan: partial thấp lệch tông rõ,
    *  thêm rumble nhiễu và rít trầm — ngân như kim loại nứt, không ngân đẹp. */
   function playChaosBell(reduced = false): void {
-    if (!deps.soundOn() || CHAOS_SOUND_FILE) return;
+    if (!deps.soundOn()) return;
     try {
       const a = ac();
       if (a.state === 'suspended') void a.resume();
@@ -470,7 +500,7 @@ export function createSummonFx(deps: {
   }
   /** Tiếng điểm sáng bảy khiếu: nốt lệch tông, thứ tự cao thấp rối loạn. */
   function playOrificePing(i: number): void {
-    if (!deps.soundOn() || CHAOS_SOUND_FILE) return;
+    if (!deps.soundOn()) return;
     try {
       const a = ac();
       if (a.state === 'suspended') void a.resume();
@@ -1007,9 +1037,8 @@ export function createSummonFx(deps: {
     if (reduced) {
       place();
       placed = true;
-      void playChaosSoundFile().then((played) => {
-        if (!played && alive()) playChaosBell(true);
-      });
+      void playChaosSoundFile(0);
+      playChaosBell(true);
       if (banner) {
         A(banner, [{ opacity: '0' }, { opacity: '1' }], {
           duration: 180,
@@ -1034,8 +1063,8 @@ export function createSummonFx(deps: {
     startLoop();
     document.body.classList.add('chaos-on');
     board.style.setProperty('--pwc', '140,45,60');
-    // File âm thanh riêng (nếu Nguyen đã gắn) thay toàn bộ lớp tổng hợp.
-    void playChaosSoundFile();
+    // File của Nguyen là lớp chính, đỉnh căn vào mốc va chạm 1,93s.
+    void playChaosSoundFile(Math.max(0, CHAOS_IMPACT_S - CHAOS_SOUND_PEAK_S));
 
     // Glitch xé hình: dải ngang dịch khối + đảo sắc thoáng chốc, nổ ở những
     // thời điểm lệch nhịp suốt cảnh (kèm méo bàn nhẹ).

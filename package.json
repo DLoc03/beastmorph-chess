@@ -24,7 +24,7 @@
     "e2e:online": "vite-node scripts/e2e-online.ts --"
   },
   "type": "module",
-  "version": "0.10.3",
+  "version": "0.10.4",
   "dependencies": {
     "lucide": "^1.87.0"
   }

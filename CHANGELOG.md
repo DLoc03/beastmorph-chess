@@ -2,6 +2,16 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.10.4] — 2026-12-14
+
+**Tiếng gầm riêng cho 5 thần thú mới (file âm thanh do Nguyen cấp):**
+Ngưu Lộc, Chim Lạc Việt, Hồ Ly và Địa Long nay có tiếng gầm riêng căn
+đỉnh vào mốc va chạm của vũ đạo triệu hồi thường như 6 thần thú gốc;
+Đế Giang dùng file riêng làm lớp âm chính của màn Giáng Lâm Hỗn Mang,
+đỉnh tiếng căn vào khoảnh khắc giáng lâm va chạm, các lớp trầm/glitch
+tổng hợp giữ vai trò phụ underneath. Chỉ sửa lớp trình diễn, engine
+không đổi.
+
 ## [0.10.3] — 2026-12-14
 
 **Màn chào sân GIÁNG LÂM HỖN MANG dựng lại theo bản Nguyen duyệt trên
