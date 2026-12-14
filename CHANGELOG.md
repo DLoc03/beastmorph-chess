@@ -2,6 +2,19 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.10.3] — 2026-12-14
+
+**Màn chào sân GIÁNG LÂM HỖN MANG dựng lại theo bản Nguyen duyệt trên
+trang demo:** cảnh triệu hồi Đế Giang dài khoảng 5,2 giây, nặng hơn vũ
+đạo triệu hồi thường — bàn đảo sắc sâu, sương tối ba lớp cuộn loạn
+hướng, ấn chú nứt vỡ, glitch xé hình lệch nhịp, thân ngưng tụ từ khói
+tối ở cỡ lớn với bảy điểm sáng chớp tắt bất ổn, sóng xung kích méo,
+thẻ tên hiện kèm glitch; bảng màu đen khói/tím thẫm/đỏ máu trầm và âm
+trầm lệch tông tổng hợp WebAudio. Bấm bất cứ đâu để bỏ qua,
+reduced-motion chỉ hiện thẻ tên ngắn, cả hai người chơi đều thấy.
+Mười thần thú còn lại giữ nguyên vũ đạo thường. Chỉ sửa lớp trình
+diễn, engine không đổi.
+
 ## [0.10.2] — 2026-12-14
 
 **Hotfix UX thông báo Đế Giang (Nguyen báo khi chơi thử):** mỗi lần
