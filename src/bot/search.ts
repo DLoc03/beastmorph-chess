@@ -17,8 +17,10 @@
 
 import {
   applyAction,
+  botMaxDepthFor,
   denOwnerAt,
   isAbsolutelyProtected,
+  isFullMode,
   legendDef,
   legalActions,
   otherSide,
@@ -90,7 +92,7 @@ function orderScore(state: GameState, a: Action): number {
     case 'move': {
       const mover = pieceAt(state, a.from.c, a.from.r);
       const target = pieceAt(state, a.to.c, a.to.r);
-      if (mover?.kind === 'normal' && denOwnerAt(a.to.c, a.to.r) === foe) {
+      if (mover?.kind === 'normal' && denOwnerAt(a.to.c, a.to.r, state.mode) === foe) {
         return 100_000; // vào hang địch = thắng ngay
       }
       if (target) {
@@ -262,7 +264,7 @@ function rootSearch(state: GameState, maxDepth: number, ctx: SearchCtx): RootRes
 
 /** Các mức đổi ⚡ ứng viên ở nút gốc: 0 + mỗi k mà sau k lần đổi có THÊM loài gọi được. */
 function convertCandidates(state: GameState): number[] {
-  if (state.mode !== 'beastmorph') return [0];
+  if (!isFullMode(state.mode)) return [0];
   const summonSpeciesOf = (s: GameState): Set<string> =>
     new Set(
       legalActions(s)
@@ -309,7 +311,11 @@ export function chooseBotTurn(
   const level = botLevel(levelKey);
   const rng = opts.rng ?? Math.random;
   const randomness = opts.randomness ?? level.randomness;
-  const maxDepth = opts.depth ?? level.depth;
+  // v0.7.0 (PLAN-v070 mục J): độ sâu theo chế độ nằm ở config — Thần Thoại
+  // có trần riêng (modes.than-thoai.botMaxDepth); giới hạn THỜI GIAN
+  // (maxThinkMs, đào sâu lặp) vẫn là chuẩn chính trên bàn lớn.
+  const depthCap = botMaxDepthFor(state.mode);
+  const maxDepth = Math.min(opts.depth ?? level.depth, depthCap ?? Infinity);
   const maxThinkMs = opts.maxThinkMs ?? BOT_MAX_THINK_MS;
 
   const actions = legalActions(state);

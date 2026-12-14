@@ -42,8 +42,10 @@ import {
   SPIRIT_MAX,
   SPIRIT_PASSIVE_PER_TURN,
   SPIRIT_REACTION,
-  COLS,
-  ROWS,
+  boardCols,
+  boardRows,
+  isFullMode,
+  spiritPassiveMultiplier,
   altarOwnerAt,
   captureEnergyGain,
   inBounds,
@@ -101,6 +103,12 @@ interface Draft {
   summonedSpecies: Record<Side, string[]>;
   lostPieces: Record<Side, string[]>;
   pendingRebirths: PendingRebirth[];
+  /**
+   * v0.7.0 (chỉ Thần Thoại): cờ ĐIỂM CHUYỂN trên draft — đặt tại ĐIỂM KIỂM
+   * TRA DUY NHẤT khi thần thú đầu tiên rời bàn (removePiece), transition()
+   * chốt vào state. Hai chế độ còn lại luôn false.
+   */
+  escalated: boolean;
   /** Năng lượng phe hành động đã thực cộng từ nguồn bị trần +3/lượt (đi/ăn). */
   gained: number;
   cappedGainUsed: number;
@@ -138,6 +146,7 @@ function makeDraft(state: GameState): Draft {
       ...p,
       skillsUsed: { ...p.skillsUsed },
     })),
+    escalated: state.escalated ?? false,
     gained: 0,
     cappedGainUsed: 0,
     freshBurn: new Set<string>(),
@@ -160,6 +169,7 @@ function draftAsState(state: GameState, d: Draft): GameState {
     summonedSpecies: d.summonedSpecies,
     lostPieces: d.lostPieces,
     pendingRebirths: d.pendingRebirths,
+    escalated: d.escalated,
   };
 }
 
@@ -233,7 +243,15 @@ function removePiece(d: Draft, piece: PieceState, opts: { lost: boolean }): void
   if (piece.kind === 'normal' && opts.lost) {
     d.lostPieces[piece.side].push(piece.slug);
   }
-  if (piece.kind === 'legend') legendLeave(d, piece);
+  if (piece.kind === 'legend') {
+    // v0.7.0 — ĐIỂM KIỂM TRA DUY NHẤT của ĐIỂM CHUYỂN (PLAN-v070 mục G):
+    // MỌI đường một thần thú rời bàn đều chảy qua removePiece (bị ăn, lửa
+    // Rồng, vùng diệt, đóng băng sông, tan băng, nước rút, nuốt… và hết hạn
+    // ở transition) — thần thú ĐẦU TIÊN rời bàn trong ván Thần Thoại đặt
+    // cờ `escalated`, kể cả khi nó ngã ngay trong hành động triệu hồi nó.
+    if (d.mode === 'than-thoai' && !d.escalated) d.escalated = true;
+    legendLeave(d, piece);
+  }
 }
 
 /**
@@ -256,7 +274,7 @@ function canSurviveWater(piece: PieceState): boolean {
 function meltBranch(d: Draft, branch: RiverBranch): void {
   d.frozen[branch] = false;
   d.frozenBy[branch] = null;
-  const cells = riverCells(branch);
+  const cells = riverCells(branch, d.mode);
   for (const p of [...d.pieces]) {
     if (!cells.some(({ c, r }) => c === p.c && r === p.r)) continue;
     if (canSurviveWater(p)) continue;
@@ -284,7 +302,7 @@ function legendLeave(d: Draft, legend: PieceState): void {
       if (protectedInDraft(d, p)) continue;
       if (!removedCells.includes(posKey(p.c, p.r))) continue;
       const stillWater = d.floods.some((f) => f.cells.includes(posKey(p.c, p.r)));
-      if (!stillWater && terrainAt(p.c, p.r) !== 'song') {
+      if (!stillWater && terrainAt(p.c, p.r, d.mode) !== 'song') {
         removePiece(d, p, { lost: false });
       }
     }
@@ -303,7 +321,7 @@ function captureNormal(d: Draft, target: PieceState, grantEnergy: boolean): void
   const rank = pieceDef(target.slug)?.rank ?? 0;
   const victimSide = target.side;
   removePiece(d, target, { lost: true });
-  if (d.mode !== 'beastmorph') return;
+  if (!isFullMode(d.mode)) return;
   d.energy[victimSide] = Math.min(ENERGY_MAX, d.energy[victimSide] + ENERGY_GAIN_ON_LOSS);
   if (grantEnergy) addCappedEnergy(d, captureEnergyGain(rank));
   if (rank >= SPIRIT_CAPTURE_MIN_RANK) {
@@ -314,7 +332,7 @@ function captureNormal(d: Draft, target: PieceState, grantEnergy: boolean): void
 /** Sau khi thần thú đáp xuống ô mới: vào bẫy địch → trói 1 lượt của chủ (GDD §6.3). */
 function afterLegendArrives(d: Draft, legend: PieceState): void {
   if (!d.pieces.some((p) => p.id === legend.id)) return;
-  const trapOwner = trapOwnerAt(legend.c, legend.r);
+  const trapOwner = trapOwnerAt(legend.c, legend.r, d.mode);
   if (trapOwner && trapOwner !== legend.side) {
     d.newlyRooted.push(legend.id);
   }
@@ -365,14 +383,19 @@ function transition(
   // vì thần thú hết hạn cùng lượt (bài học bug A1).
   applyMosasaurZones(state, d);
 
-  // Cuối lượt (bước 5): trừ 1 lượt tồn tại cho bá chủ của phe vừa đi —
+  // Cuối lượt (bước 5): trừ 1 lượt tồn tại cho MỌI bá chủ của phe vừa đi —
   // trừ khi nó vừa xuất hiện trong chính hành động này (lifetimeStartsNextOwnTurn).
   // v0.2: ăn quân KHÔNG còn trừ tồn tại — chỉ trừ ở đây, sau khi nước ăn đã chốt.
-  const actorLegend = d.pieces.find((p) => p.kind === 'legend' && p.side === actor);
-  if (actorLegend && actorLegend.summonedPly !== state.ply) {
-    actorLegend.lifetimeLeft = (actorLegend.lifetimeLeft ?? 0) - 1;
-    if (actorLegend.lifetimeLeft <= 0) {
-      removePiece(d, actorLegend, { lost: false });
+  // v0.7.0: Thần Thoại sau điểm chuyển có thể có 2 thần thú/phe — cả hai cùng
+  // đếm ngược (trước đây vòng này chỉ trừ con ĐẦU TIÊN tìm thấy, đúng vì giới
+  // hạn cũ là 1/phe). Hết hạn ở đây cũng là một đường rời bàn → removePiece
+  // đặt cờ điểm chuyển như mọi đường khác.
+  for (const legend of [...d.pieces]) {
+    if (legend.kind !== 'legend' || legend.side !== actor) continue;
+    if (legend.summonedPly === state.ply) continue;
+    legend.lifetimeLeft = (legend.lifetimeLeft ?? 0) - 1;
+    if (legend.lifetimeLeft <= 0) {
+      removePiece(d, legend, { lost: false });
     }
   }
 
@@ -433,6 +456,10 @@ function transition(
     lostPieces: d.lostPieces,
     pendingRebirths: d.pendingRebirths,
     energyGainedThisTurn: d.gained,
+    // v0.7.0: chốt cờ điểm chuyển — escalatedPly ghi ply của state MỚI khi
+    // cờ vừa được đặt trong hành động này (giữ nguyên nếu đã đặt từ trước).
+    escalated: d.escalated,
+    escalatedPly: state.escalatedPly ?? (d.escalated ? state.ply + 1 : null),
     turn: nextSide,
     turnsPlayed: {
       ...state.turnsPlayed,
@@ -443,10 +470,16 @@ function transition(
   };
 
   // Đầu lượt của phe kế tiếp (bước 1 của §7): linh khí thụ động +1.
-  if (next.mode === 'beastmorph') {
+  // v0.7.0 (PLAN-v070 mục G): ở Thần Thoại SAU điểm chuyển, khoản thụ động
+  // này được NHÂN ĐÔI cho cả hai phe — khoản đầu tiên cộng sau thời điểm cờ
+  // đặt đã nhân đôi (cờ đã chốt vào `next.escalated` ở trên). CHỈ nguồn thụ
+  // động nhân đôi; mọi nguồn chủ động giữ nguyên giá trị.
+  if (isFullMode(next.mode)) {
+    const passive =
+      SPIRIT_PASSIVE_PER_TURN * spiritPassiveMultiplier(next.mode, next.escalated);
     next.spirit = {
       ...next.spirit,
-      [nextSide]: Math.min(SPIRIT_MAX, next.spirit[nextSide] + SPIRIT_PASSIVE_PER_TURN),
+      [nextSide]: Math.min(SPIRIT_MAX, next.spirit[nextSide] + passive),
     };
   }
 
@@ -575,7 +608,7 @@ function applyMove(state: GameState, action: MoveAction): GameState {
   // ——— Quân thường ———
   if (target) {
     captureNormal(d, target, true);
-  } else if (state.mode === 'beastmorph') {
+  } else if (isFullMode(state.mode)) {
     addCappedEnergy(d, ENERGY_GAIN_MOVE);
   }
   dp.c = action.to.c;
@@ -585,7 +618,7 @@ function applyMove(state: GameState, action: MoveAction): GameState {
 }
 
 function applyTransform(state: GameState, action: TransformAction): GameState {
-  if (state.mode !== 'beastmorph') {
+  if (!isFullMode(state.mode)) {
     throw new Error('Chế độ Cổ điển không có biến hình.');
   }
   // v0.5: chấp cả tier LEGACY (Kim) để ván đang dở không vỡ — nhưng legalActions
@@ -644,8 +677,8 @@ function applyTransform(state: GameState, action: TransformAction): GameState {
 
 /** Quân `piece` có bị ĐẨY vào ô (c, r) được không (đẩy của Rùa khi xuất hiện — đọc trên draft). */
 function canBePushedInto(state: GameState, d: Draft, piece: PieceState, c: number, r: number): boolean {
-  if (!inBounds(c, r)) return false;
-  if (terrainAt(c, r) === 'hang') return false; // không đẩy vào hang
+  if (!inBounds(c, r, state.mode)) return false;
+  if (terrainAt(c, r, state.mode) === 'hang') return false; // không đẩy vào hang
   if (draftPieceAt(d, c, r)) return false;
   const st = draftAsState(state, d);
   if (isWaterCell(st, c, r)) {
@@ -673,7 +706,7 @@ function turtleSummonPush(state: GameState, d: Draft, turtle: PieceState): void 
     const ray: PieceState[] = [];
     let c = turtle.c + dc;
     let r = turtle.r + dr;
-    while (inBounds(c, r)) {
+    while (inBounds(c, r, state.mode)) {
       const p = draftPieceAt(d, c, r);
       if (!p) break;
       if (p.side === turtle.side) break; // v0.3: quân mình không bị đẩy — vật cản
@@ -692,7 +725,7 @@ function turtleSummonPush(state: GameState, d: Draft, turtle: PieceState): void 
 }
 
 function applySummon(state: GameState, action: SummonAction): GameState {
-  if (state.mode !== 'beastmorph') {
+  if (!isFullMode(state.mode)) {
     throw new Error('Chế độ Cổ điển không có triệu hồi.');
   }
   const def = legendDef(action.species);
@@ -786,14 +819,14 @@ function applySummon(state: GameState, action: SummonAction): GameState {
 }
 
 function applySacrifice(state: GameState, action: SacrificeAction): GameState {
-  if (state.mode !== 'beastmorph') {
+  if (!isFullMode(state.mode)) {
     throw new Error('Chế độ Cổ điển không có hiến tế.');
   }
   const piece = pieceAt(state, action.at.c, action.at.r);
   if (!piece || piece.side !== state.turn || piece.kind !== 'normal') {
     throw new Error('Chỉ hiến tế được quân thường của mình.');
   }
-  if (altarOwnerAt(piece.c, piece.r) !== piece.side) {
+  if (altarOwnerAt(piece.c, piece.r, state.mode) !== piece.side) {
     throw new Error('Quân hiến tế phải đang đứng trên tế đàn của mình.');
   }
   if (isImmobilized(state, piece)) {
@@ -809,7 +842,7 @@ function applySacrifice(state: GameState, action: SacrificeAction): GameState {
 
 function applyConvert(state: GameState, action: ConvertAction): GameState {
   void action;
-  if (state.mode !== 'beastmorph') {
+  if (!isFullMode(state.mode)) {
     throw new Error('Chế độ Cổ điển không có đổi năng lượng.');
   }
   const side = state.turn;
@@ -831,7 +864,7 @@ function applyConvert(state: GameState, action: ConvertAction): GameState {
 }
 
 function applySkill(state: GameState, action: SkillAction): GameState {
-  if (state.mode !== 'beastmorph') {
+  if (!isFullMode(state.mode)) {
     throw new Error('Chế độ Cổ điển không có kỹ năng bá chủ.');
   }
   const legend = pieceAt(state, action.at.c, action.at.r);
@@ -879,18 +912,18 @@ function applySkill(state: GameState, action: SkillAction): GameState {
         const width = legendDetailNumber('rong', 'fireBreath', 'crossWidth') ?? 3;
         const half = Math.floor(width / 2);
         const push = (c: number, r: number): void => {
-          if (!inBounds(c, r)) return;
+          if (!inBounds(c, r, state.mode)) return;
           if (c === legend.c && r === legend.r) return; // ô của chính Rồng
           fireCells.push({ c, r });
         };
         if (action.dir === 'ngang') {
           for (let dr = -half; dr <= half; dr++) {
-            for (let c = 0; c < COLS; c++) push(c, legend.r + dr);
+            for (let c = 0; c < boardCols(state.mode); c++) push(c, legend.r + dr);
           }
         } else {
           // dir 'doc' (legal check đã đảm bảo dir hợp lệ khi mode là duong-thang)
           for (let dc = -half; dc <= half; dc++) {
-            for (let r = 0; r < ROWS; r++) push(legend.c + dc, r);
+            for (let r = 0; r < boardRows(state.mode); r++) push(legend.c + dc, r);
           }
         }
       } else {
@@ -899,7 +932,7 @@ function applySkill(state: GameState, action: SkillAction): GameState {
             if (dc === 0 && dr === 0) continue;
             const c = legend.c + dc;
             const r = legend.r + dr;
-            if (inBounds(c, r)) fireCells.push({ c, r });
+            if (inBounds(c, r, state.mode)) fireCells.push({ c, r });
           }
         }
       }
@@ -914,8 +947,8 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       // nhánh đó (kèm hệ quả tan băng: quân không biết bơi đứng trên băng bị loại).
       const melted = new Set<RiverBranch>();
       for (const { c, r } of fireCells) {
-        if (terrainAt(c, r) !== 'song') continue;
-        const branch = riverBranchAt(c, r);
+        if (terrainAt(c, r, state.mode) !== 'song') continue;
+        const branch = riverBranchAt(c, r, state.mode);
         if (branch && d.frozen[branch] && !melted.has(branch)) {
           melted.add(branch);
           meltBranch(d, branch);
@@ -931,7 +964,7 @@ function applySkill(state: GameState, action: SkillAction): GameState {
         const burnTurns = legendDetailNumber('rong', 'fireBreath', 'burnTurns') ?? 2;
         const stNow = draftAsState(state, d);
         for (const { c, r } of fireCells) {
-          if (terrainAt(c, r) === 'song') continue;
+          if (terrainAt(c, r, state.mode) === 'song') continue;
           if (isWaterCell(stNow, c, r)) continue;
           const key = posKey(c, r);
           d.burning = [
@@ -948,13 +981,13 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       const branch = legendBranch(state, legend)!;
       // Các ô ĐẤT kề (8 hướng) với bất kỳ ô sông nào của nhánh → thành nước dâng.
       const cellKeys = new Set<string>();
-      for (const cell of riverCells(branch)) {
+      for (const cell of riverCells(branch, state.mode)) {
         for (let dc = -1; dc <= 1; dc++) {
           for (let dr = -1; dr <= 1; dr++) {
             const c = cell.c + dc;
             const r = cell.r + dr;
-            if (!inBounds(c, r)) continue;
-            const t = terrainAt(c, r);
+            if (!inBounds(c, r, state.mode)) continue;
+            const t = terrainAt(c, r, state.mode);
             if (t === 'song' || t === 'hang') continue;
             if (d.floods.some((f) => f.cells.includes(posKey(c, r)))) continue;
             cellKeys.add(posKey(c, r));
@@ -978,7 +1011,7 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       const branch = action.branch!;
       // TIÊU DIỆT mọi quân đang trên các ô sông của nhánh (cả hai phe, gồm thần
       // thú và Chuột — không ngoại lệ trừ BẢO VỆ TUYỆT ĐỐI), rồi nhánh thành băng.
-      const cells = riverCells(branch);
+      const cells = riverCells(branch, state.mode);
       for (const p of [...d.pieces]) {
         if (!cells.some(({ c, r }) => c === p.c && r === p.r)) continue;
         if (protectedInDraft(d, p)) continue;

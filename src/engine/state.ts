@@ -4,8 +4,11 @@
 import {
   FIRST_PLAYER,
   SPIRIT_PASSIVE_PER_TURN,
+  boardProfile,
+  isFullMode,
   startPosition,
   type RiverBranch,
+  type RulesetMode,
   type Side,
 } from './rules';
 
@@ -18,8 +21,13 @@ export interface Pos {
 
 export const posKey = (c: number, r: number): string => `${c},${r}`;
 
-/** Chế độ luật: 'classic' = chỉ Cờ Thú gốc (GĐ1); 'beastmorph' = đầy đủ (GĐ2+). */
-export type GameMode = 'classic' | 'beastmorph';
+/**
+ * Chế độ luật: 'classic' = chỉ Cờ Thú gốc (GĐ1); 'beastmorph' = đầy đủ (GĐ2+);
+ * 'than-thoai' = Thần Thoại (v0.7.0, PLAN-v070): khung Beastmorph trên bàn
+ * 11×13 + rừng tự nhiên + điểm chuyển thần thú. Chế độ là THAM SỐ của state
+ * để bản online sau này áp dụng lại được.
+ */
+export type GameMode = RulesetMode;
 
 export type WinReason =
   | 'den'
@@ -177,6 +185,23 @@ export interface GameState {
   rooted: readonly string[];
   /** @deprecated v0.1 — v0.2 luôn rỗng (bỏ tái sinh); giữ để UI biên dịch. */
   pendingRebirths: readonly PendingRebirth[];
+  /**
+   * v0.7.0 (chỉ Thần Thoại) — ĐIỂM CHUYỂN thần thú (PLAN-v070 mục G): true từ
+   * khi thần thú ĐẦU TIÊN của ván rời bàn (bị diệt hoặc hết hạn), không bao
+   * giờ tắt lại. Hệ quả: linh khí thụ động ×2 cả hai phe, cổ thần mở khóa,
+   * giới hạn thần thú mỗi phe 1 → 2. Hai chế độ còn lại luôn false.
+   */
+  escalated: boolean;
+  /** `ply` của ván ngay sau hành động đã kích hoạt điểm chuyển; null khi chưa kích hoạt. */
+  escalatedPly: number | null;
+  /**
+   * v0.7.0 (chỉ Thần Thoại) — NGUỒN GỐC từng ô rừng, khóa "c,r" (PLAN-v070
+   * mục E): 'natural' = rừng tự nhiên (địa hình của bàn, có từ đầu ván);
+   * 'legend' = rừng do thần thú tạo (đợt Ngưu Lộc — v0.7.0 chưa có nguồn
+   * này nhưng state đã ghi nguồn gốc ngay từ đầu để đợt sau không phải vá).
+   * Chế độ khác: rỗng.
+   */
+  forestOrigins: Readonly<Record<string, 'natural' | 'legend'>>;
 }
 
 export interface MoveAction {
@@ -302,14 +327,48 @@ export function pieceAt(state: GameState, c: number, r: number): PieceState | un
   return state.pieces.find((p) => p.c === c && p.r === r);
 }
 
-/** Thế khai cuộc từ startPosition_CONFIRM trong rules.json; Xanh (m) đi trước theo firstPlayer. */
+/**
+ * Ô (c, r) có phải ô RỪNG TỰ NHIÊN không (địa hình — PLAN-v070 mục E1).
+ * Chỉ Thần Thoại mới có forestOrigins; hai chế độ còn lại luôn false nên
+ * luật rừng không bao giờ rò sang Classic/Beastmorph.
+ */
+export function isNaturalForest(state: GameState, c: number, r: number): boolean {
+  // `?.` — state nạp từ snapshot cũ (trước v0.7.0) có thể chưa có trường này.
+  return state.forestOrigins?.[posKey(c, r)] === 'natural';
+}
+
+/** Thế khai cuộc từ startPosition trong rules.json (theo chế độ); Xanh (m) đi trước theo firstPlayer. */
 export function createInitialState(mode: GameMode = 'classic'): GameState {
   const pieces: PieceState[] = [];
-  const start = startPosition();
+  const start = startPosition(mode);
   for (const side of ['o', 'm'] as Side[]) {
+    // Thần Thoại có quân TRÙNG LOÀI (Chuột ×2…): id phải duy nhất — bản sao
+    // thứ n (n ≥ 2) mang hậu tố ":n". Cổ điển/Beastmorph không trùng loài
+    // nên id giữ nguyên dạng cũ.
+    const seen = new Map<string, number>();
     for (const [key, slug] of Object.entries(start[side])) {
       const [c, r] = key.split(',').map(Number) as [number, number];
-      pieces.push({ id: `${side}:${slug}`, slug, side, kind: 'normal', c, r });
+      const n = (seen.get(slug) ?? 0) + 1;
+      seen.set(slug, n);
+      pieces.push({
+        id: n === 1 ? `${side}:${slug}` : `${side}:${slug}:${n}`,
+        slug,
+        side,
+        kind: 'normal',
+        c,
+        r,
+      });
+    }
+  }
+  // Rừng tự nhiên của Thần Thoại: suy từ các ô 'R' trong bản đồ của chế độ
+  // (PLAN-v070 mục E — state ghi nguồn gốc rừng ngay từ v0.7.0).
+  const forestOrigins: Record<string, 'natural' | 'legend'> = {};
+  if (mode === 'than-thoai') {
+    const profile = boardProfile(mode);
+    for (let r = 0; r < profile.rows; r++) {
+      for (let c = 0; c < profile.cols; c++) {
+        if (profile.map[r]?.[c] === 'R') forestOrigins[posKey(c, r)] = 'natural';
+      }
     }
   }
   return {
@@ -325,10 +384,9 @@ export function createInitialState(mode: GameMode = 'classic'): GameState {
     energyGainedThisTurn: 0,
     // Linh khí khởi đầu 0; riêng phe đi trước nhận sẵn +1 thụ động của lượt đầu
     // (mọi lượt đều cộng thụ động ở đầu lượt — xem transition trong apply.ts).
-    spirit:
-      mode === 'beastmorph'
-        ? { m: 0, o: 0, [FIRST_PLAYER]: SPIRIT_PASSIVE_PER_TURN }
-        : { m: 0, o: 0 },
+    spirit: isFullMode(mode)
+      ? { m: 0, o: 0, [FIRST_PLAYER]: SPIRIT_PASSIVE_PER_TURN }
+      : { m: 0, o: 0 },
     summonedSpecies: { m: [], o: [] },
     lostPieces: { m: [], o: [] },
     burning: [],
@@ -338,5 +396,8 @@ export function createInitialState(mode: GameMode = 'classic'): GameState {
     frozenTurns: {},
     rooted: [],
     pendingRebirths: [],
+    escalated: false,
+    escalatedPly: null,
+    forestOrigins,
   };
 }

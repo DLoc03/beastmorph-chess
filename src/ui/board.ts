@@ -15,16 +15,17 @@
 // ============================================================
 
 import {
-  BOARD_MAP,
+  boardProfileFor,
   charOfTerrain,
   pieceName,
-  riverBranchOfCol,
-  rowOwner,
-  rules,
-  startPieces,
+  riverBranchOfColIn,
+  rowOwnerOf,
+  startPiecesFor,
+  type BoardConfig,
   type RiverBranch,
   type RowOwner,
   type Side,
+  type UiMode,
 } from './rules';
 import { createPieceDrawer, type PieceDrawer } from './drawer';
 import {
@@ -93,9 +94,9 @@ const terImg = (k: string, side: RowOwner): string => {
 // Ban đầu giống reference: trái đóng băng, phải là nước.
 const riverFrozen: Record<RiverBranch, boolean> = { L: true, R: false };
 
-function riverArt(side: RowOwner, r: number, c: number): string {
-  const branch = riverBranchOfCol(c)!;
-  const def = rules.board.river_branches[branch];
+function riverArt(boardCfg: BoardConfig, side: RowOwner, r: number, c: number): string {
+  const branch = riverBranchOfColIn(boardCfg, c)!;
+  const def = boardCfg.river_branches[branch];
   const dx = c - def.cols[0]!;
   const dy = r - def.rows[0]!;
   if (riverFrozen[branch]) {
@@ -113,25 +114,25 @@ function riverArt(side: RowOwner, r: number, c: number): string {
 }
 
 /** Nhãn rộng "SÔNG" / "SÔNG BĂNG" ở giữa mỗi nhánh, '' nếu ô này không mang nhãn. */
-function riverLabel(r: number, c: number): string {
-  const branch = riverBranchOfCol(c);
+function riverLabel(boardCfg: BoardConfig, r: number, c: number): string {
+  const branch = riverBranchOfColIn(boardCfg, c);
   if (!branch) return '';
-  const def = rules.board.river_branches[branch];
+  const def = boardCfg.river_branches[branch];
   const midRow = def.rows[Math.floor(def.rows.length / 2)]!;
   if (r !== midRow || c !== def.cols[0]) return '';
   return riverFrozen[branch] ? 'SÔNG BĂNG' : 'SÔNG';
 }
 
 /** Vẽ (lại) phần địa hình + nhãn của một ô sông; giữ nguyên quân .tok nếu có. */
-function renderRiverCell(cell: HTMLElement, r: number, c: number): void {
+function renderRiverCell(boardCfg: BoardConfig, cell: HTMLElement, r: number, c: number): void {
   for (const child of [...cell.children]) {
     if (!child.classList.contains('tok')) child.remove();
   }
-  const html = riverArt(rowOwner(r), r, c);
+  const html = riverArt(boardCfg, rowOwnerOf(boardCfg, r), r, c);
   const tok = cell.querySelector(':scope > .tok');
   if (tok) tok.insertAdjacentHTML('beforebegin', html);
   else cell.insertAdjacentHTML('beforeend', html);
-  const lt = riverLabel(r, c);
+  const lt = riverLabel(boardCfg, r, c);
   if (lt) {
     const l = document.createElement('span');
     l.className = 'lbl wide';
@@ -141,14 +142,6 @@ function renderRiverCell(cell: HTMLElement, r: number, c: number): void {
   }
 }
 
-const ART: Record<string, (side: RowOwner, r: number, c: number) => string> = {
-  [CH.song]: (side, r, c) => riverArt(side, r, c),
-  [CH.nui]: (s) => terImg('N', s),
-  [CH.rung]: (s) => terImg('R', s),
-  [CH.hang]: (s) => terImg('H', s) + '<div class="beam"></div>',
-  [CH.teDan]: (s) => terImg('T', s),
-  [CH.bay]: (s) => stack(3, 0, -0.2, 0.78, 0.55, 0.45, 0.2, { dash: true }) + terImg('B', s),
-};
 
 // Cỡ ảnh bá chủ (theo bảng LEG trong reference / UI_SPEC §2 — hằng giao diện, không nằm trong rules.json)
 const LEGEND_SIZES: Record<string, number> = {
@@ -288,6 +281,14 @@ export interface BoardView {
   getViewSide: () => Side;
   /** Gắn (hoặc gỡ, truyền null) hooks điều khiển ván đấu của game.ts (GĐ1). */
   setGameHooks: (hooks: BoardGameHooks | null) => void;
+  /**
+   * v0.7.0: đổi HỒ SƠ BÀN theo chế độ luật — dựng lại toàn bộ lưới ô theo
+   * bản đồ của chế độ (Beastmorph/Cổ điển: 9×11; Thần Thoại: 11×13) và gắn
+   * class 'mythic' lên #board để CSS đổi số cột/cỡ ô. Cùng chế độ thì bỏ qua.
+   */
+  setBoardMode: (mode: UiMode) => void;
+  /** Chế độ bàn hiện tại của view. */
+  getBoardMode: () => UiMode;
   /** Bỏ chọn quân + xóa tô sáng ô đích. */
   clearSelection: () => void;
 }
@@ -397,46 +398,80 @@ export function setRiverFrozen(branch: RiverBranch, frozen: boolean): void {
 }
 
 /** Dựng toàn bộ bàn cờ tĩnh vào phần tử #board có sẵn trong index.html. */
-export function buildBoard(board: HTMLElement): BoardView {
-  const ROWS = rules.board.rows;
-  const COLS = rules.board.cols;
+export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): BoardView {
+  // v0.7.0: hồ sơ bàn theo chế độ (bản đồ/kích thước/sông/đội hình) — đổi
+  // qua setBoardMode khi ván mới thuộc chế độ khác.
+  let boardMode: UiMode = mode;
+  let profile = boardProfileFor(mode);
+  let ROWS = profile.board.rows;
+  let COLS = profile.board.cols;
   const cells: HTMLDivElement[][] = [];
   // v0.4.2: phía góc nhìn hiện tại — 'm' mặc định; setViewSide('o') lật 180°.
   let viewSide: Side = 'm';
+  board.classList.toggle('mythic', mode === 'than-thoai');
 
-  for (let r = 0; r < ROWS; r++) cells[r] = [];
-  // Dựng ô theo THỨ TỰ HIỂN THỊ của góc nhìn hiện tại; mỗi ô vẫn mang tọa
-  // độ thật (dataset + cells[r][c]) — xem displayToReal.
-  for (let dr = 0; dr < ROWS; dr++) {
-    for (let dc = 0; dc < COLS; dc++) {
-      const { r, c } = displayToReal(viewSide, dr, dc, ROWS, COLS);
-      const k = BOARD_MAP[r]![c]!;
-      const owner = rowOwner(r);
-      const el = document.createElement('div');
-      el.className =
-        'cell' +
-        (owner === 'o' ? ' red' : owner === 'n' ? ' midrow' : '') +
-        (r === 0 ? ' top' : '') +
-        (c === 0 ? ' c0' : '') +
-        (k === CH.song ? ' river' : '');
-      el.dataset.r = String(r);
-      el.dataset.c = String(c);
-      if (k === CH.song) {
-        renderRiverCell(el, r, c);
-      } else {
-        if (ART[k]) el.insertAdjacentHTML('beforeend', ART[k](owner, r, c));
-        const lt = LBL[k];
-        if (lt) {
-          const l = document.createElement('span');
-          l.className = 'lbl';
-          l.textContent = lt;
-          el.appendChild(l);
+  // Ảnh địa hình theo ký tự bản đồ — sông cần hồ sơ bàn hiện hành (nhánh sông).
+  const artFor = (k: string, owner: RowOwner, r: number, c: number): string | null => {
+    switch (k) {
+      case CH.song:
+        return riverArt(profile.board, owner, r, c);
+      case CH.nui:
+        return terImg('N', owner);
+      case CH.rung:
+        return terImg('R', owner);
+      case CH.hang:
+        return terImg('H', owner) + '<div class="beam"></div>';
+      case CH.teDan:
+        return terImg('T', owner);
+      case CH.bay:
+        return stack(3, 0, -0.2, 0.78, 0.55, 0.45, 0.2, { dash: true }) + terImg('B', owner);
+      default:
+        return null;
+    }
+  };
+
+  /** Dựng (lại) toàn bộ lưới ô theo hồ sơ hiện hành; ô cũ (nếu có) bị gỡ trước. */
+  function buildGrid(): void {
+    board.querySelectorAll(':scope > .cell').forEach((el) => el.remove());
+    // LƯU Ý: chỉ mutate TẠI CHỖ (không gán mảng mới) — view.cells giữ tham
+    // chiếu tới chính mảng này từ lúc dựng view.
+    cells.length = 0;
+    for (let r = 0; r < ROWS; r++) cells[r] = [];
+    // Dựng ô theo THỨ TỰ HIỂN THỊ của góc nhìn hiện tại; mỗi ô vẫn mang tọa
+    // độ thật (dataset + cells[r][c]) — xem displayToReal.
+    for (let dr = 0; dr < ROWS; dr++) {
+      for (let dc = 0; dc < COLS; dc++) {
+        const { r, c } = displayToReal(viewSide, dr, dc, ROWS, COLS);
+        const k = profile.board.map[r]![c]!;
+        const owner = rowOwnerOf(profile.board, r);
+        const el = document.createElement('div');
+        el.className =
+          'cell' +
+          (owner === 'o' ? ' red' : owner === 'n' ? ' midrow' : '') +
+          (r === 0 ? ' top' : '') +
+          (c === 0 ? ' c0' : '') +
+          (k === CH.song ? ' river' : '');
+        el.dataset.r = String(r);
+        el.dataset.c = String(c);
+        if (k === CH.song) {
+          renderRiverCell(profile.board, el, r, c);
+        } else {
+          const art = artFor(k, owner, r, c);
+          if (art) el.insertAdjacentHTML('beforeend', art);
+          const lt = LBL[k];
+          if (lt) {
+            const l = document.createElement('span');
+            l.className = 'lbl';
+            l.textContent = lt;
+            el.appendChild(l);
+          }
         }
+        board.appendChild(el);
+        cells[r]![c] = el;
       }
-      board.appendChild(el);
-      cells[r]![c] = el;
     }
   }
+  buildGrid();
 
   /**
    * v0.4.2: chỉnh HƯỚNG QUAY MẶT của hình thú theo phía góc nhìn — quân của
@@ -666,7 +701,7 @@ export function buildBoard(board: HTMLElement): BoardView {
       const ov = document.createElement('div');
       ov.className = 'floodov';
       const i = document.createElement('i');
-      i.style.backgroundImage = `url(assets/terrain/song_${rowOwner(f.r)}.png)`;
+      i.style.backgroundImage = `url(assets/terrain/song_${rowOwnerOf(profile.board, f.r)}.png)`;
       ov.appendChild(i);
       cell.appendChild(ov);
     }
@@ -709,7 +744,7 @@ export function buildBoard(board: HTMLElement): BoardView {
 
   // Quân xếp theo thế khai cuộc startPosition_CONFIRM trong rules.json
   syncPiecesInternal(
-    startPieces().map((p) => ({ slug: p.slug, side: p.side, c: p.col, r: p.row })),
+    startPiecesFor(boardMode).map((p) => ({ slug: p.slug, side: p.side, c: p.col, r: p.row })),
   );
 
   const mid = document.createElement('div');
@@ -869,7 +904,7 @@ export function buildBoard(board: HTMLElement): BoardView {
     ] as const) {
       const R = r + dr;
       const C = c + dc;
-      if (R < 0 || R >= ROWS || C < 0 || C >= COLS || BOARD_MAP[R]![C] === CH.nui) continue;
+      if (R < 0 || R >= ROWS || C < 0 || C >= COLS || profile.board.map[R]![C] === CH.nui) continue;
       const t = cells[R]![C]!.querySelector('.tok') as HTMLElement | null;
       if (t && t.dataset.side === side) continue;
       cells[R]![C]!.classList.add('move');
@@ -1383,14 +1418,37 @@ export function buildBoard(board: HTMLElement): BoardView {
       gameHooks = hooks;
       if (!hooks) clearSel();
     },
+
+    // v0.7.0: đổi hồ sơ bàn (Thần Thoại 11×13 ↔ dùng chung 9×11).
+    setBoardMode(next) {
+      if (next === boardMode) return;
+      boardMode = next;
+      profile = boardProfileFor(next);
+      ROWS = profile.board.rows;
+      COLS = profile.board.cols;
+      board.classList.toggle('mythic', next === 'than-thoai');
+      clearSel();
+      buildGrid();
+      board.appendChild(mid); // giữ .mid sau cùng như lúc dựng ban đầu (top 50% giữ nguyên)
+      // Trạng thái sông đóng băng về mặc định; game.ts đồng bộ lại ngay sau.
+      riverFrozen.L = false;
+      riverFrozen.R = false;
+      syncPiecesInternal(
+        startPiecesFor(next).map((p) => ({ slug: p.slug, side: p.side, c: p.col, r: p.row })),
+      );
+    },
+
+    getBoardMode() {
+      return boardMode;
+    },
     clearSelection: clearSel,
     setRiverFrozen(branch, frozen) {
       if (riverFrozen[branch] === frozen) return;
       riverFrozen[branch] = frozen;
-      const def = rules.board.river_branches[branch];
+      const def = profile.board.river_branches[branch];
       for (const r of def.rows) {
         for (const c of def.cols) {
-          renderRiverCell(cells[r]![c]!, r, c);
+          renderRiverCell(profile.board, cells[r]![c]!, r, c);
         }
       }
     },

@@ -20,17 +20,18 @@
 
 import {
   applyAction,
-  COLS,
+  boardProfile,
   createInitialState,
   isAbsolutelyProtected,
   isAuraFrozen,
+  isFullMode,
   isPhoenixGuarded,
   isProtectedByAura,
   isWaterCell,
   legalActions,
   legendDetailNumber,
+  maxLegendsOnBoard,
   pieceAt,
-  ROWS,
   skillUsesLeft,
   reviveCells,
   type Action,
@@ -55,7 +56,7 @@ import {
 } from '../online/client';
 import { sideOfColor, type RoomResult, type StateMessage } from '../online/protocol';
 import { isMobileViewport, type BoardView } from './board';
-import { elementName, pieceName, rules } from './rules';
+import { ancientLegendSlugs, elementName, pieceName, rules } from './rules';
 import { createSummonFx } from './summonfx';
 import { createCustomAudio } from './audio';
 import { createBook, type BookModal } from './book';
@@ -85,6 +86,8 @@ function saveSoundPref(on: boolean): void {
 const REASON_LABEL: Record<WinReason, string> = {
   den: 'Quân thường vào hang đối phương',
   'no-pieces': 'Đối phương hết quân thường',
+  // v0.7.0: ở Thần Thoại, lý do này hiển thị theo đúng tên đường thắng thứ hai
+  // (xem winReasonLabel trong createGame — ghi đè theo chế độ).
   'no-moves': 'Đối phương không còn nước đi hợp lệ',
   'turn-limit': 'Hết giới hạn lượt — tính tổng cấp quân còn lại',
   'pass-draw': 'Hai bên cùng bí nước — hòa sau 6 lượt bỏ qua liên tiếp',
@@ -223,6 +226,26 @@ export function createGame(view: BoardView): GameController {
     }, 2100);
   }
 
+  /**
+   * v0.7.0: banner ĐIỂM CHUYỂN — dùng lại băng rôn giữa bàn của thông báo
+   * biến hình (#tfbanner, đã giới hạn chiều cao + tự ẩn) với nội dung riêng,
+   * hiển thị lâu hơn một chút vì đây là bước ngoặt của cả ván.
+   */
+  function showEscalationBanner(): void {
+    if (!tfbEl || !tfbText) return;
+    tfbText.textContent =
+      'ĐIỂM CHUYỂN — Linh khí ×2 · Mở khóa Cổ Thần · 2 thần thú/phe';
+    tfbEl.hidden = false;
+    tfbEl.classList.remove('show');
+    void (tfbEl as HTMLElement).offsetWidth;
+    tfbEl.classList.add('show');
+    if (tfbTimer) clearTimeout(tfbTimer);
+    tfbTimer = setTimeout(() => {
+      tfbEl.hidden = true;
+      tfbEl.classList.remove('show');
+    }, 3400);
+  }
+
   // ——— Cẩm nang (v0.2): tạo lười ở lần mở đầu tiên ———
   let book: BookModal | null = null;
   function openBook(): void {
@@ -317,6 +340,11 @@ export function createGame(view: BoardView): GameController {
   let legendLpSwallowUntil = 0;
   /** Khóa ván đã phát tiếng thắng/thua (tránh phát lại mỗi lần render). */
   let endSoundKey: string | null = null;
+  /**
+   * v0.7.0 (Thần Thoại): cờ điểm chuyển ĐÃ được thông báo cho người chơi —
+   * banner + dòng nhật ký chỉ hiện MỘT lần khi cờ vừa lật trong ván này.
+   */
+  let seenEscalated = false;
 
   // ——— Người vs Máy (GĐ4): bot cầm Đỏ, suy nghĩ trong Web Worker qua BotClient ———
   const botClient = new BotClient();
@@ -377,7 +405,12 @@ export function createGame(view: BoardView): GameController {
             : `Lượt của ${SIDE_LABEL[state.turn]}`;
     }
     if (modeText) {
-      const modeLabel = state.mode === 'beastmorph' ? 'Beastmorph' : 'Cổ điển';
+      const modeLabel =
+        state.mode === 'than-thoai'
+          ? 'Thần Thoại'
+          : isFullMode(state.mode)
+            ? 'Beastmorph'
+            : 'Cổ điển';
       modeText.textContent =
         opponent === 'bot'
           ? `${modeLabel} · Người vs Máy (${LEVEL_LABEL[botLevel]})`
@@ -390,7 +423,7 @@ export function createGame(view: BoardView): GameController {
   function renderEnergy(): void {
     if (energyPanel) {
       // Chế độ Cổ điển: ẩn hẳn thanh năng lượng/linh khí (luật cổ điển không có)
-      energyPanel.hidden = state.mode !== 'beastmorph';
+      energyPanel.hidden = !isFullMode(state.mode);
     }
     const paint = (bar: HTMLElement | null, num: HTMLElement | null, side: Side): void => {
       const value = state.energy[side];
@@ -418,11 +451,11 @@ export function createGame(view: BoardView): GameController {
     // Chip tài nguyên gọn ở thanh trên: số của phe ĐANG tới lượt
     if (resText) {
       resText.textContent =
-        state.mode === 'beastmorph'
+        isFullMode(state.mode)
           ? `⚡ ${state.energy[state.turn]}/${rules.energy.max} · 🔮 ${state.spirit[state.turn]}/${rules.spirit.max}`
           : 'Luật cổ điển';
     }
-    if (resChip) resChip.classList.toggle('dim', state.mode !== 'beastmorph');
+    if (resChip) resChip.classList.toggle('dim', !isFullMode(state.mode));
   }
 
   function refreshTfBtn(): void {
@@ -430,7 +463,7 @@ export function createGame(view: BoardView): GameController {
     const p = selected ? pieceAt(state, selected.c, selected.r) : undefined;
     const exhaustedSel = p ? state.exhausted.includes(p.id) : false;
     const can =
-      state.mode === 'beastmorph' &&
+      isFullMode(state.mode) &&
       !state.winner &&
       !animating &&
       !botThinking &&
@@ -443,7 +476,7 @@ export function createGame(view: BoardView): GameController {
     tfBtn.classList.toggle('active', tfForm !== null);
     tfBtn.title = exhaustedSel
       ? 'Quân này đang kiệt sức — không đi được ở lượt này'
-      : state.mode !== 'beastmorph'
+      : !isFullMode(state.mode)
         ? 'Biến hình chỉ có ở chế độ Beastmorph'
         : state.energy[state.turn] < MIN_TF_COST
           ? `Cần ít nhất ⚡${MIN_TF_COST} để biến hình`
@@ -463,7 +496,7 @@ export function createGame(view: BoardView): GameController {
     if (!convertBtn) return;
     const cost = rules.spirit.gain.convertEnergyToSpirit.energy;
     const can =
-      state.mode === 'beastmorph' &&
+      isFullMode(state.mode) &&
       !state.winner &&
       !animating &&
       !botThinking &&
@@ -471,7 +504,7 @@ export function createGame(view: BoardView): GameController {
       state.spirit[state.turn] < rules.spirit.max;
     convertBtn.disabled = !can;
     convertBtn.title =
-      state.mode !== 'beastmorph'
+      !isFullMode(state.mode)
         ? 'Đổi năng lượng chỉ có ở chế độ Beastmorph'
         : state.spirit[state.turn] >= rules.spirit.max
           ? 'Linh khí đã đầy'
@@ -522,14 +555,24 @@ export function createGame(view: BoardView): GameController {
 
   // ——— Thanh thần thú NGANG (v0.2): 6 ô theo phe đang tới lượt ———
   function renderLegendBar(): void {
-    if (legendPanel) legendPanel.hidden = state.mode !== 'beastmorph';
-    if (!legendSlots || state.mode !== 'beastmorph') return;
+    if (legendPanel) legendPanel.hidden = !isFullMode(state.mode);
+    if (!legendSlots || !isFullMode(state.mode)) return;
     const side = state.turn;
     if (legendTitle) {
       legendTitle.textContent = `THẦN THÚ — LƯỢT ${SIDE_LABEL[side].toUpperCase()}`;
     }
     legendSlots.innerHTML = '';
-    const sideHasLegend = state.pieces.some((p) => p.kind === 'legend' && p.side === side);
+    // v0.7.0: giới hạn thần thú trên bàn theo thời điểm (Thần Thoại: 1 trước
+    // điểm chuyển, 2 sau; hai chế độ còn lại luôn 1 — đọc từ engine/config).
+    const sideLegendCount = state.pieces.filter(
+      (p) => p.kind === 'legend' && p.side === side,
+    ).length;
+    const sideHasLegend =
+      sideLegendCount >= maxLegendsOnBoard(state.mode, state.escalated ?? false);
+    const ancientLocked =
+      state.mode === 'than-thoai' && !state.escalated
+        ? new Set(ancientLegendSlugs())
+        : new Set<string>();
     for (const [slug, def] of Object.entries(rules.legends)) {
       const onBoard = state.pieces.find(
         (p) => p.kind === 'legend' && p.side === side && p.slug === slug,
@@ -563,6 +606,20 @@ export function createGame(view: BoardView): GameController {
         slot.classList.add('lack');
         st.textContent = 'đang có thần thú';
         slot.disabled = true;
+      } else if (ancientLocked.has(slug)) {
+        // v0.7.0: CỔ THẦN khóa trước điểm chuyển — ô vẫn bấm được để báo lý do.
+        slot.classList.add('lack');
+        slot.dataset.locked = 'ancient';
+        st.textContent = '🔒 cổ thần';
+        slot.disabled = !!state.winner || animating || botThinking;
+        armLegendLongPress(slot, slug, side);
+        slot.addEventListener('click', () => {
+          if (Date.now() < legendLpSwallowUntil) return; // vừa nhấn giữ xem thông tin
+          showToast(
+            `${def.name} là CỔ THẦN — chỉ triệu hồi được sau ĐIỂM CHUYỂN ` +
+              '(khi thần thú đầu tiên rời bàn).',
+          );
+        });
       } else if (lack > 0) {
         // Thiếu 🔮: ô vẫn bấm được để game báo lý do bằng toast (không khóa cứng)
         slot.classList.add('lack');
@@ -742,9 +799,11 @@ export function createGame(view: BoardView): GameController {
    */
   function firePreviewCells(a: SkillAction): Pos[] {
     const { c, r } = a.at;
+    // v0.7.0: dải lửa chạy theo kích thước bàn của chế độ đang chơi.
+    const prof = boardProfile(state.mode);
     const out: Pos[] = [];
     const push = (cc: number, rr: number): void => {
-      if (cc < 0 || cc >= COLS || rr < 0 || rr >= ROWS) return;
+      if (cc < 0 || cc >= prof.cols || rr < 0 || rr >= prof.rows) return;
       if (cc === c && rr === r) return; // ô của chính Rồng
       out.push({ c: cc, r: rr });
     };
@@ -753,10 +812,10 @@ export function createGame(view: BoardView): GameController {
       const half = Math.floor(width / 2);
       if (a.dir === 'ngang') {
         for (let dr = -half; dr <= half; dr++)
-          for (let cc = 0; cc < COLS; cc++) push(cc, r + dr);
+          for (let cc = 0; cc < prof.cols; cc++) push(cc, r + dr);
       } else {
         for (let dc = -half; dc <= half; dc++)
-          for (let rr = 0; rr < ROWS; rr++) push(c + dc, rr);
+          for (let rr = 0; rr < prof.rows; rr++) push(c + dc, rr);
       }
     } else {
       for (let dc = -1; dc <= 1; dc++)
@@ -792,7 +851,7 @@ export function createGame(view: BoardView): GameController {
     const show = (): void => {
       skillbar.hidden = false;
     };
-    if (state.mode !== 'beastmorph' || state.winner || botThinking) {
+    if (!isFullMode(state.mode) || state.winner || botThinking) {
       skillbar.hidden = true;
       return;
     }
@@ -951,7 +1010,7 @@ export function createGame(view: BoardView): GameController {
    */
   function renderTfHints(): void {
     if (!tfHintsEl || !tfHintList) return;
-    if (state.mode !== 'beastmorph') {
+    if (!isFullMode(state.mode)) {
       tfHintsEl.hidden = true;
       return;
     }
@@ -1035,7 +1094,7 @@ export function createGame(view: BoardView): GameController {
       (p) =>
         p.kind === 'legend' && (!online || !mySide || p.side === mySide),
     );
-    trackerEl.hidden = state.mode !== 'beastmorph' || legends.length === 0;
+    trackerEl.hidden = !isFullMode(state.mode) || legends.length === 0;
     if (trackerEl.hidden) return;
     trackerList.innerHTML = '';
     for (const p of legends) {
@@ -1118,7 +1177,11 @@ export function createGame(view: BoardView): GameController {
     bannerReason.textContent =
       w.reason === 'turn-limit'
         ? `${REASON_LABEL[w.reason]}: Xanh ${rankSum('m')} · Đỏ ${rankSum('o')}`
-        : REASON_LABEL[w.reason];
+        : // v0.7.0 (PLAN-v070 mục F2): ở Thần Thoại, hết quân thường là đường
+          // thắng DIỆT SẠCH QUÂN THƯỜNG — ghi rõ tên đường thắng trên banner.
+          w.reason === 'no-pieces' && state.mode === 'than-thoai'
+          ? 'Diệt sạch quân thường của đối phương'
+          : REASON_LABEL[w.reason];
     banner.hidden = false;
     // v0.2: tiếng thắng/thua tùy chỉnh — phát đúng 1 lần cho mỗi kết thúc ván
     const key = `${w.winner}:${state.ply}`;
@@ -1136,6 +1199,19 @@ export function createGame(view: BoardView): GameController {
   }
 
   function syncBoard(): void {
+    // v0.7.0 — ĐIỂM CHUYỂN (chỉ Thần Thoại): syncBoard là điểm đồng bộ chung
+    // của mọi đường hành động (đi/ăn/biến hình/triệu hồi/kỹ năng/hiến tế…)
+    // nên phát hiện cờ lật ở đây đảm bảo không sót đường nào; thông báo đúng
+    // MỘT lần mỗi ván (hoàn tác không phát lại, nạp state đặt seenEscalated).
+    if (state.mode === 'than-thoai' && state.escalated && !seenEscalated) {
+      seenEscalated = true;
+      logLine(
+        '⚡ ĐIỂM CHUYỂN — Thần thú đầu tiên rời bàn: linh khí thụ động ×2, ' +
+          'mở khóa CỔ THẦN, mỗi phe được 2 thần thú trên bàn!',
+      );
+      renderLog();
+      showEscalationBanner();
+    }
     view.syncPieces(
       state.pieces.map((p) => {
         // v0.5.1 (E3): figure hiện hình quân đích trong đúng khoảng quân
@@ -1332,6 +1408,8 @@ export function createGame(view: BoardView): GameController {
     botThinking = false;
     fx.skip();
     state = createInitialState(mode);
+    view.setBoardMode(mode); // v0.7.0: bàn 11×13 cho Thần Thoại, 9×11 cho hai chế độ còn lại
+    seenEscalated = false;
     history = [];
     logs = [];
     logMarks = [];
@@ -1345,7 +1423,7 @@ export function createGame(view: BoardView): GameController {
     renderHud();
     renderLog();
     renderBanner();
-    if (mode === 'beastmorph') void fx.preload();
+    if (isFullMode(mode)) void fx.preload();
   }
 
   function loadState(s: GameState): void {
@@ -1353,7 +1431,9 @@ export function createGame(view: BoardView): GameController {
     botClient.cancelAll();
     botThinking = false;
     fx.skip();
-    const base = createInitialState(s.mode === 'beastmorph' ? 'beastmorph' : 'classic');
+    const base = createInitialState(
+      s.mode === 'than-thoai' ? 'than-thoai' : isFullMode(s.mode) ? 'beastmorph' : 'classic',
+    );
     state = {
       ...base,
       ...s,
@@ -1385,6 +1465,8 @@ export function createGame(view: BoardView): GameController {
     moveNo = 0;
     moveMarks = [];
     animating = false;
+    view.setBoardMode(state.mode);
+    seenEscalated = state.escalated ?? false;
     lastFormByPieceId.clear(); // v0.5.1: state nạp từ ngoài không kèm lịch sử biến hình
     // Nạp state dev/test: không phát tiếng thắng/thua cho ván đã kết thúc sẵn
     endSoundKey = state.winner ? `${state.winner.winner}:${state.ply}` : null;
@@ -1393,7 +1475,7 @@ export function createGame(view: BoardView): GameController {
     renderHud();
     renderLog();
     renderBanner();
-    if (state.mode === 'beastmorph') void fx.preload();
+    if (isFullMode(state.mode)) void fx.preload();
   }
 
   /** Ghi nhận điểm bắt đầu 1 hành động tốn lượt (hoàn tác + cắt nhật ký dùng chung). */
@@ -2450,7 +2532,14 @@ export function createGame(view: BoardView): GameController {
     const checked = document.querySelector(
       'input[name="ng-mode"]:checked',
     ) as HTMLInputElement | null;
-    const mode: GameMode = checked?.value === 'beastmorph' ? 'beastmorph' : 'classic';
+    // v0.7.0: radio 'than-thoai' mở chế độ Thần Thoại (chỉ offline — đường
+    // online đọc cùng nhóm radio qua readOnlineMode và luôn ép về Beastmorph).
+    const mode: GameMode =
+      checked?.value === 'than-thoai'
+        ? 'than-thoai'
+        : checked?.value === 'beastmorph'
+          ? 'beastmorph'
+          : 'classic';
     const oppChecked = document.querySelector(
       'input[name="ng-opp"]:checked',
     ) as HTMLInputElement | null;

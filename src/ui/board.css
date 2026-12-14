@@ -15,6 +15,10 @@ body{background:radial-gradient(ellipse at 50% 40%,#0c1a26 0%,#060b11 60%,#02040
 #persp{perspective:1500px;height:max-content}
 #board{position:relative;display:grid;grid-template-columns:repeat(9,var(--cell));gap:0;padding:calc(var(--cell)*.3);transform-style:preserve-3d;
   border:1.5px solid rgba(var(--h),.9);border-radius:6px;box-shadow:0 0 14px rgba(var(--h),.55),inset 0 0 24px rgba(var(--h),.18)}
+/* v0.7.0 — Chế độ Thần Thoại: bàn 11 cột × 13 hàng. Ô tự co theo khung nhìn
+   (mẫu số 13.2 hàng / 11.6 cột) để toàn bàn vẫn vừa màn hình như bàn 9×11. */
+#board.mythic{--cell:clamp(26px,min(calc((100vh - 230px)/13.2),calc((100vw - 32px)/11.6)),52px);
+  grid-template-columns:repeat(11,var(--cell))}
 /* độ dày bàn: các khung sáng lặp xuống dưới theo trục Z */
 #board::before,#board::after{content:"";position:absolute;inset:0;border:1px solid rgba(var(--h),.45);border-radius:6px;pointer-events:none}
 #board::before{transform:translateZ(-10px)}#board::after{transform:translateZ(-20px);border-color:rgba(var(--h),.2)}

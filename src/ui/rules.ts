@@ -27,16 +27,17 @@ export interface TransformTierDef {
   cost: number;
 }
 
+export interface BoardConfig {
+  cols: number;
+  rows: number;
+  map: string[];
+  owner_by_row: { o: number[]; neutral: number[]; m: number[] };
+  river_branches: Record<RiverBranch, { cols: number[]; rows: number[] }>;
+}
+
 export interface RulesConfig {
   version: string;
-  board: {
-    cols: number;
-    rows: number;
-    map: string[];
-    legend: Record<string, string>;
-    owner_by_row: { o: number[]; neutral: number[]; m: number[] };
-    river_branches: Record<RiverBranch, { cols: number[]; rows: number[] }>;
-  };
+  board: BoardConfig & { legend: Record<string, string> };
   pieces: Record<string, PieceDef>;
   legends: Record<string, LegendDef>;
   energy: {
@@ -61,6 +62,37 @@ export interface RulesConfig {
   };
   startPosition_CONFIRM: Record<Side, Record<string, string>>;
   firstPlayer: Side;
+  /** v0.7.0: thông số riêng của chế độ Thần Thoại (khối `modes` trong rules.json). */
+  modes?: {
+    'than-thoai'?: {
+      board: BoardConfig;
+      startPosition: Record<Side, Record<string, string>>;
+      turnLimitPerSide: number;
+      escalation: { ancientLegends: string[] };
+    };
+  };
+}
+
+/** Khóa chế độ luật dùng ở tầng UI (khớp GameMode của engine). */
+export type UiMode = 'classic' | 'beastmorph' | 'than-thoai';
+
+/** Hồ sơ bàn (hình học + đội hình) của một chế độ — Thần Thoại đọc khối modes, còn lại dùng bàn dùng chung. */
+export interface UiBoardProfile {
+  board: BoardConfig;
+  startPosition: Record<Side, Record<string, string>>;
+}
+
+export function boardProfileFor(mode: UiMode): UiBoardProfile {
+  if (mode === 'than-thoai') {
+    const m = rules.modes?.['than-thoai'];
+    if (m) return { board: m.board, startPosition: m.startPosition };
+  }
+  return { board: rules.board, startPosition: rules.startPosition_CONFIRM };
+}
+
+/** Danh sách slug CỔ THẦN (Thần Thoại khóa trước điểm chuyển — đọc từ config). */
+export function ancientLegendSlugs(): string[] {
+  return rules.modes?.['than-thoai']?.escalation.ancientLegends ?? [];
 }
 
 export const rules = rawRules as unknown as RulesConfig;
@@ -78,15 +110,25 @@ export function charOfTerrain(terrain: string): string {
 
 /** Phe sở hữu của từng hàng: 'o' = nửa Đỏ, 'n' = hàng giữa trung tính, 'm' = nửa Xanh. */
 export function rowOwner(row: number): RowOwner {
-  if (rules.board.owner_by_row.o.includes(row)) return 'o';
-  if (rules.board.owner_by_row.neutral.includes(row)) return 'n';
+  return rowOwnerOf(rules.board, row);
+}
+
+/** Như rowOwner nhưng theo một hồ sơ bàn cụ thể (v0.7.0: bàn Thần Thoại 13 hàng). */
+export function rowOwnerOf(board: BoardConfig, row: number): RowOwner {
+  if (board.owner_by_row.o.includes(row)) return 'o';
+  if (board.owner_by_row.neutral.includes(row)) return 'n';
   return 'm';
 }
 
 /** Nhánh sông chứa cột cho trước ('L' trái / 'R' phải), null nếu cột không thuộc sông. */
 export function riverBranchOfCol(col: number): RiverBranch | null {
+  return riverBranchOfColIn(rules.board, col);
+}
+
+/** Như riverBranchOfCol nhưng theo một hồ sơ bàn cụ thể (v0.7.0). */
+export function riverBranchOfColIn(board: BoardConfig, col: number): RiverBranch | null {
   for (const branch of ['L', 'R'] as RiverBranch[]) {
-    if (rules.board.river_branches[branch].cols.includes(col)) return branch;
+    if (board.river_branches[branch].cols.includes(col)) return branch;
   }
   return null;
 }
@@ -103,9 +145,17 @@ export function pieceName(slug: string): string {
 
 /** Danh sách quân khai cuộc: [{slug, side, col, row}] từ startPosition_CONFIRM. */
 export function startPieces(): { slug: string; side: Side; col: number; row: number }[] {
+  return startPiecesFor('beastmorph');
+}
+
+/** Quân khai cuộc của một chế độ (v0.7.0: Thần Thoại có 12 quân/phe, có quân trùng loài). */
+export function startPiecesFor(
+  mode: UiMode,
+): { slug: string; side: Side; col: number; row: number }[] {
+  const start = boardProfileFor(mode).startPosition;
   const out: { slug: string; side: Side; col: number; row: number }[] = [];
   for (const side of ['o', 'm'] as Side[]) {
-    for (const [key, slug] of Object.entries(rules.startPosition_CONFIRM[side])) {
+    for (const [key, slug] of Object.entries(start[side])) {
       const [col, row] = key.split(',').map(Number) as [number, number];
       out.push({ slug, side, col, row });
     }

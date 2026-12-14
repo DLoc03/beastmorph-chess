@@ -16,16 +16,18 @@
 //   chọn hướng (dọc 11×3 / ngang 3×9), KHÔNG phải thập tự như v0.6.0.
 
 import {
-  COLS,
   LEGENDS,
-  ROWS,
   altarCells,
   altarOwnerAt,
+  boardCols,
+  boardRows,
   denAdjacentCells,
   inBounds,
+  isAncientLegend,
   isOwnHalf,
   legendDef,
   legendDetailNumber,
+  maxLegendsOnBoard,
   riverBranchAt,
   riverCells,
   terrainAt,
@@ -101,8 +103,8 @@ function classifyLanding(
   c: number,
   r: number,
 ): Landing | null {
-  if (!inBounds(c, r)) return null;
-  if (terrainAt(c, r) === 'hang') return null;
+  if (!inBounds(c, r, state.mode)) return null;
+  if (terrainAt(c, r, state.mode) === 'hang') return null;
   if (isWaterCell(state, c, r)) return null;
   const occ = pieceAt(state, c, r);
   if (!occ) return 'empty';
@@ -143,7 +145,7 @@ export function mosasaurActions(state: GameState, piece: PieceState): MoveAction
     let steps = 0;
     let c = piece.c + dc;
     let r = piece.r + dr;
-    while (inBounds(c, r) && isWaterCell(state, c, r)) {
+    while (inBounds(c, r, state.mode) && isWaterCell(state, c, r)) {
       steps += 1;
       const occ = pieceAt(state, c, r);
       if (!occ) {
@@ -167,9 +169,9 @@ export function mosasaurActions(state: GameState, piece: PieceState): MoveAction
     for (const [dc, dr] of DIRS8) {
       const c = pos.c + dc;
       const r = pos.r + dr;
-      if (!inBounds(c, r)) continue;
+      if (!inBounds(c, r, state.mode)) continue;
       if (isWaterCell(state, c, r)) continue; // chỉ đớp quân trên ĐẤT
-      if (terrainAt(c, r) === 'hang') continue; // thần thú không vào hang
+      if (terrainAt(c, r, state.mode) === 'hang') continue; // thần thú không vào hang
       const occ = pieceAt(state, c, r);
       if (!occ || occ.side === piece.side) continue;
       if (!canLegendCapture(state, piece, occ)) continue; // bảo vệ tuyệt đối → không đớp được
@@ -258,9 +260,9 @@ export function trexActions(state: GameState, trex: PieceState): MoveAction[] {
     for (const [dc, dr] of DIRS8) {
       const c = cur.c + dc;
       const r = cur.r + dr;
-      if (!inBounds(c, r)) continue;
+      if (!inBounds(c, r, state.mode)) continue;
       if (path.some((p) => p.c === c && p.r === r)) continue; // không quay lại ô đã qua
-      if (terrainAt(c, r) === 'hang' || isWaterCell(state, c, r)) continue; // ô phải đáp được
+      if (terrainAt(c, r, state.mode) === 'hang' || isWaterCell(state, c, r)) continue; // ô phải đáp được
       const occ = pieceAt(state, c, r);
       if (!occ || occ.side === trex.side || capturedIds.has(occ.id)) continue;
       if (!canLegendCapture(state, trex, occ)) continue;
@@ -308,21 +310,28 @@ export function spawnCells(state: GameState, side: Side, species: string): Pos[]
   const def = legendDef(species);
   if (!def) return [];
   if (state.summonedSpecies[side].includes(species)) return [];
-  if (legendOnBoard(state, side)) return [];
+  // v0.7.0 (Thần Thoại, PLAN-v070 mục G): CỔ THẦN bị khóa trước điểm chuyển.
+  if (state.mode === 'than-thoai' && !state.escalated && isAncientLegend(species)) return [];
+  // Giới hạn thần thú trên bàn của phe: Classic/Beastmorph = 1 (config dùng
+  // chung); Thần Thoại = 1 trước điểm chuyển, 2 sau điểm chuyển.
+  const onBoard = state.pieces.filter(
+    (p) => p.kind === 'legend' && p.side === side,
+  ).length;
+  if (onBoard >= maxLegendsOnBoard(state.mode, state.escalated ?? false)) return [];
   if (state.spirit[side] < def.cost) return [];
   const free = (c: number, r: number): boolean => !pieceAt(state, c, r);
   if (species === 'thuong-long') {
     // Ô giữa của nhánh: hàng chính giữa của dải sông (hàng 5 trên bàn 11 hàng).
-    const riverRows = [...new Set(riverCells().map((p) => p.r))].sort((a, b) => a - b);
+    const riverRows = [...new Set(riverCells(undefined, state.mode).map((p) => p.r))].sort((a, b) => a - b);
     const midRow = riverRows[Math.floor(riverRows.length / 2)]!;
-    return riverCells().filter(
+    return riverCells(undefined, state.mode).filter(
       ({ c, r }) => r === midRow && isWaterCell(state, c, r) && free(c, r),
     );
   }
   if (species === 'rua-co-dai') {
-    return [...altarCells(side), ...denAdjacentCells(side)].filter(({ c, r }) => free(c, r));
+    return [...altarCells(side, state.mode), ...denAdjacentCells(side, state.mode)].filter(({ c, r }) => free(c, r));
   }
-  return altarCells(side).filter(({ c, r }) => free(c, r));
+  return altarCells(side, state.mode).filter(({ c, r }) => free(c, r));
 }
 
 /**
@@ -331,10 +340,10 @@ export function spawnCells(state: GameState, side: Side, species: string): Pos[]
  */
 export function reviveCells(state: GameState, side: Side): Pos[] {
   const out: Pos[] = [];
-  for (let r = 0; r < ROWS; r++) {
-    if (!isOwnHalf(side, r)) continue;
-    for (let c = 0; c < COLS; c++) {
-      if (terrainAt(c, r) === 'song') continue;
+  for (let r = 0; r < boardRows(state.mode); r++) {
+    if (!isOwnHalf(side, r, state.mode)) continue;
+    for (let c = 0; c < boardCols(state.mode); c++) {
+      if (terrainAt(c, r, state.mode) === 'song') continue;
       if (isWaterCell(state, c, r)) continue; // ô nước dâng cũng là sông với luật này
       if (pieceAt(state, c, r)) continue;
       out.push({ c, r });
@@ -364,8 +373,7 @@ export function skillUsesLeft(state: GameState, legend: PieceState, skill: strin
 
 /** Nhánh sông mà một thần thú (Thương Long) đang đứng trên, nếu có. */
 export function legendBranch(state: GameState, legend: PieceState): RiverBranch | null {
-  void state;
-  return riverBranchAt(legend.c, legend.r);
+  return riverBranchAt(legend.c, legend.r, state.mode);
 }
 
 /**
@@ -375,7 +383,7 @@ export function legendBranch(state: GameState, legend: PieceState): RiverBranch 
  */
 export function mosasaurZoneCells(state: GameState, legend: PieceState): Pos[] {
   const branch = legendBranch(state, legend);
-  const cells = branch ? [...riverCells(branch)] : [];
+  const cells = branch ? [...riverCells(branch, state.mode)] : [];
   const seen = new Set(cells.map((p) => posKey(p.c, p.r)));
   for (const f of state.floods) {
     if (f.legendId !== legend.id) continue;
@@ -470,13 +478,16 @@ export function generateLegendActions(state: GameState): Action[] {
   for (const p of state.pieces) {
     if (p.side !== side || p.kind !== 'normal') continue;
     if (isImmobilized(state, p)) continue;
-    if (altarOwnerAt(p.c, p.r) === side) {
+    if (altarOwnerAt(p.c, p.r, state.mode) === side) {
       out.push({ type: 'sacrifice', at: { c: p.c, r: p.r } });
     }
   }
-  // Kỹ năng của thần thú phe mình đang trên bàn (bị trói/aura băng thì không dùng được)
-  const legend = legendOnBoard(state, side);
-  if (legend && !isImmobilized(state, legend)) {
+  // Kỹ năng của MỌI thần thú phe mình đang trên bàn (bị trói/aura băng thì
+  // không dùng được). v0.7.0: Thần Thoại sau điểm chuyển có thể có 2 thần
+  // thú/phe — cả hai đều phải sinh được hành động kỹ năng.
+  for (const legend of state.pieces) {
+    if (legend.kind !== 'legend' || legend.side !== side) continue;
+    if (isImmobilized(state, legend)) continue;
     out.push(...skillActionsFor(state, legend));
   }
   return out;

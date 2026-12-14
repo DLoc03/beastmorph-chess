@@ -19,7 +19,7 @@ import {
   pieceImage,
 } from './pieceInfo';
 
-export type BookTab = 'normal' | 'transform' | 'legend';
+export type BookTab = 'normal' | 'transform' | 'legend' | 'than-thoai';
 
 export interface BookModal {
   element: HTMLElement;
@@ -110,6 +110,46 @@ function legendPane(): string {
 }
 
 /** Tạo modal Cẩm nang (mặc định đang đóng, gắn vào body khi tạo). */
+/**
+ * v0.7.0 — Pane CHẾ ĐỘ THẦN THOẠI: khung bàn lớn, rừng tự nhiên, hai đường
+ * thắng và sự kiện ĐIỂM CHUYỂN (PLAN-v070 mục B/E/F/G). Số liệu (giới hạn
+ * lượt, hệ số linh khí) đọc từ rules.json để không lệch config.
+ */
+function mythicPane(): string {
+  const m = rules.modes?.['than-thoai'];
+  const turnLimit = m?.turnLimitPerSide ?? 150;
+  const ancients = (m?.escalation.ancientLegends ?? [])
+    .map((slug) => rules.legends[slug]?.name ?? slug)
+    .join(', ');
+  return `<div class="bk-sec">
+    <div class="bk-sec-t">BÀN CỜ LỚN 11×13 — 12 QUÂN MỖI PHE</div>
+    <p class="bk-note">Đội hình nhân đôi nhóm yếu: Chuột ×2, Mèo ×2, Sói ×2, Chó ×2; nhóm mạnh
+    (Báo, Hổ, Sư tử, Voi) mỗi loài 1 quân. Chuỗi cấp độ 1–8 giữ nguyên như Cờ Thú gốc.
+    Xanh vẫn đi trước; giới hạn ${turnLimit} lượt mỗi phe, hết giới hạn thì so tổng cấp như thường lệ.</p>
+  </div>
+  <div class="bk-sec">
+    <div class="bk-sec-t">RỪNG TỰ NHIÊN</div>
+    <p class="bk-note">Hai cụm rừng 2×2 nằm đối xứng ở vùng trung lập. Quân thường đứng trong rừng được
+    <b>+1 cấp hiệu dụng</b> khi ăn và khi bị ăn (Chuột trong rừng vẫn ăn được Voi theo luật riêng).
+    Quân BIẾN HÌNH không di chuyển vào ô rừng và không ăn được quân đang đứng trong rừng —
+    rừng là nơi trú ẩn trước các hình dạng biến hình. Thần thú không bị rừng ảnh hưởng.</p>
+  </div>
+  <div class="bk-sec">
+    <div class="bk-sec-t">HAI ĐƯỜNG THẮNG</div>
+    <p class="bk-note">1) Vào hang địch như thường lệ. 2) <b>DIỆT SẠCH QUÂN THƯỜNG</b>: phe nào mất
+    toàn bộ quân thường là thua NGAY, kể cả đang có thần thú trên bàn — hãy luôn giữ lại
+    ít nhất một quân thường!</p>
+  </div>
+  <div class="bk-sec">
+    <div class="bk-sec-t">ĐIỂM CHUYỂN — KHI THẦN THÚ ĐẦU TIÊN RỜI BÀN</div>
+    <p class="bk-note">Trước điểm chuyển: mỗi phe tối đa 1 thần thú trên bàn và tầng CỔ THẦN
+    (${ancients}) bị khóa. Ngay khi thần thú đầu tiên của ván rời bàn — bị hạ, hết hạn hay
+    bất kỳ cách nào — bước ngoặt kích hoạt cho CẢ HAI PHE: linh khí thụ động mỗi lượt ×2,
+    mở khóa Cổ Thần, và mỗi phe được có 2 thần thú trên bàn cùng lúc. Phe triệu hồi thần thú
+    đầu tiên là phe mở cổng cho cả hai — hãy cân nhắc thời điểm mở ván!</p>
+  </div>`;
+}
+
 export function createBook(): BookModal {
   const el = document.createElement('div');
   el.className = 'book-overlay';
@@ -128,11 +168,13 @@ export function createBook(): BookModal {
         <button type="button" class="book-tab" data-tab="normal">Quân thường</button>
         <button type="button" class="book-tab" data-tab="transform">Biến hình</button>
         <button type="button" class="book-tab on" data-tab="legend">Thần thú</button>
+        <button type="button" class="book-tab" data-tab="than-thoai">Thần Thoại</button>
       </div>
       <div class="book-body">
         <div class="book-pane" data-pane="normal">${normalPane()}</div>
         <div class="book-pane" data-pane="transform">${transformPane()}</div>
         <div class="book-pane on" data-pane="legend">${legendPane()}</div>
+        <div class="book-pane" data-pane="than-thoai">${mythicPane()}</div>
       </div>
     </div>`;
   document.body.appendChild(el);

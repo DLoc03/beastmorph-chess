@@ -91,9 +91,138 @@ interface EngineConfig {
     /** v0.3: số lượt pass liên tiếp tối đa trước khi hòa (bí nước hai bên). */
     passDrawLimit: number;
   };
+  /** v0.7.0: thông số riêng theo chế độ (khối `modes` trong rules.json). */
+  modes?: {
+    'than-thoai'?: {
+      board: {
+        cols: number;
+        rows: number;
+        map: string[];
+        owner_by_row: { o: number[]; neutral: number[]; m: number[] };
+        river_branches: Record<RiverBranch, { cols: number[]; rows: number[] }>;
+      };
+      startPosition: Record<Side, Record<string, string>>;
+      turnLimitPerSide: number;
+      summon: {
+        maxLegendsOnBoardPerSide: number;
+        maxLegendsOnBoardPerSideAfterEscalation: number;
+      };
+      escalation: {
+        spiritPassiveMultiplier: number;
+        ancientLegends: string[];
+      };
+      forest: { naturalRankBonus: number };
+      botMaxDepth: number;
+    };
+  };
 }
 
 const cfg = rawRules as unknown as EngineConfig;
+
+/** Chế độ luật của một ván — tham số của state (PLAN-v070 mục A). */
+export type RulesetMode = 'classic' | 'beastmorph' | 'than-thoai';
+
+/** Chế độ ĐẦY ĐỦ (có ⚡/🔮/biến hình/thần thú): Beastmorph và Thần Thoại. */
+export function isFullMode(mode: RulesetMode): boolean {
+  return mode === 'beastmorph' || mode === 'than-thoai';
+}
+
+/**
+ * Hồ sơ hình học bàn của một chế độ: Cổ điển/Beastmorph dùng bàn 9×11 dùng
+ * chung ở khối `board`; Thần Thoại dùng bàn 11×13 ở khối `modes.than-thoai`
+ * (PLAN-v070 mục B/D). Mọi hàm hình học của engine đọc qua hồ sơ này.
+ */
+export interface BoardProfile {
+  cols: number;
+  rows: number;
+  map: string[];
+  legendChars: Record<string, string>;
+  ownerByRow: { o: number[]; neutral: number[]; m: number[] };
+  riverBranches: Record<RiverBranch, { cols: number[]; rows: number[] }>;
+  startPosition: Record<Side, Record<string, string>>;
+  turnLimitPerSide: number;
+}
+
+const DEFAULT_PROFILE: BoardProfile = {
+  cols: cfg.board.cols,
+  rows: cfg.board.rows,
+  map: cfg.board.map,
+  legendChars: cfg.board.legend,
+  ownerByRow: cfg.board.owner_by_row,
+  riverBranches: cfg.board.river_branches,
+  startPosition: cfg.startPosition_CONFIRM,
+  turnLimitPerSide: cfg.winConditions.turnLimit_CONFIRM.turnsPerSide,
+};
+
+const MYTHIC_CFG = cfg.modes?.['than-thoai'];
+const MYTHIC_PROFILE: BoardProfile | null = MYTHIC_CFG
+  ? {
+      cols: MYTHIC_CFG.board.cols,
+      rows: MYTHIC_CFG.board.rows,
+      map: MYTHIC_CFG.board.map,
+      legendChars: cfg.board.legend,
+      ownerByRow: MYTHIC_CFG.board.owner_by_row,
+      riverBranches: MYTHIC_CFG.board.river_branches,
+      startPosition: MYTHIC_CFG.startPosition,
+      turnLimitPerSide: MYTHIC_CFG.turnLimitPerSide,
+    }
+  : null;
+
+/** Hồ sơ bàn của một chế độ (không truyền mode = bàn mặc định 9×11). */
+export function boardProfile(mode?: RulesetMode): BoardProfile {
+  return mode === 'than-thoai' && MYTHIC_PROFILE ? MYTHIC_PROFILE : DEFAULT_PROFILE;
+}
+
+export function boardCols(mode?: RulesetMode): number {
+  return boardProfile(mode).cols;
+}
+
+export function boardRows(mode?: RulesetMode): number {
+  return boardProfile(mode).rows;
+}
+
+/** Giới hạn lượt mỗi bên của một chế độ (Thần Thoại: 150 — PLAN-v070 mục F). */
+export function turnLimitFor(mode?: RulesetMode): number {
+  return boardProfile(mode).turnLimitPerSide;
+}
+
+/**
+ * Tối đa thần thú trên bàn của MỘT phe tại thời điểm hiện tại của ván:
+ * Thần Thoại đọc theo cờ điểm chuyển (trước: 1, sau: 2 — PLAN-v070 mục G);
+ * các chế độ khác dùng summon.maxLegendsOnBoardPerSide dùng chung.
+ */
+export function maxLegendsOnBoard(mode: RulesetMode, escalated: boolean): number {
+  if (mode === 'than-thoai' && MYTHIC_CFG) {
+    return escalated
+      ? MYTHIC_CFG.summon.maxLegendsOnBoardPerSideAfterEscalation
+      : MYTHIC_CFG.summon.maxLegendsOnBoardPerSide;
+  }
+  return cfg.summon.maxLegendsOnBoardPerSide;
+}
+
+/** Loài này có phải CỔ THẦN không (Thần Thoại: bị khóa trước điểm chuyển). */
+export function isAncientLegend(slug: string): boolean {
+  return MYTHIC_CFG?.escalation.ancientLegends.includes(slug) ?? false;
+}
+
+/** Hệ số nhân thu nhập linh khí THỤ ĐỘNG theo điểm chuyển (chỉ Thần Thoại sau điểm chuyển mới > 1). */
+export function spiritPassiveMultiplier(mode: RulesetMode, escalated: boolean): number {
+  if (mode === 'than-thoai' && escalated) {
+    return MYTHIC_CFG?.escalation.spiritPassiveMultiplier ?? 1;
+  }
+  return 1;
+}
+
+/** Cộng cấp cho quân đứng trong RỪNG TỰ NHIÊN (chỉ Thần Thoại — PLAN-v070 mục E1). */
+export function forestRankBonus(mode: RulesetMode): number {
+  return mode === 'than-thoai' ? (MYTHIC_CFG?.forest.naturalRankBonus ?? 0) : 0;
+}
+
+/** Trần độ sâu tìm kiếm của bot theo chế độ (config modes.than-thoai.botMaxDepth); undefined = không trần riêng. */
+export function botMaxDepthFor(mode: RulesetMode): number | undefined {
+  return mode === 'than-thoai' ? MYTHIC_CFG?.botMaxDepth : undefined;
+}
+
 
 export const COLS = cfg.board.cols;
 export const ROWS = cfg.board.rows;
@@ -114,38 +243,42 @@ export const RAT_SLUG =
   Object.keys(cfg.pieces).find((s) => cfg.pieces[s]!.capturesElephant) ?? 'chuot';
 export const ELEPHANT_SLUG = 'voi';
 
-export function inBounds(c: number, r: number): boolean {
-  return c >= 0 && c < COLS && r >= 0 && r < ROWS;
+export function inBounds(c: number, r: number, mode?: RulesetMode): boolean {
+  const p = boardProfile(mode);
+  return c >= 0 && c < p.cols && r >= 0 && r < p.rows;
 }
 
 /** Tên địa hình tại ô (c, r) theo board.legend trong rules.json, vd 'song', 'nui', 'hang'. */
-export function terrainAt(c: number, r: number): string {
-  const ch = BOARD_MAP[r]?.[c];
-  return ch ? (cfg.board.legend[ch] ?? 'dat_trong') : 'dat_trong';
+export function terrainAt(c: number, r: number, mode?: RulesetMode): string {
+  const p = boardProfile(mode);
+  const ch = p.map[r]?.[c];
+  return ch ? (p.legendChars[ch] ?? 'dat_trong') : 'dat_trong';
 }
 
-/** Phe sở hữu nửa bàn chứa hàng r ('o' = hàng 0–4, 'm' = hàng 6–10), null ở hàng giữa. */
-function rowSide(r: number): Side | null {
-  if (cfg.board.owner_by_row.o.includes(r)) return 'o';
-  if (cfg.board.owner_by_row.m.includes(r)) return 'm';
+/** Phe sở hữu nửa bàn chứa hàng r ('o' = hàng nhà Đỏ, 'm' = hàng nhà Xanh), null ở hàng giữa. */
+function rowSide(r: number, mode?: RulesetMode): Side | null {
+  const p = boardProfile(mode);
+  if (p.ownerByRow.o.includes(r)) return 'o';
+  if (p.ownerByRow.m.includes(r)) return 'm';
   return null;
 }
 
 /** Nếu ô (c, r) là hang: phe chủ hang; ngược lại null. */
-export function denOwnerAt(c: number, r: number): Side | null {
-  return terrainAt(c, r) === 'hang' ? rowSide(r) : null;
+export function denOwnerAt(c: number, r: number, mode?: RulesetMode): Side | null {
+  return terrainAt(c, r, mode) === 'hang' ? rowSide(r, mode) : null;
 }
 
 /** Nếu ô (c, r) là bẫy: phe chủ bẫy; ngược lại null. */
-export function trapOwnerAt(c: number, r: number): Side | null {
-  return terrainAt(c, r) === 'bay' ? rowSide(r) : null;
+export function trapOwnerAt(c: number, r: number, mode?: RulesetMode): Side | null {
+  return terrainAt(c, r, mode) === 'bay' ? rowSide(r, mode) : null;
 }
 
 /** Nhánh sông chứa ô (c, r), null nếu ô không phải sông. */
-export function riverBranchAt(c: number, r: number): RiverBranch | null {
-  if (terrainAt(c, r) !== 'song') return null;
+export function riverBranchAt(c: number, r: number, mode?: RulesetMode): RiverBranch | null {
+  if (terrainAt(c, r, mode) !== 'song') return null;
+  const p = boardProfile(mode);
   for (const b of ['L', 'R'] as RiverBranch[]) {
-    const d = cfg.board.river_branches[b];
+    const d = p.riverBranches[b];
     if (d.cols.includes(c) && d.rows.includes(r)) return b;
   }
   return null;
@@ -207,8 +340,8 @@ export const TRANSFORM_CAN_ENTER_ENEMY_DEN = cfg.transform.canEnterEnemyDen;
 /** Số lượt của chủ quân mà quân vừa biến hình bị kiệt sức (transform.exhaustedOwnTurnsAfter = 1). */
 export const TRANSFORM_EXHAUST_TURNS = cfg.transform.exhaustedOwnTurnsAfter;
 
-export function startPosition(): Record<Side, Record<string, string>> {
-  return cfg.startPosition_CONFIRM;
+export function startPosition(mode?: RulesetMode): Record<Side, Record<string, string>> {
+  return boardProfile(mode).startPosition;
 }
 
 // ——— Linh khí 🔮 + Bá chủ (GDD §5–§6, số đọc từ mục spirit/summon/legends trong rules.json) ———
@@ -265,40 +398,42 @@ export const ENEMY_TRAP_ROOT_TURNS = cfg.legendCommon.enemyTrapRootsTurns;
 /** Các loài bá chủ bay qua được vật cản (legendCommon.flyers). */
 export const FLYER_LEGENDS: readonly string[] = cfg.legendCommon.flyers;
 
-/** Hàng `r` có thuộc NỬA BÀN của phe `side` không (Đỏ: hàng 0–4; Xanh: hàng 6–10). */
-export function isOwnHalf(side: Side, r: number): boolean {
-  return rowSide(r) === side;
+/** Hàng `r` có thuộc NỬA BÀN của phe `side` không (theo owner_by_row của chế độ). */
+export function isOwnHalf(side: Side, r: number, mode?: RulesetMode): boolean {
+  return rowSide(r, mode) === side;
 }
 
 /** Nếu ô (c, r) là tế đàn: phe chủ tế đàn; ngược lại null. */
-export function altarOwnerAt(c: number, r: number): Side | null {
-  return terrainAt(c, r) === 'te_dan' ? rowSide(r) : null;
+export function altarOwnerAt(c: number, r: number, mode?: RulesetMode): Side | null {
+  return terrainAt(c, r, mode) === 'te_dan' ? rowSide(r, mode) : null;
 }
 
 /** Mọi ô tế đàn của một phe (theo bản đồ: 2 ô mỗi phe). */
-export function altarCells(side: Side): { c: number; r: number }[] {
+export function altarCells(side: Side, mode?: RulesetMode): { c: number; r: number }[] {
+  const p = boardProfile(mode);
   const out: { c: number; r: number }[] = [];
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      if (altarOwnerAt(c, r) === side) out.push({ c, r });
+  for (let r = 0; r < p.rows; r++) {
+    for (let c = 0; c < p.cols; c++) {
+      if (altarOwnerAt(c, r, mode) === side) out.push({ c, r });
     }
   }
   return out;
 }
 
 /** Ô hang của một phe. */
-export function denCell(side: Side): { c: number; r: number } {
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      if (denOwnerAt(c, r) === side) return { c, r };
+export function denCell(side: Side, mode?: RulesetMode): { c: number; r: number } {
+  const p = boardProfile(mode);
+  for (let r = 0; r < p.rows; r++) {
+    for (let c = 0; c < p.cols; c++) {
+      if (denOwnerAt(c, r, mode) === side) return { c, r };
     }
   }
   throw new Error(`Không tìm thấy hang của phe ${side} trong bản đồ rules.json`);
 }
 
 /** Các ô kề trực giao với hang của một phe (nơi Rùa có thể xuất hiện / Phượng hồi sinh quân). */
-export function denAdjacentCells(side: Side): { c: number; r: number }[] {
-  const d = denCell(side);
+export function denAdjacentCells(side: Side, mode?: RulesetMode): { c: number; r: number }[] {
+  const d = denCell(side, mode);
   const out: { c: number; r: number }[] = [];
   for (const [dc, dr] of [
     [1, 0],
@@ -308,7 +443,7 @@ export function denAdjacentCells(side: Side): { c: number; r: number }[] {
   ] as const) {
     const c = d.c + dc;
     const r = d.r + dr;
-    if (inBounds(c, r) && terrainAt(c, r) !== 'hang') {
+    if (inBounds(c, r, mode) && terrainAt(c, r, mode) !== 'hang') {
       out.push({ c, r });
     }
   }
@@ -316,11 +451,12 @@ export function denAdjacentCells(side: Side): { c: number; r: number }[] {
 }
 
 /** Mọi ô sông của một nhánh (hoặc cả hai nhánh nếu không truyền nhánh). */
-export function riverCells(branch?: RiverBranch): { c: number; r: number }[] {
+export function riverCells(branch?: RiverBranch, mode?: RulesetMode): { c: number; r: number }[] {
+  const p = boardProfile(mode);
   const out: { c: number; r: number }[] = [];
   const branches: RiverBranch[] = branch ? [branch] : ['L', 'R'];
   for (const b of branches) {
-    const d = cfg.board.river_branches[b];
+    const d = p.riverBranches[b];
     for (const r of d.rows) {
       for (const c of d.cols) out.push({ c, r });
     }

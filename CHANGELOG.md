@@ -2,6 +2,49 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.7.0] — 2026-12-09
+
+**CHẾ ĐỘ THẦN THOẠI — GIAI ĐOẠN 1 (khung chế độ; đợt 1 trong lộ trình
+PLAN-v070 mục L): bàn lớn, rừng tự nhiên, hai đường thắng và sự kiện
+ĐIỂM CHUYỂN. Chỉ OFFLINE (Người vs Máy + 2 người cùng máy); online Thần
+Thoại chưa mở — engine đã giữ mode làm tham số state để đợt sau dùng.**
+
+1. **Bàn 11×13 + đội hình 12 quân/phe:** hai nhánh sông kéo dài (hàng
+   5–7), hang + 3 bẫy + 2 Tế Đàn mỗi phe giữ cấu trúc và dời theo tọa độ
+   đã duyệt (PLAN-v070 mục B/D). Đội hình nhân đôi nhóm yếu: Chuột ×2,
+   Mèo ×2, Sói ×2, Chó ×2; Báo/Hổ/Sư tử/Voi mỗi loài 1. Chuỗi cấp 1–8
+   không đổi, Xanh đi trước, giới hạn 150 lượt/phe.
+2. **Rừng tự nhiên (địa hình):** 2 cụm 2×2 đối xứng 180° ở vùng trung
+   lập. Quân thường đứng trong rừng được +1 cấp hiệu dụng khi ăn và khi
+   bị ăn (Chuột trong rừng vẫn ăn được Voi). Quân BIẾN HÌNH không di
+   chuyển vào ô rừng và không ăn được quân đang đứng trong rừng (kể cả
+   nhảy Đam qua quân trong rừng và trượt qua ô rừng). Thần thú không bị
+   rừng ảnh hưởng. Lửa Rồng không tác động địa hình rừng.
+3. **Hai đường thắng:** vào hang địch (chính) hoặc DIỆT SẠCH QUÂN
+   THƯỜNG của địch (phụ — mất toàn bộ quân thường là thua ngay, kể cả
+   đang có thần thú trên bàn; banner ghi rõ đường thắng).
+4. **ĐIỂM CHUYỂN (bước ngoặt duy nhất của ván):** khi thần thú ĐẦU TIÊN
+   rời bàn — bị hạ, hết hạn, vùng diệt, hay bất kỳ đường nào — cả hai
+   phe cùng nhận: linh khí THỤ ĐỘNG mỗi lượt ×2 (chỉ nguồn thụ động;
+   nguồn chủ động giữ nguyên), mở khóa tầng CỔ THẦN (Rồng — trước điểm
+   chuyển không triệu hồi được, thẻ Rồng trên thanh thần thú hiện khóa
+   kèm lý do), và giới hạn thần thú trên bàn tăng 1 → 2 mỗi phe. Mỗi
+   loài vẫn chỉ triệu hồi 1 lần/ván/phe. Có banner + dòng nhật ký khi
+   bước ngoặt kích hoạt.
+5. **6 thần thú hiện có chạy nguyên vẹn trên khung mới** (chưa thêm
+   thần thú mới ở giai đoạn này): hình học sông/hang/tế đàn/hồi sinh
+   theo bàn 11×13; dải lửa Rồng chạy suốt 13 hàng / 11 cột; hai thần
+   thú cùng phe sau điểm chuyển cùng đếm ngược tồn tại và cùng dùng
+   được kỹ năng.
+6. **Kỹ thuật:** engine tổng quát hóa theo HỒ SƠ BÀN của từng chế độ
+   (`boardProfile(mode)` — Classic/Beastmorph giữ nguyên hồ sơ 9×11,
+   online không đổi hành vi); số liệu Thần Thoại nằm ở khối
+   `modes.than-thoai` trong `config/rules.json` (bản đồ, đội hình,
+   giới hạn lượt, trần độ sâu bot). Bot: đào sâu lặp theo ngân sách
+   thời gian + trần độ sâu riêng của chế độ; bàn hiển thị từ phía ghế
+   người chơi như hai chế độ còn lại; mọi dialog giữ giới hạn chiều
+   cao + cuộn nội dung.
+
 ## [0.6.2] — 2026-12-08
 
 **XEM TRƯỚC dải lửa của Rồng khi chọn chế độ phun (chỉ tầng trình diễn —

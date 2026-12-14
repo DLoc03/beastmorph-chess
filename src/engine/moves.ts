@@ -11,17 +11,20 @@ import {
   RAT_SLUG,
   TRANSFORM_SAME_ENV_REQUIRED,
   TRANSFORM_TIERS,
-  TURN_LIMIT_PER_SIDE,
   denOwnerAt,
+  forestRankBonus,
   inBounds,
+  isFullMode,
   isOwnHalf,
   pieceDef,
   riverBranchAt,
   terrainAt,
   transformTierWithLegacy,
   trapOwnerAt,
+  turnLimitFor,
 } from './rules';
 import {
+  isNaturalForest,
   otherSide,
   pieceAt,
   posKey,
@@ -35,8 +38,8 @@ import { generateLegendActions, legendMoveActions, legendMoveTargets } from './l
 /** Ô (c, r) có đang là NƯỚC thật không (sông chưa đóng băng, hoặc ô nước dâng). Ô băng tính như đất. */
 export function isWaterCell(state: GameState, c: number, r: number): boolean {
   if (isFloodedCell(state, c, r)) return true;
-  if (terrainAt(c, r) !== 'song') return false;
-  const branch = riverBranchAt(c, r);
+  if (terrainAt(c, r, state.mode) !== 'song') return false;
+  const branch = riverBranchAt(c, r, state.mode);
   return !(branch !== null && state.frozen[branch]);
 }
 
@@ -104,11 +107,18 @@ export function isAuraFrozen(state: GameState, piece: PieceState): boolean {
   );
 }
 
-/** Cấp hiệu lực khi xét ăn quân (GDD §3): quân đứng trên bẫy của địch thì cấp = 0. */
+/**
+ * Cấp hiệu lực khi xét ăn quân (GDD §3): quân đứng trên bẫy của địch thì cấp = 0.
+ * v0.7.0 (chỉ Thần Thoại, PLAN-v070 mục E1): quân đứng trong RỪNG TỰ NHIÊN
+ * được +forest.naturalRankBonus cấp (địa hình trung tính — áp cho cả hai phe).
+ * Luật đặc biệt Chuột–Voi KHÔNG đi qua hàm này (xét theo loài ở canCapture)
+ * nên Chuột trong rừng vẫn ăn được Voi như chốt câu 5 của PLAN.
+ */
 export function effectiveRank(state: GameState, piece: PieceState): number {
   let rank = pieceDef(piece.slug)?.rank ?? 0;
-  const trapOwner = trapOwnerAt(piece.c, piece.r);
+  const trapOwner = trapOwnerAt(piece.c, piece.r, state.mode);
   if (trapOwner && trapOwner !== piece.side) rank = 0;
+  if (isNaturalForest(state, piece.c, piece.r)) rank += forestRankBonus(state.mode);
   return rank;
 }
 
@@ -152,7 +162,7 @@ export function movesForPiece(state: GameState, piece: PieceState): Pos[] {
   };
   // Ô có phải ô cấm vào vì địa hình (hang của mình) không — v0.2 đã bỏ núi.
   const isForbiddenTerrain = (c: number, r: number): boolean => {
-    if (terrainAt(c, r) === 'hang' && denOwnerAt(c, r) === piece.side) return true;
+    if (terrainAt(c, r, state.mode) === 'hang' && denOwnerAt(c, r, state.mode) === piece.side) return true;
     return false;
   };
 
@@ -160,7 +170,7 @@ export function movesForPiece(state: GameState, piece: PieceState): Pos[] {
   for (const [dc, dr] of DIRS) {
     const nc = piece.c + dc;
     const nr = piece.r + dr;
-    if (!inBounds(nc, nr) || isForbiddenTerrain(nc, nr)) continue;
+    if (!inBounds(nc, nr, state.mode) || isForbiddenTerrain(nc, nr)) continue;
     if (isWaterCell(state, nc, nr)) {
       // Chỉ quân biết bơi (Chuột) mới xuống nước; Sư tử/Hổ xử lý bằng nước nhảy bên dưới.
       if (def.swim) tryLand(nc, nr);
@@ -175,16 +185,16 @@ export function movesForPiece(state: GameState, piece: PieceState): Pos[] {
     for (const [dc, dr] of DIRS) {
       let c = piece.c + dc;
       let r = piece.r + dr;
-      if (!inBounds(c, r) || !isWaterCell(state, c, r)) continue;
+      if (!inBounds(c, r, state.mode) || !isWaterCell(state, c, r)) continue;
       let blocked = false;
-      while (inBounds(c, r) && isWaterCell(state, c, r)) {
+      while (inBounds(c, r, state.mode) && isWaterCell(state, c, r)) {
         const p = pieceAt(state, c, r);
         if (p && p.slug === RAT_SLUG) blocked = true;
         c += dc;
         r += dr;
       }
       // (c, r) giờ là ô đáp sau sông
-      if (blocked || !inBounds(c, r) || isForbiddenTerrain(c, r) || isWaterCell(state, c, r)) {
+      if (blocked || !inBounds(c, r, state.mode) || isForbiddenTerrain(c, r) || isWaterCell(state, c, r)) {
         continue;
       }
       tryLand(c, r);
@@ -255,8 +265,12 @@ function transformLand(
   c: number,
   r: number,
 ): LandKind | null {
-  if (!inBounds(c, r)) return null;
-  if (terrainAt(c, r) === 'hang') return null; // cả hai hang đều không vào được bằng biến hình
+  if (!inBounds(c, r, state.mode)) return null;
+  if (terrainAt(c, r, state.mode) === 'hang') return null; // cả hai hang đều không vào được bằng biến hình
+  // v0.7.0 (chỉ Thần Thoại, PLAN-v070 mục E1): quân biến hình KHÔNG di chuyển
+  // vào ô RỪNG TỰ NHIÊN và KHÔNG ăn được quân đang đứng trong rừng — một
+  // check duy nhất ở ô đích xử lý cả hai (kể cả ô đích trống lẫn có quân).
+  if (isNaturalForest(state, c, r)) return null;
   if (envBlocked(state, piece, form, c, r)) return null; // rào cản nước↔đất (v0.2)
   const occ = pieceAt(state, c, r);
   if (!occ) return 'empty';
@@ -274,7 +288,8 @@ function sliderPassable(
   c: number,
   r: number,
 ): boolean {
-  if (terrainAt(c, r) === 'hang') return false;
+  if (terrainAt(c, r, state.mode) === 'hang') return false;
+  if (isNaturalForest(state, c, r)) return false; // v0.7.0: biến hình không trượt qua/ vào rừng tự nhiên
   if (envBlocked(state, piece, form, c, r)) return false;
   return true;
 }
@@ -284,8 +299,8 @@ function sliderPassable(
  * hình trượt vô hạn mới bị chặn bởi ô này (xem rayTargets / cannonTargets);
  * bẫy phe mình và ô không phải bẫy trả false.
  */
-function isEnemyTrapCell(piece: PieceState, c: number, r: number): boolean {
-  const owner = trapOwnerAt(c, r);
+function isEnemyTrapCell(state: GameState, piece: PieceState, c: number, r: number): boolean {
+  const owner = trapOwnerAt(c, r, state.mode);
   return owner !== null && owner !== piece.side;
 }
 
@@ -300,10 +315,10 @@ function rayTargets(
   for (const [dc, dr] of dirs) {
     let c = piece.c + dc;
     let r = piece.r + dr;
-    while (inBounds(c, r)) {
+    while (inBounds(c, r, state.mode)) {
       // A1 (v0.5): bẫy địch chặn cứng — không đáp (kể cả ăn quân đứng trên
       // bẫy), không trượt qua; xét TRƯỚC mọi xử lý khác trên ô này.
-      if (isEnemyTrapCell(piece, c, r)) break;
+      if (isEnemyTrapCell(state, piece, c, r)) break;
       const occ = pieceAt(state, c, r);
       if (occ) {
         if (transformLand(state, piece, form, c, r) === 'capture') out.push({ c, r });
@@ -330,8 +345,8 @@ function cannonTargets(state: GameState, piece: PieceState): Pos[] {
     // không trượt qua, không dùng ô phía sau làm ngòi theo hướng này). Quân
     // đứng TRÊN ô bẫy địch vẫn là ngòi bình thường — vòng lặp dừng ở quân đó
     // trước khi xét bẫy. Pha 2 (đường ăn) KHÔNG đổi theo quyết định v0.5.
-    while (inBounds(c, r) && !pieceAt(state, c, r)) {
-      if (isEnemyTrapCell(piece, c, r) || transformLand(state, piece, 'phao', c, r) === null) {
+    while (inBounds(c, r, state.mode) && !pieceAt(state, c, r)) {
+      if (isEnemyTrapCell(state, piece, c, r) || transformLand(state, piece, 'phao', c, r) === null) {
         c = -1; // địa hình cấm / bẫy địch — hướng này dừng hẳn, không có ngòi phía sau
         break;
       }
@@ -339,12 +354,12 @@ function cannonTargets(state: GameState, piece: PieceState): Pos[] {
       c += dc;
       r += dr;
     }
-    if (!inBounds(c, r) || c < 0) continue;
+    if (!inBounds(c, r, state.mode) || c < 0) continue;
     // (c, r) là quân đầu tiên trên đường = ngòi; nhảy qua nó
     c += dc;
     r += dr;
     // Pha 2 — trượt tiếp; quân đầu tiên gặp được: địch thường thì ăn, còn lại thì dừng
-    while (inBounds(c, r)) {
+    while (inBounds(c, r, state.mode)) {
       const occ = pieceAt(state, c, r);
       if (occ) {
         if (transformLand(state, piece, 'phao', c, r) === 'capture') out.push({ c, r });
@@ -375,7 +390,7 @@ function knightTargets(state: GameState, piece: PieceState): Pos[] {
   for (const [dc, dr] of KNIGHT_JUMPS) {
     const c = piece.c + dc;
     const r = piece.r + dr;
-    if (!inBounds(c, r)) continue;
+    if (!inBounds(c, r, state.mode)) continue;
     if (transformLand(state, piece, 'ma-co-vua', c, r) !== null) out.push({ c, r });
   }
   return out;
@@ -424,7 +439,8 @@ function damTargets(state: GameState, piece: PieceState): Pos[] {
       mid &&
       mid.side !== piece.side &&
       mid.kind === 'normal' &&
-      !isAbsolutelyProtected(state, mid)
+      !isAbsolutelyProtected(state, mid) &&
+      !isNaturalForest(state, mid.c, mid.r) // v0.7.0: quân trong rừng tự nhiên miễn ăn bởi biến hình (cả nhảy Đam)
     ) {
       const c2 = piece.c + dc * 2;
       const r2 = piece.r + dr * 2;
@@ -473,7 +489,7 @@ function kingTargets(state: GameState, piece: PieceState): Pos[] {
  */
 function siTargets(state: GameState, piece: PieceState): Pos[] {
   return stepTargets(state, piece, 'si', DIAG_DIRS).filter((p) =>
-    isOwnHalf(piece.side, p.r),
+    isOwnHalf(piece.side, p.r, state.mode),
   );
 }
 
@@ -486,11 +502,11 @@ function xiangqiElephantTargets(state: GameState, piece: PieceState): Pos[] {
   for (const [dc, dr] of DIAG_DIRS) {
     const mc = piece.c + dc;
     const mr = piece.r + dr;
-    if (!inBounds(mc, mr)) continue;
+    if (!inBounds(mc, mr, state.mode)) continue;
     if (pieceAt(state, mc, mr)) continue; // điểm tượng: ô giữa có quân → chặn
     const c = piece.c + dc * 2;
     const r = piece.r + dr * 2;
-    if (!isOwnHalf(piece.side, r)) continue; // không qua sông — chỉ nửa bàn mình
+    if (!isOwnHalf(piece.side, r, state.mode)) continue; // không qua sông — chỉ nửa bàn mình
     if (transformLand(state, piece, 'tuong-tuong', c, r) !== null) out.push({ c, r });
   }
   return out;
@@ -560,7 +576,7 @@ export function transformMovesForPiece(
       // Tốt (cờ tướng): 1 ô THẲNG về phía địch; đứng ở nửa bàn địch thì thêm 2 ô NGANG.
       const fwd = piece.side === 'm' ? -1 : 1;
       const dirs: (readonly [number, number])[] = [[0, fwd]];
-      if (isOwnHalf(otherSide(piece.side), piece.r)) {
+      if (isOwnHalf(otherSide(piece.side), piece.r, state.mode)) {
         dirs.push([-1, 0], [1, 0]);
       }
       return stepTargets(state, piece, form, dirs);
@@ -596,14 +612,14 @@ function isTerminal(state: GameState): boolean {
     if (p.kind === 'normal') {
       if (p.side === 'm') hasM = true;
       else hasO = true;
-      const den = denOwnerAt(p.c, p.r);
+      const den = denOwnerAt(p.c, p.r, state.mode);
       if (den && den !== p.side) return true; // đã có quân vào hang địch
     }
   }
   if (!hasM || !hasO) return true;
   if (
-    state.turnsPlayed.m >= TURN_LIMIT_PER_SIDE &&
-    state.turnsPlayed.o >= TURN_LIMIT_PER_SIDE
+    state.turnsPlayed.m >= turnLimitFor(state.mode) &&
+    state.turnsPlayed.o >= turnLimitFor(state.mode)
   ) {
     return true;
   }
@@ -632,7 +648,7 @@ export function legalActions(state: GameState): Action[] {
     for (const to of movesForPiece(state, p)) {
       out.push({ type: 'move', from: { c: p.c, r: p.r }, to });
     }
-    if (state.mode === 'beastmorph' && p.kind === 'normal') {
+    if (isFullMode(state.mode) && p.kind === 'normal') {
       for (const [form, tier] of Object.entries(TRANSFORM_TIERS)) {
         if (state.energy[state.turn] < tier.cost) continue;
         for (const to of transformMovesForPiece(state, p, form)) {
@@ -641,7 +657,7 @@ export function legalActions(state: GameState): Action[] {
       }
     }
   }
-  if (state.mode === 'beastmorph') {
+  if (isFullMode(state.mode)) {
     out.push(...generateLegendActions(state));
   }
   return out;

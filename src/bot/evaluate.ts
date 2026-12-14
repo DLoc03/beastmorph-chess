@@ -9,11 +9,13 @@
 // Thắng/thua chung cuộc KHÔNG chấm ở đây — search.ts xử lý bằng điểm cực trị.
 
 import {
-  COLS,
   LEGENDS,
-  ROWS,
+  boardCols,
+  boardRows,
   denCell,
+  isFullMode,
   legendDef,
+  maxLegendsOnBoard,
   otherSide,
   pieceDef,
   type GameState,
@@ -31,7 +33,10 @@ const W_LEGEND_COST = 18; // mỗi 🔮 giá của thần thú trên bàn (v0.2:
 const W_LEGEND_LIFETIME = 25; // mỗi lượt tồn tại còn lại
 const W_OPTION_COST = 2; // mỗi 🔮 giá của loài chưa gọi (đủ 🔮 thì tính đủ)
 
-const MAX_DIST = COLS - 1 + (ROWS - 1); // khoảng cách Manhattan lớn nhất trên bàn
+/** Khoảng cách Manhattan lớn nhất trên bàn của chế độ đang chơi (9×11 hoặc 11×13). */
+function maxDist(state: GameState): number {
+  return boardCols(state.mode) - 1 + (boardRows(state.mode) - 1);
+}
 
 function legendValue(p: PieceState): number {
   const def = legendDef(p.slug);
@@ -41,8 +46,13 @@ function legendValue(p: PieceState): number {
 
 /** Giá trị quyền chọn triệu hồi còn lại của một phe (loài chưa gọi; có thần thú rồi thì = 0). */
 function summonOptionValue(state: GameState, side: Side): number {
-  if (state.mode !== 'beastmorph') return 0;
-  if (state.pieces.some((p) => p.kind === 'legend' && p.side === side)) return 0;
+  if (!isFullMode(state.mode)) return 0;
+  // Đã chạm trần thần thú trên bàn của thời điểm này (Thần Thoại: 1 trước
+  // điểm chuyển, 2 sau) thì quyền chọn triệu hồi thêm không còn giá trị.
+  const onBoard = state.pieces.filter(
+    (p) => p.kind === 'legend' && p.side === side,
+  ).length;
+  if (onBoard >= maxLegendsOnBoard(state.mode, state.escalated ?? false)) return 0;
   let sum = 0;
   for (const [slug, def] of Object.entries(LEGENDS)) {
     if (state.summonedSpecies[side].includes(slug)) continue;
@@ -54,8 +64,9 @@ function summonOptionValue(state: GameState, side: Side): number {
 
 export function evaluate(state: GameState, side: Side): number {
   const foe = otherSide(side);
-  const myDen = denCell(side);
-  const foeDen = denCell(foe);
+  const myDen = denCell(side, state.mode);
+  const foeDen = denCell(foe, state.mode);
+  const MAX_DIST = maxDist(state);
   let score = 0;
 
   for (const p of state.pieces) {
@@ -75,7 +86,7 @@ export function evaluate(state: GameState, side: Side): number {
     }
   }
 
-  if (state.mode === 'beastmorph') {
+  if (isFullMode(state.mode)) {
     score += (state.energy[side] - state.energy[foe]) * W_ENERGY;
     score += (state.spirit[side] - state.spirit[foe]) * W_SPIRIT;
     score += summonOptionValue(state, side) - summonOptionValue(state, foe);
