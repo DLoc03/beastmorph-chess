@@ -2,7 +2,19 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
-## [0.10.0] — 2026-12-14 (CHỈ LOCAL — chưa phát hành, chờ nghiệm thu tổng thể)
+## [0.10.1] — 2026-12-14
+
+**Hotfix drawer tự mở (Nguyen báo khi chơi thử bản live v0.10.0):**
+click/chạm vào quân cờ giờ CHỈ để chọn quân và đi quân như trước
+v0.10.0, drawer thông tin KHÔNG tự bung ra nữa ở mọi khổ màn (kể cả
+khi bấm quân địch hoặc quân không thuộc lượt đi). Xem thông tin quân
+qua nút ⓘ "Thông tin" ngoài bàn (hiện ở mọi khổ màn, mở đúng quân
+đang chọn hoặc quân vừa bấm gần nhất) và nhấn giữ quân trên điện
+thoại. Layout drawer khi mở giữ nguyên: desktop panel cạnh bàn không
+che bàn, mobile bottom sheet giới hạn chiều cao + cuộn trong, đóng
+drawer không bỏ chọn quân. Chỉ sửa lớp giao diện, engine không đổi.
+
+## [0.10.0] — 2026-12-14
 
 **ĐỢT THẦN THÚ CUỐI: ĐẾ GIANG (HỖN ĐỘN) (hồ sơ Nguyen KHÓA
 2026-12-09, đổi tên 2026-12-14). Tầng cổ thần: ở Thần Thoại bị khóa

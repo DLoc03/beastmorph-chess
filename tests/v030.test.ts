@@ -614,7 +614,7 @@ function tokAt(view: BoardView, row: number, col: number): HTMLElement {
 }
 
 describe('F — panel đếm ngược THẦN THÚ TRÊN BÀN (v0.3)', () => {
-  it('liệt kê thần thú CẢ HAI phe với màu phe + badge ⏳; bấm mục → mở drawer của thần thú đó; không có thần thú → ẩn panel', async () => {
+  it('liệt kê thần thú CẢ HAI phe với màu phe + badge ⏳; bấm mục như bấm quân trên bàn (drawer không tự mở, ⓘ mở đúng thần thú); không có thần thú → ẩn panel', async () => {
     const { view, game } = buildFreshGame();
     game.loadState(
       vstate(
@@ -640,10 +640,14 @@ describe('F — panel đếm ngược THẦN THÚ TRÊN BÀN (v0.3)', () => {
     expect(rongItem.textContent).toContain('5'); // badge đếm ngược tồn tại
     expect(trexItem.classList.contains('o')).toBe(true);
     expect(trexItem.textContent).toContain('3');
-    // Bấm mục T-Rex (quân địch, không phải lượt nó) → drawer mở như bấm vào quân
+    // Bấm mục T-Rex (quân địch, không phải lượt nó) = bấm vào quân trên bàn:
+    // v0.10.1 drawer KHÔNG tự mở; nút ⓘ mở đúng thông tin T-Rex
     (trexItem as HTMLButtonElement).click();
     await tick();
+    expect(view.drawer.isOpen).toBe(false);
+    ($('infoBtn') as HTMLButtonElement).click();
     expect(view.drawer.isOpen).toBe(true);
+    expect(view.drawer.currentSlug).toBe('t-rex');
     // Ván không thần thú → panel ẩn hẳn
     game.loadState(vstate([['voi', 'm', 8, 10]], [], 'm'));
     await tick();

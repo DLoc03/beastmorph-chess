@@ -4,7 +4,8 @@
 //  - xem thông tin bằng NHẤN GIỮ ~450ms (hủy khi nhả sớm / di chuyển;
 //    click theo sau bị nuốt 1 lần) hoặc nút "Thông tin" khi đang chọn quân;
 //  - nhấn giữ thẻ thần thú → drawer thần thú, click theo sau bị nuốt;
-//  - desktop giữ nguyên hành vi cũ (tap là mở drawer).
+//  - v0.10.1: desktop cũng như mobile — click quân không tự mở drawer,
+//    xem thông tin bằng nút ⓘ (nhấn giữ chỉ có trên mobile).
 // jsdom không có layout thật: nhận diện viewport qua stub matchMedia.
 // ============================================================
 import { readFileSync } from 'node:fs';
@@ -271,8 +272,8 @@ describe('mobile — thẻ thần thú: nhấn giữ xem thông tin, tap vẫn l
   });
 });
 
-describe('desktop — hành vi cũ giữ nguyên', () => {
-  it('tap quân mình → chọn quân VÀ drawer mở song song như trước', async () => {
+describe('desktop — v0.10.1 click quân không tự mở drawer', () => {
+  it('click quân mình → chỉ chọn quân, drawer đóng; nút ⓘ mở/đóng drawer quân chọn', async () => {
     stubViewport(false);
     const { view, game } = buildFreshGame();
     game.loadState(
@@ -285,18 +286,18 @@ describe('desktop — hành vi cũ giữ nguyên', () => {
     const tok = tokAt(view, 10, 1);
     tok.click();
     expect(tok.classList.contains('sel')).toBe(true);
-    expect(view.drawer.isOpen).toBe(true);
-    expect(view.drawer.currentSlug).toBe('ho');
-    // v0.10.0: nút ⓘ hiện cả trên desktop, bấm để đóng/mở drawer quân chọn
+    // v0.10.1: drawer KHÔNG tự bung khi click quân trên desktop nữa
+    expect(view.drawer.isOpen).toBe(false);
+    // Nút ⓘ hiện cả trên desktop, bấm để mở/đóng drawer quân chọn
     const infoBtn = $('infoBtn') as HTMLButtonElement;
     expect(infoBtn.hidden).toBe(false);
     expect(infoBtn.disabled).toBe(false);
     infoBtn.click();
-    expect(view.drawer.isOpen).toBe(false);
-    expect(tok.classList.contains('sel')).toBe(true);
-    infoBtn.click();
     expect(view.drawer.isOpen).toBe(true);
     expect(view.drawer.currentSlug).toBe('ho');
+    infoBtn.click();
+    expect(view.drawer.isOpen).toBe(false);
+    expect(tok.classList.contains('sel')).toBe(true); // đóng không bỏ chọn
     // Nhấn giữ trên desktop KHÔNG đổi hành vi (không có đường long-press)
     view.drawer.close();
     tok.dispatchEvent(pEvt('pointerdown'));

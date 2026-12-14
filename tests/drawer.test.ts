@@ -1,5 +1,8 @@
 // Test drawer thông tin quân (bổ sung sau GĐ0 theo yêu cầu chủ dự án):
-// bấm quân → drawer cạnh phải mở với đúng nội dung theo loài/phe/loại quân.
+// nội dung drawer đúng theo loài/phe/loại quân. v0.10.1: bấm quân KHÔNG
+// tự mở drawer nữa (Nguyen báo drawer tự bung gây bất tiện) — drawer chỉ
+// mở qua nút ⓘ ngoài bàn / nhấn giữ mobile; test nội dung mở trực tiếp
+// bằng view.drawer.open().
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -34,6 +37,9 @@ describe('drawer thông tin quân thường', () => {
   it('Hổ phe Xanh: mở drawer, cấp 6, ăn được Báo/Chó/Sói/Mèo/Chuột — không có Voi/Sư tử', () => {
     const { view } = buildFreshBoard();
     tokAt(view, 10, 1).click(); // Hổ phe Xanh theo startPosition_CONFIRM
+    // v0.10.1: bấm quân chỉ chọn, drawer KHÔNG tự mở
+    expect(view.drawer.isOpen).toBe(false);
+    view.drawer.open('ho', 'm');
     const drawer = view.drawer.element;
     expect(view.drawer.isOpen).toBe(true);
     expect(view.drawer.currentSlug).toBe('ho');
@@ -61,6 +67,8 @@ describe('drawer thông tin quân thường', () => {
   it('Chuột: danh sách ăn được có Voi (luật đặc biệt) và ghi chú nước/bờ', () => {
     const { view } = buildFreshBoard();
     tokAt(view, 8, 7).click(); // Chuột phe Xanh
+    expect(view.drawer.isOpen).toBe(false); // v0.10.1: không tự mở
+    view.drawer.open('chuot', 'm');
     const drawer = view.drawer.element;
     const chips = chipTexts(drawer);
     expect(chips.some((t) => t.startsWith('Voi'))).toBe(true);
@@ -72,6 +80,8 @@ describe('drawer thông tin quân thường', () => {
   it('Voi: danh sách ăn được KHÔNG có Chuột', () => {
     const { view } = buildFreshBoard();
     tokAt(view, 8, 1).click(); // Voi phe Xanh
+    expect(view.drawer.isOpen).toBe(false); // v0.10.1: không tự mở
+    view.drawer.open('voi', 'm');
     const drawer = view.drawer.element;
     const chips = chipTexts(drawer);
     expect(chips.some((t) => t.startsWith('Chuột'))).toBe(false);
@@ -82,6 +92,8 @@ describe('drawer thông tin quân thường', () => {
   it('Sư tử phe Đỏ: drawer viền đỏ (side-o), ảnh front, ghi Phe Đỏ', () => {
     const { view } = buildFreshBoard();
     tokAt(view, 0, 1).click(); // Sư tử phe Đỏ
+    expect(view.drawer.isOpen).toBe(false); // v0.10.1: không tự mở
+    view.drawer.open('su-tu', 'o');
     const drawer = view.drawer.element;
     expect(drawer.classList.contains('side-o')).toBe(true);
     expect(drawer.querySelector('.meta')?.textContent).toContain('Phe Đỏ');
@@ -89,25 +101,24 @@ describe('drawer thông tin quân thường', () => {
     expect(img.getAttribute('src')).toContain('su-tu_front_o.png');
   });
 
-  it('bấm lại quân đang chọn thì đóng; đổi quân thì cập nhật nội dung, drawer giữ mở; bấm ô trống thì đóng', () => {
+  it('v0.10.1: bấm quân (kể cả đổi quân, bấm lại, bấm ô trống) không bao giờ tự mở drawer; nút × đóng drawer đã mở', () => {
     const { view } = buildFreshBoard();
     const ho = tokAt(view, 10, 1);
     ho.click();
-    expect(view.drawer.isOpen).toBe(true);
+    expect(view.drawer.isOpen).toBe(false);
     ho.click();
     expect(view.drawer.isOpen).toBe(false);
-    // Đổi sang Báo phe Xanh (hàng 8, cột 5)
+    // Đổi sang Báo phe Xanh (hàng 8, cột 5) — vẫn không tự mở
     ho.click();
     tokAt(view, 8, 5).click();
-    expect(view.drawer.isOpen).toBe(true);
-    expect(view.drawer.currentSlug).toBe('bao');
-    expect(view.drawer.element.querySelector('h2')?.textContent).toBe('Báo');
-    // Bấm vào ô trống (hàng 0, cột 0) → đóng
+    expect(view.drawer.isOpen).toBe(false);
+    // Bấm vào ô trống (hàng 0, cột 0) — vẫn đóng
     (view.cells[0]![0] as HTMLElement).click();
     expect(view.drawer.isOpen).toBe(false);
-    // Nút × cũng đóng được
-    ho.click();
+    // Drawer mở bằng đường chủ động (nút ⓘ/nhấn giữ gọi open) thì nút × đóng được
+    view.drawer.open('ho', 'm');
     expect(view.drawer.isOpen).toBe(true);
+    expect(view.drawer.currentSlug).toBe('ho');
     (view.drawer.element.querySelector('.drawer-close') as HTMLButtonElement).click();
     expect(view.drawer.isOpen).toBe(false);
   });
@@ -121,6 +132,8 @@ describe('drawer thông tin thần thú (v0.2)', () => {
     const tok = buildPiece('rong', 'm');
     cell.appendChild(tok);
     tok.click();
+    expect(view.drawer.isOpen).toBe(false); // v0.10.1: không tự mở
+    view.drawer.open('rong', 'm');
     const drawer = view.drawer.element;
     expect(view.drawer.isOpen).toBe(true);
     expect(drawer.querySelector('h2')?.textContent).toBe('Rồng');

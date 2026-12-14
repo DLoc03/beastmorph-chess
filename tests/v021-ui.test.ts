@@ -105,8 +105,9 @@ describe('mục 4 — huy hiệu biến hình chỉ thoáng qua (v0.2.1)', () =>
     // Trạng thái kiệt sức vẫn còn như cũ
     expect(tok2.classList.contains('exhausted')).toBe(true);
     // Drawer của quân: KHÔNG còn dòng "Đang mang hình…"
-    tok2.click(); // không phải lượt của Hổ → chỉ mở drawer
-    expect(view.drawer.isOpen).toBe(true);
+    tok2.click(); // không phải lượt của Hổ → v0.10.1: drawer không tự mở
+    expect(view.drawer.isOpen).toBe(false);
+    view.drawer.open('ho', 'm');
     expect(view.drawer.element.textContent).not.toContain('Đang mang hình');
     // Nhưng nhật ký vẫn ghi nước biến hình như cũ
     expect($('movelog')!.textContent).toContain('biến hình Mã');

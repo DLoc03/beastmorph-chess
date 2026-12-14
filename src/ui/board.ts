@@ -422,9 +422,10 @@ function prefersReduced(): boolean {
 
 /**
  * v0.2.2: viewport mobile — CÙNG ngưỡng với CSS (@media(max-width:820px) trong
- * board.css, nơi drawer biến thành bottom sheet). Trên mobile, tap quân =
- * thao tác chơi thuần (drawer không tự mở — xem pick()); xem thông tin bằng
- * nhấn giữ hoặc nút "Thông tin" của game.ts. Desktop giữ hành vi cũ.
+ * board.css, nơi drawer biến thành bottom sheet). Tap/click quân ở mọi khổ
+ * màn đều là thao tác chơi thuần (drawer không tự mở — xem pick(),
+ * v0.10.1); xem thông tin bằng nút "Thông tin" của game.ts, riêng mobile
+ * thêm nhấn giữ.
  */
 export function isMobileViewport(): boolean {
   try {
@@ -885,13 +886,13 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
   document.body.appendChild(drawer.element);
 
   // ===== Chọn quân / đi quân =====
-  // Mặc định (GĐ0): chế độ xem tĩnh — bấm quân thì nâng lên + tô sáng ô kề + mở drawer.
+  // Mặc định (GĐ0): chế độ xem tĩnh — bấm quân thì nâng lên + tô sáng ô kề.
   // Khi game.ts gắn hooks (GĐ1): ô đích lấy từ engine; bấm ô đích (hoặc quân địch trên
-  // ô đích) thì đi quân thật qua hooks.onMove; bấm quân không thuộc lượt chỉ mở drawer.
-  // v0.2.2: riêng MOBILE (≤820px) bấm quân KHÔNG mở drawer ở mọi đường trên —
-  // drawer ở mobile là bottom sheet che bàn, chặn thao tác chơi. Xem thông tin
-  // trên mobile: NHẤN GIỮ quân (~450ms, khối riêng bên dưới) hoặc nút "Thông tin"
-  // trong thanh tác vụ (game.ts) khi đang có quân được chọn.
+  // ô đích) thì đi quân thật qua hooks.onMove.
+  // v0.10.1: bấm quân KHÔNG tự mở drawer ở BẤT KỲ khổ màn nào (trước đây
+  // desktop tự mở, mobile đã bỏ từ v0.2.2 vì bottom sheet che bàn). Xem
+  // thông tin: nút ⓘ "Thông tin" ngoài bàn (game.ts, mọi khổ màn) hoặc
+  // NHẤN GIỮ quân trên mobile (~450ms, khối riêng bên dưới).
   let gameHooks: BoardGameHooks | null = null;
   let sel: HTMLElement | null = null;
   let selPos: { c: number; r: number } | null = null;
@@ -988,9 +989,9 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
         selPos = { c, r };
         selSide = side;
         tok.classList.add('sel');
-        // v0.2.2: mobile KHÔNG tự mở drawer khi chọn quân (bottom sheet che
-        // bàn → không đi/biến hình được). Xem thông tin: nhấn giữ / nút Thông tin.
-        if (!isMobileViewport()) drawer.open(slug, side);
+        // v0.10.1: click/chạm quân CHỈ để chọn và đi quân ở mọi khổ màn —
+        // drawer KHÔNG tự mở nữa (Nguyen báo drawer tự bung mỗi lần click
+        // gây bất tiện). Xem thông tin: nút ⓘ ngoài bàn / nhấn giữ mobile.
         gameHooks.onSelectionChange?.({ c, r, slug, side });
         for (const t of gameHooks.targetsFor(c, r)) {
           targetKeys.add(posKey(t.c, t.r));
@@ -1006,11 +1007,9 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       } else if (slug) {
         gameHooks.onPickDenied?.(slug, side, c, r);
       }
-      // Quân không thuộc lượt đi: desktop mở drawer xem thông tin, giữ nguyên
-      // lựa chọn đi hiện tại; mobile không mở (nhấn giữ để xem — v0.2.2).
-      if (slug && (side === 'm' || side === 'o') && !isMobileViewport()) {
-        drawer.open(slug, side);
-      }
+      // Quân không thuộc lượt đi (kể cả quân địch): v0.10.1 KHÔNG tự mở
+      // drawer nữa — hooks ở trên đã ghi nhận quân vừa bấm để nút ⓘ ngoài
+      // bàn mở đúng thông tin của nó khi người chơi muốn xem.
       return;
     }
 
@@ -1023,9 +1022,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     }
     sel = tok;
     tok.classList.add('sel');
-    if (slug && (side === 'm' || side === 'o') && !isMobileViewport()) {
-      drawer.open(slug, side);
-    }
+    // v0.10.1: chế độ tĩnh cũng không tự mở drawer khi bấm quân.
     for (const [dr, dc] of [
       [1, 0],
       [-1, 0],

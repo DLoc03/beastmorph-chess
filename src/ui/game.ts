@@ -509,9 +509,10 @@ export function createGame(view: BoardView): GameController {
   }
 
   // ——— Nút ⓘ Thông tin ngoài bàn (v0.10.0, mọi khổ màn) ———
-  // Desktop click quân tự mở drawer cạnh bàn; mobile giữ chạm-để-đi +
-  // nhấn giữ. Nút này luôn hiện ở thanh tác vụ: mở/đóng drawer của quân
-  // đang chọn, hoặc quân vừa click/xem gần nhất nếu không còn lựa chọn.
+  // v0.10.1: click quân không tự mở drawer nữa ở mọi khổ màn — nút này là
+  // đường xem thông tin chính (mobile thêm nhấn giữ). Nút luôn hiện ở
+  // thanh tác vụ: mở/đóng drawer của quân đang chọn, hoặc quân vừa
+  // click/xem gần nhất nếu không còn lựa chọn.
   function infoTarget(): { slug: string; side: Side } | null {
     if (selected) return { slug: selected.slug, side: selected.side };
     if (lastInfoPiece) return lastInfoPiece;
@@ -1231,7 +1232,8 @@ export function createGame(view: BoardView): GameController {
    * (cập nhật qua renderHud sau mỗi nước đi). v0.5 (mục D): ONLINE chỉ hiện
    * thần thú của NGƯỜI XEM; OFFLINE hiện cả hai phe như cũ. Chưa có thần
    * thú nào (hoặc mode Cổ điển) → ẩn hẳn panel cho gọn. Bấm một mục = bấm
-   * vào chính thần thú đó trên bàn (chọn quân / mở drawer như thường).
+   * vào chính thần thú đó trên bàn (chọn quân như thường; xem thông tin
+   * qua nút ⓘ — v0.10.1 drawer không tự mở khi bấm quân).
    */
   function renderLegendTracker(): void {
     if (!trackerEl || !trackerList) return;
@@ -1281,7 +1283,7 @@ export function createGame(view: BoardView): GameController {
         const tok = view.cells[p.r]?.[p.c]?.querySelector('.tok') as
           | HTMLElement
           | null;
-        tok?.click(); // = bấm vào thần thú trên bàn (chọn / mở drawer)
+        tok?.click(); // = bấm vào thần thú trên bàn (chọn quân)
       });
       trackerList.appendChild(item);
     }

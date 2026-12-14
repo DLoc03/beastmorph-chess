@@ -22,6 +22,7 @@ function buildFreshGame(): { view: BoardView; game: GameController } {
     '<div id="banner" hidden><div class="bn" id="bannerTitle"></div><div class="bd" id="bannerReason"></div><button id="bannerNew">Ván mới</button></div>' +
     '<div id="ngdlg" hidden><button id="ngStart">Bắt đầu ván mới</button><button id="ngCancel">Hủy</button></div>' +
     '<div id="ui"><button id="newGameBtn">Ván mới</button><button id="undoBtn">Hoàn tác</button>' +
+    '<button id="infoBtn" disabled>Thông tin</button>' +
     '<button id="sndBtn" aria-pressed="true">Âm thanh: bật</button></div>';
   const board = document.getElementById('board')!;
   const view = buildBoard(board);
@@ -49,7 +50,9 @@ describe('ván đấu 2 người cùng máy (GĐ1)', () => {
     expect(document.getElementById('turnText')?.textContent).toBe('Lượt của Xanh');
     tokAt(view, 10, 1).click(); // Hổ phe Xanh
     expect(moveKeys(view).sort()).toEqual(['0,10', '1,9', '2,10']);
-    // Drawer vẫn mở song song với lựa chọn đi
+    // v0.10.1: chọn quân KHÔNG tự mở drawer; bấm nút ⓘ mới mở đúng quân
+    expect(view.drawer.isOpen).toBe(false);
+    (document.getElementById('infoBtn') as HTMLButtonElement).click();
     expect(view.drawer.isOpen).toBe(true);
     expect(view.drawer.currentSlug).toBe('ho');
   });
@@ -73,7 +76,7 @@ describe('ván đấu 2 người cùng máy (GĐ1)', () => {
     expect(tokAt(view, 9, 1).dataset.piece).toBe('ho');
   });
 
-  it('bấm quân KHÔNG thuộc lượt đi → không hiện ô đi, chỉ mở drawer xem thông tin', async () => {
+  it('bấm quân KHÔNG thuộc lượt đi → không hiện ô đi, drawer không tự mở; nút ⓘ mở đúng quân đó', async () => {
     const { view } = buildFreshGame();
     tokAt(view, 10, 1).click();
     (view.cells[9]![1] as HTMLElement).click();
@@ -81,6 +84,9 @@ describe('ván đấu 2 người cùng máy (GĐ1)', () => {
     // Giờ là lượt Đỏ; bấm Báo phe Xanh (8,5)
     tokAt(view, 8, 5).click();
     expect(moveKeys(view)).toHaveLength(0);
+    // v0.10.1: drawer không tự bung khi bấm quân địch/không thuộc lượt
+    expect(view.drawer.isOpen).toBe(false);
+    (document.getElementById('infoBtn') as HTMLButtonElement).click();
     expect(view.drawer.isOpen).toBe(true);
     expect(view.drawer.currentSlug).toBe('bao');
   });
