@@ -74,6 +74,7 @@ import {
   type Action,
   type BurrowState,
   type ChaosEffect,
+  type ChaosLandingKind,
   type ChaosEvent,
   type ChaosFlipDetail,
   type ChaosPieceRef,
@@ -426,6 +427,7 @@ function pushSwallowEvent(d: Draft, legend: PieceState, victim: PieceState): voi
     kind: 'swallow',
     side: legend.side,
     legendId: legend.id,
+    legendAt: { c: legend.c, r: legend.r },
     victimId: victim.id,
     victimSlug: victim.slug,
     victimSide: victim.side,
@@ -514,6 +516,32 @@ const CHAOS_EFFECTS: readonly ChaosEffect[] = [
   'hoi-sinh-dai-loan',
 ];
 
+function chaosLandingAt(
+  d: Draft,
+  c: number,
+  r: number,
+): { landing: ChaosLandingKind; landingOwner?: Side } {
+  if (d.burning.some((b) => b.c === c && b.r === r)) return { landing: 'burning' };
+  if (d.burrows.some((b) => (b.a.c === c && b.a.r === r) || (b.b.c === c && b.b.r === r))) {
+    return { landing: 'burrow' };
+  }
+  const key = posKey(c, r);
+  if (
+    d.forestOrigins[key] === 'natural' ||
+    d.legendForests.some((f) => f.cells.includes(key))
+  ) {
+    return { landing: 'forest' };
+  }
+  const trapOwner = trapOwnerAt(c, r, d.mode);
+  if (trapOwner) return { landing: 'trap', landingOwner: trapOwner };
+  const altarOwner = altarOwnerAt(c, r, d.mode);
+  if (altarOwner) return { landing: 'altar', landingOwner: altarOwner };
+  const branch = riverBranchAt(c, r, d.mode);
+  if (branch) return { landing: d.frozen[branch] ? 'frozen-river' : 'river' };
+  if (draftIsWater(d, c, r)) return { landing: 'flooded-land' };
+  return { landing: 'empty-land' };
+}
+
 /**
  * Tự phân giải của Đế Giang: rút mặt (50/50) rồi rút 1 trong 6 cặp hiệu
  * ứng gương. Người chơi không chọn mục tiêu; không có mục tiêu hợp lệ
@@ -534,6 +562,7 @@ function resolveHonMang(d: Draft, legend: PieceState): void {
     kind: 'flip',
     side: owner,
     legendId: legend.id,
+    legendAt: { c: legend.c, r: legend.r },
     face,
     effect,
     fizzled: false,
@@ -547,6 +576,7 @@ function resolveHonMang(d: Draft, legend: PieceState): void {
       const targetSide = heads ? owner : foe;
       const amount = legendDetailNumber('de-giang', 'chaos', 'spiritAmount') ?? 12;
       detail.targetSide = targetSide;
+      detail.requestedAmount = amount;
       detail.resourceBefore = d.spirit[targetSide];
       d.spirit[targetSide] = Math.min(SPIRIT_MAX, d.spirit[targetSide] + amount);
       detail.resourceAfter = d.spirit[targetSide];
@@ -564,6 +594,7 @@ function resolveHonMang(d: Draft, legend: PieceState): void {
           )
         : 0;
       detail.targetSide = owner;
+      detail.requestedAmount = Math.abs(target - d.energy[owner]);
       detail.resourceBefore = d.energy[owner];
       d.energy[owner] = target;
       detail.resourceAfter = target;
@@ -584,11 +615,13 @@ function resolveHonMang(d: Draft, legend: PieceState): void {
         .sort((a, b) => a.r - b.r || a.c - b.c || a.id.localeCompare(b.id));
       detail.targetSide = targetSide;
       detail.destroyed = [];
+      detail.protectedPieces = [];
       detail.protectedCount = 0;
       for (const p of candidates) {
         if (!d.pieces.some((x) => x.id === p.id)) continue;
         if (protectedInDraft(d, p)) {
-          detail.protectedCount += 1;
+          detail.protectedPieces!.push(chaosRef(p));
+          detail.protectedCount = detail.protectedPieces!.length;
           continue;
         }
         const ref = chaosRef(p);
@@ -659,6 +692,7 @@ function resolveHonMang(d: Draft, legend: PieceState): void {
         from,
         to: { ...to },
         died: false,
+        ...chaosLandingAt(d, to.c, to.r),
       };
       detail.thrown = thrown;
       const adjacentChaos = d.pieces.some(
@@ -694,6 +728,8 @@ function resolveHonMang(d: Draft, legend: PieceState): void {
       const radius = legendDetailNumber('de-giang', 'chaos', 'reviveRadius') ?? 2;
       detail.targetSide = targetSide;
       detail.revived = [];
+      detail.reviveRequested = count;
+      detail.reviveLostAvailable = d.lostPieces[targetSide].length;
       const den = denCell(targetSide, d.mode);
       const cells: Pos[] = [];
       for (let r = 0; r < boardRows(d.mode); r++) {

@@ -30,10 +30,10 @@
 <div id="hudRow">
 <!-- Thanh năng lượng ⚡ + linh khí 🔮 2 phe (chế độ Beastmorph) -->
 <div id="energyPanel" hidden>
-<div class="erow o"><span class="elab">⚡ Đỏ</span><div class="ebar" id="ebarO"></div><span class="enum" id="enumO">0/9</span></div>
-<div class="erow o"><span class="elab">🔮 Đỏ</span><div class="sbar"><i id="sfillO"></i></div><span class="enum" id="snumO">0/30</span></div>
-<div class="erow m"><span class="elab">⚡ Xanh</span><div class="ebar" id="ebarM"></div><span class="enum" id="enumM">0/9</span></div>
-<div class="erow m"><span class="elab">🔮 Xanh</span><div class="sbar"><i id="sfillM"></i></div><span class="enum" id="snumM">0/30</span></div>
+<div class="erow o" data-resource="energy-o"><span class="elab">⚡ Đỏ</span><div class="ebar" id="ebarO"></div><span class="enum" id="enumO">0/9</span></div>
+<div class="erow o" data-resource="spirit-o"><span class="elab">🔮 Đỏ</span><div class="sbar"><i id="sfillO"></i></div><span class="enum" id="snumO">0/30</span></div>
+<div class="erow m" data-resource="energy-m"><span class="elab">⚡ Xanh</span><div class="ebar" id="ebarM"></div><span class="enum" id="enumM">0/9</span></div>
+<div class="erow m" data-resource="spirit-m"><span class="elab">🔮 Xanh</span><div class="sbar"><i id="sfillM"></i></div><span class="enum" id="snumM">0/30</span></div>
 </div>
 
 <!-- Thanh thần thú NGANG (v0.2): 6 ô của phe đang tới lượt, vuốt ngang trên mobile -->
@@ -94,6 +94,14 @@
 <div id="toast" hidden><i data-lucide="triangle-alert"></i><span id="toastText"></span></div>
 <!-- Thông báo biến hình giữa bàn -->
 <div id="tfbanner" hidden><i data-lucide="sparkles"></i><span id="tfbText"></span></div>
+<!-- v0.10.2: thẻ hậu quả Đế Giang — hiện cho cả hai người chơi khi phân giải/nuốt chửng -->
+<section id="chaosNotice" hidden role="status" aria-live="assertive" aria-labelledby="chaosTitle">
+  <div class="chaos-kicker">ĐẾ GIANG VỪA TÁC ĐỘNG LÊN BÀN CỜ</div>
+  <h2 id="chaosTitle"></h2>
+  <ul id="chaosBody"></ul>
+  <button id="chaosClose" type="button" aria-label="Đóng thông báo Đế Giang">×</button>
+  <div class="chaos-foot">Ô được tô sáng trên bàn là quân/ô vừa bị ảnh hưởng. Bấm × để đóng.</div>
+</section>
 <div id="sbanner" aria-live="polite"><div class="k">TRIỆU HỒI THẦN THÚ</div><div class="n" id="sbName"></div><div class="d" id="sbInfo"></div></div>
 <div id="banner" hidden><div class="bk">KẾT THÚC VÁN</div><div class="bn" id="bannerTitle"></div><div class="bd" id="bannerReason"></div><button id="bannerNew">Ván mới</button></div>
 

@@ -164,12 +164,28 @@ export interface ChaosPieceRef {
   r: number;
 }
 
+export type ChaosLandingKind =
+  | 'empty-land'
+  | 'river'
+  | 'flooded-land'
+  | 'frozen-river'
+  | 'forest'
+  | 'trap'
+  | 'altar'
+  | 'burning'
+  | 'burrow';
+
 export interface ChaosFlipDetail {
   targetSide?: Side;
+  /** Mức tài nguyên hiệu ứng dự định cộng/trừ trước khi chạm trần/sàn. */
+  requestedAmount?: number;
   amount?: number;
   resourceBefore?: number;
   resourceAfter?: number;
   destroyed?: ChaosPieceRef[];
+  /** Quân cấp đủ cao nhưng sống sót nhờ bảo vệ tuyệt đối (v0.10.2: ghi tên rõ). */
+  protectedPieces?: ChaosPieceRef[];
+  /** @deprecated Giữ cho state cũ; bản mới dùng protectedPieces. */
   protectedCount?: number;
   lifetimeBefore?: number;
   lifetimeAfter?: number;
@@ -179,8 +195,14 @@ export interface ChaosFlipDetail {
     to: Pos;
     died: boolean;
     cause?: 'swallow' | 'drown' | 'burn';
+    /** Loại ô đáp tại thời điểm ném, để thông báo không bắt người chơi tự suy. */
+    landing?: ChaosLandingKind;
+    landingOwner?: Side;
   }) | null;
   revived?: ChaosPieceRef[];
+  /** Số quân hiệu ứng dự định hồi sinh và số quân đã mất thực có. */
+  reviveRequested?: number;
+  reviveLostAvailable?: number;
 }
 
 /**
@@ -195,6 +217,8 @@ export type ChaosEvent =
       kind: 'flip';
       side: Side;
       legendId: string;
+      /** Ô Đế Giang đứng khi phân giải (để highlight kể cả khi nó tan biến). */
+      legendAt?: Pos;
       face: ChaosFace;
       effect: ChaosEffect;
       fizzled: boolean;
@@ -206,6 +230,8 @@ export type ChaosEvent =
       kind: 'swallow';
       side: Side;
       legendId: string;
+      /** Ô Đế Giang gây nuốt chửng, để cả hai phía thấy nguồn + nạn nhân. */
+      legendAt?: Pos;
       victimId: string;
       victimSlug: string;
       victimSide: Side;

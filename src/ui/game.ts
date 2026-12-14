@@ -64,6 +64,7 @@ import { ancientLegendSlugs, elementName, pieceName, rules } from './rules';
 import { createSummonFx } from './summonfx';
 import { createCustomAudio } from './audio';
 import { createBook, type BookModal } from './book';
+import { chaosEventLogText, chaosEventsNotice } from './chaosNotice';
 
 const SIDE_LABEL: Record<Side, string> = { m: 'Xanh', o: 'Đỏ' };
 const LEVEL_LABEL: Record<BotLevelKey, string> = { de: 'Dễ', vua: 'Vừa', kho: 'Khó' };
@@ -187,6 +188,10 @@ export function createGame(view: BoardView): GameController {
   const trackerList = $('legendTrackerList');
   const tfbEl = $('tfbanner');
   const tfbText = $('tfbText');
+  const chaosNoticeEl = $('chaosNotice');
+  const chaosTitleEl = $('chaosTitle');
+  const chaosBodyEl = $('chaosBody');
+  const chaosCloseBtn = $('chaosClose') as HTMLButtonElement | null;
 
   const soundOn = (): boolean =>
     !sndBtn || sndBtn.getAttribute('aria-pressed') === 'true';
@@ -252,6 +257,54 @@ export function createGame(view: BoardView): GameController {
       tfbEl.hidden = true;
       tfbEl.classList.remove('show');
     }, 3400);
+  }
+
+  // ——— v0.10.2: thẻ hậu quả Đế Giang — hiện đủ lâu để đọc, bấm × đóng,
+  // highlight trên bàn/thanh tài nguyên đi kèm và tắt cùng thẻ. ———
+  let chaosNoticeTimer: ReturnType<typeof setTimeout> | null = null;
+  function hideChaosNotice(): void {
+    if (chaosNoticeTimer) clearTimeout(chaosNoticeTimer);
+    chaosNoticeTimer = null;
+    if (chaosNoticeEl) {
+      chaosNoticeEl.hidden = true;
+      chaosNoticeEl.classList.remove('show');
+    }
+    view.clearChaosHighlights();
+    document
+      .querySelectorAll('.erow.chaos-resource-flash')
+      .forEach((el) => el.classList.remove('chaos-resource-flash'));
+  }
+  chaosCloseBtn?.addEventListener('click', hideChaosNotice);
+
+  function showChaosNotice(events: readonly ChaosEvent[]): void {
+    const notice = chaosEventsNotice(events);
+    if (!notice) return;
+    view.showChaosHighlights(notice.highlights);
+    document
+      .querySelectorAll('.erow.chaos-resource-flash')
+      .forEach((el) => el.classList.remove('chaos-resource-flash'));
+    for (const resource of notice.resources) {
+      document
+        .querySelector(`[data-resource="${resource.kind}-${resource.side}"]`)
+        ?.classList.add('chaos-resource-flash');
+    }
+    if (!chaosNoticeEl || !chaosTitleEl || !chaosBodyEl) return;
+    chaosTitleEl.textContent = notice.title;
+    chaosBodyEl.replaceChildren(
+      ...notice.lines.map((line) => {
+        const li = document.createElement('li');
+        li.textContent = line;
+        return li;
+      }),
+    );
+    chaosNoticeEl.hidden = false;
+    chaosNoticeEl.scrollTop = 0;
+    chaosNoticeEl.classList.remove('show');
+    void (chaosNoticeEl as HTMLElement).offsetWidth;
+    chaosNoticeEl.classList.add('show');
+    if (chaosNoticeTimer) clearTimeout(chaosNoticeTimer);
+    // 10 giây: đủ đọc vài dòng hậu quả; người chơi đóng sớm bằng nút ×.
+    chaosNoticeTimer = setTimeout(hideChaosNotice, 10000);
   }
 
   // ——— Cẩm nang (v0.2): tạo lười ở lần mở đầu tiên ———
@@ -1770,6 +1823,7 @@ export function createGame(view: BoardView): GameController {
     view.clearHighlights();
     view.clearSelection();
     view.drawer.close();
+    hideChaosNotice();
     refreshInfoBtn();
   }
 
@@ -1901,88 +1955,18 @@ export function createGame(view: BoardView): GameController {
   }
 
 
-  const CHAOS_EFFECT_LABEL: Record<string, string> = {
-    'kho-troi': 'Kho trời',
-    'nang-luong-dai-loan': 'Năng lượng đại loạn',
-    'nuot-ke-manh': 'Nuốt kẻ mạnh',
-    'sinh-tu': 'Sinh tử',
-    'nem-ke-manh-nhat': 'Ném kẻ mạnh nhất',
-    'hoi-sinh-dai-loan': 'Hồi sinh đại loạn',
-  };
-
-  function chaosEventText(ev: ChaosEvent): string {
-    if (ev.kind === 'swallow') {
-      return `${pieceName(ev.victimSlug)} của ${SIDE_LABEL[ev.victimSide]} tại (${ev.at.c},${ev.at.r}) bị Đế Giang nuốt chửng!`;
-    }
-    const face = ev.face === 'heads' ? 'mặt ngửa' : 'mặt úp';
-    const label = CHAOS_EFFECT_LABEL[ev.effect] ?? ev.effect;
-    const d = ev.detail;
-    let detail = '';
-    switch (ev.effect) {
-      case 'kho-troi':
-        detail = d.targetSide
-          ? `${SIDE_LABEL[d.targetSide]} ${d.amount && d.amount > 0 ? `+${d.amount}` : '+0'}🔮 (${d.resourceBefore} → ${d.resourceAfter})`
-          : '';
-        break;
-      case 'nang-luong-dai-loan':
-        detail = `thanh ⚡ của ${SIDE_LABEL[ev.side]} ${d.resourceBefore} → ${d.resourceAfter}`;
-        break;
-      case 'nuot-ke-manh':
-        detail =
-          d.destroyed && d.destroyed.length > 0
-            ? `diệt ${d.destroyed.map((p) => `${pieceName(p.slug)} (${p.c},${p.r})`).join(', ')}`
-            : 'không diệt được quân nào';
-        if (d.protectedCount) detail += `; ${d.protectedCount} quân được bảo vệ tuyệt đối nên sống sót`;
-        break;
-      case 'sinh-tu':
-        detail = d.vanished
-          ? 'Đế Giang tan biến ngay!'
-          : ev.fizzled
-            ? 'Đế Giang được bảo vệ tuyệt đối nên không tan biến'
-            : `Đế Giang +${d.amount ?? 3} lượt tồn tại`;
-        break;
-      case 'nem-ke-manh-nhat':
-        detail = d.thrown
-          ? `${pieceName(d.thrown.slug)} của ${SIDE_LABEL[d.thrown.side]} bị ném (${d.thrown.from.c},${d.thrown.from.r}) → (${d.thrown.to.c},${d.thrown.to.r})` +
-            (d.thrown.died
-              ? d.thrown.cause === 'drown'
-                ? ' và chết đuối'
-                : d.thrown.cause === 'burn'
-                  ? ' và bị thiêu trên ô cháy'
-                  : ' rồi bị nuốt chửng'
-              : '')
-          : 'không có quân nào bị ném';
-        break;
-      case 'hoi-sinh-dai-loan':
-        detail =
-          d.revived && d.revived.length > 0
-            ? `hồi sinh ${d.revived.map((p) => `${pieceName(p.slug)} của ${SIDE_LABEL[p.side]} tại (${p.c},${p.r})`).join(', ')}`
-            : 'không hồi sinh được quân nào';
-        break;
-    }
-    return `Đế Giang của ${SIDE_LABEL[ev.side]}: ${face} — ${label}: ${detail}${ev.fizzled ? ' (hiệu ứng tan vào hư vô)' : ''}`;
-  }
-
-  /** Banner + nhật ký cho sự kiện Hỗn Mang mới của một hành động. */
+  /**
+   * v0.10.2: nhật ký + thẻ thông báo + highlight cho sự kiện Hỗn Mang mới.
+   * So id trước/sau nên convert/reconnect/nạp state không phát lại; snapshot
+   * online của cả hai ghế đều đi qua đây khi có hành động mới.
+   */
   function noteChaosEvents(before: GameState, after: GameState): void {
     const seen = new Set((before.chaosEvents ?? []).map((e) => e.id));
     const fresh = (after.chaosEvents ?? []).filter((e) => !seen.has(e.id));
     if (fresh.length === 0) return;
-    for (const ev of fresh) logs.push(`— ${chaosEventText(ev)}`);
+    for (const ev of fresh) logs.push(`— ${chaosEventLogText(ev)}`);
     renderLog();
-    const flip = fresh.find((e) => e.kind === 'flip');
-    if (flip && flip.kind === 'flip') {
-      showTransformBanner(
-        `ĐẾ GIANG — ${flip.face === 'heads' ? 'MẶT NGỬA' : 'MẶT ÚP'} · ${(CHAOS_EFFECT_LABEL[flip.effect] ?? flip.effect).toUpperCase()}${flip.fizzled ? ' — TAN VÀO HƯ VÔ' : ''}`,
-      );
-    } else {
-      const sw = fresh[0]!;
-      if (sw.kind === 'swallow') {
-        showTransformBanner(
-          `${pieceName(sw.victimSlug).toUpperCase()} BỊ ĐẾ GIANG NUỐT CHỬNG!`,
-        );
-      }
-    }
+    showChaosNotice(fresh);
   }
 
   async function doMove(
@@ -2432,6 +2416,7 @@ export function createGame(view: BoardView): GameController {
     }
     if (animating || botThinking || history.length === 0) return;
     fx.skip();
+    hideChaosNotice();
     // Hủy yêu cầu bot đang treo (nếu có) trước khi lùi lịch sử
     botGen += 1;
     botClient.cancelAll();
@@ -2803,6 +2788,14 @@ export function createGame(view: BoardView): GameController {
         await doSkill(action, false, next);
       } else if (action.type === 'sacrifice') {
         await doSacrifice(action.at, false, next);
+      } else if (action.type === 'pass') {
+        const before = state;
+        state = next;
+        logLine(`${SIDE_LABEL[msg.lastMover]} không có nước đi khả dụng — bỏ qua lượt`);
+        syncBoard();
+        noteTailEscapes(before, next);
+        noteChaosEvents(before, next);
+        renderHud();
       }
       // Các lượt bị máy chủ tự pass ngay sau hành động — ghi nhật ký như offline.
       for (const s of msg.passes) {

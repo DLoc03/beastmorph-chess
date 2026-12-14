@@ -281,6 +281,20 @@ export interface BoardView {
    */
   flashTailEscape: (c: number, r: number) => void;
   /**
+   * v0.10.2: tô sáng các ô bị Đế Giang tác động trong lúc thẻ thông báo còn
+   * hiện (nguồn / bị hại / được lợi / được bảo vệ / ô xuất phát bị ném).
+   */
+  showChaosHighlights: (
+    cells: readonly {
+      c: number;
+      r: number;
+      kind: 'source' | 'harm' | 'benefit' | 'protected' | 'neutral';
+      label: string;
+    }[],
+  ) => void;
+  /** v0.10.2: xóa highlight hậu quả Đế Giang khi đóng/hết hạn thông báo. */
+  clearChaosHighlights: () => void;
+  /**
    * v0.8.0: xem trước khu rừng 3×3 sẽ tạo khi rê chuột/focus lên một ô tâm
    * rừng ứng viên lúc triệu hồi Ngưu Lộc (class 'forestprev' — xanh lá).
    * Thuần trình diễn như previewFireCells.
@@ -1522,6 +1536,46 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     setTimeout(() => burst.remove(), 900);
   }
 
+  function clearChaosHighlightsImpl(): void {
+    board.querySelectorAll('.cell.chaos-hit').forEach((cell) => {
+      cell.classList.remove(
+        'chaos-hit',
+        'chaos-source',
+        'chaos-harm',
+        'chaos-benefit',
+        'chaos-protected',
+        'chaos-neutral',
+      );
+      cell.removeAttribute('data-chaos-label');
+      cell.removeAttribute('title');
+    });
+  }
+
+  function showChaosHighlightsImpl(
+    list: readonly {
+      c: number;
+      r: number;
+      kind: 'source' | 'harm' | 'benefit' | 'protected' | 'neutral';
+      label: string;
+    }[],
+  ): void {
+    clearChaosHighlightsImpl();
+    const priority = { neutral: 1, source: 2, benefit: 3, protected: 4, harm: 5 } as const;
+    const chosen = new Map<string, (typeof list)[number]>();
+    for (const item of list) {
+      const key = `${item.c},${item.r}`;
+      const old = chosen.get(key);
+      if (!old || priority[item.kind] >= priority[old.kind]) chosen.set(key, item);
+    }
+    for (const item of chosen.values()) {
+      const cell = cells[item.r]?.[item.c];
+      if (!cell) continue;
+      cell.classList.add('chaos-hit', `chaos-${item.kind}`);
+      cell.setAttribute('data-chaos-label', item.label);
+      cell.setAttribute('title', item.label);
+    }
+  }
+
   const view: BoardView = {
     element: board,
     cells,
@@ -1538,6 +1592,8 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     showTransformTargets: showTransformTargetsImpl,
     flashTransform: flashTransformImpl,
     flashTailEscape: flashTailEscapeImpl,
+    showChaosHighlights: showChaosHighlightsImpl,
+    clearChaosHighlights: clearChaosHighlightsImpl,
     setViewSide(side) {
       if (side === viewSide) return;
       viewSide = side;

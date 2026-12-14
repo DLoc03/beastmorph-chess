@@ -2,6 +2,23 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.10.2] — 2026-12-14
+
+**Hotfix UX thông báo Đế Giang (Nguyen báo khi chơi thử):** mỗi lần
+Đế Giang phân giải, cả hai người chơi nay thấy một thẻ thông báo nổi
+bật ghi rõ mặt ngửa/úp, tên hiệu ứng và hậu quả cụ thể bằng tiếng
+Việt — phe nào nhận/mất bao nhiêu 🔮/⚡ (kèm số trước → sau), quân
+nào của phe nào bị nuốt hoặc được bảo vệ tuyệt đối cứu, Đế Giang còn
+bao nhiêu lượt hay tan biến, quân bị ném đáp xuống loại ô nào và sống
+hay chết, quân nào hồi sinh ở đâu; trường hợp tan vào hư vô cũng ghi
+rõ lý do. Các ô/quân bị ảnh hưởng được tô sáng phân vai trên bàn
+trong lúc thẻ còn hiện (bấm × đóng, tự tắt sau 10 giây), thanh tài
+nguyên liên quan cũng sáng lên, và nhật ký nước đi ghi cùng nội dung
+chi tiết. Bị động nuốt chửng cũng nêu rõ nạn nhân, phe và lý do đứng
+tiếp giáp. Online: sự kiện được giữ qua chuỗi pass tự động của máy
+chủ để cả hai ghế cùng nhận thông báo; reconnect không phát lại.
+Cẩm nang/drawer vẫn giữ bí mật "?" như cũ.
+
 ## [0.10.1] — 2026-12-14
 
 **Hotfix drawer tự mở (Nguyen báo khi chơi thử bản live v0.10.0):**

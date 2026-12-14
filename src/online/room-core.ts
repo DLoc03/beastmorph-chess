@@ -298,11 +298,16 @@ export class RoomCore {
   private commit(action: Action, side: Side, next0: GameState): void {
     let next = next0;
     const passes: Side[] = [];
+    // v0.10.2: giữ sự kiện Đế Giang của hành động chính khi server tự xâu
+    // chuỗi pass — nếu không, state cuối chỉ còn sự kiện của pass và cả hai
+    // client đều mất thông báo phân giải/nuốt chửng vừa xảy ra.
+    const chaosEvents = [...(next.chaosEvents ?? [])];
     while (!next.winner && legalActions(next).length === 0) {
       passes.push(next.turn);
       next = applyAction(next, { type: 'pass' });
+      chaosEvents.push(...(next.chaosEvents ?? []));
     }
-    this.data.state = next;
+    this.data.state = { ...next, chaosEvents };
     this.recordAction(action, side, passes);
   }
 
