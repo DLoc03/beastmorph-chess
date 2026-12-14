@@ -18,6 +18,7 @@
 import {
   applyAction,
   botMaxDepthFor,
+  denCell,
   denOwnerAt,
   isAbsolutelyProtected,
   isFullMode,
@@ -113,16 +114,77 @@ function orderScore(state: GameState, a: Action): number {
       const def = legendDef(a.species);
       if (!def) return 0;
       // v0.2: ưu tiên theo giá 🔮 (loài đắt = mạnh hơn); hồi sinh kèm theo cộng nhẹ.
-      return 500 + def.cost * 100 + (a.revive ? 200 : 0);
+      // v0.8.0: Ngưu Lộc — tâm rừng che càng nhiều đồng minh càng được duyệt
+      // trước (nhiều tâm rừng cùng giá, thứ tự duyệt quyết định phần lớn).
+      let bonus = a.revive ? 200 : 0;
+      if (a.species === 'nguu-loc' && a.forestCenter) {
+        const { c, r } = a.forestCenter;
+        for (const p of state.pieces) {
+          if (
+            p.kind === 'normal' &&
+            p.side === state.turn &&
+            Math.abs(p.c - c) <= 1 &&
+            Math.abs(p.r - r) <= 1
+          ) {
+            bonus += 40;
+          }
+        }
+      }
+      return 500 + def.cost * 100 + bonus;
     }
-    case 'skill':
+    case 'skill': {
       // Phun lửa là nước tấn công diện rộng — ưu tiên vừa; còn lại thấp.
-      return a.skill === 'phun-lua' ? 300 : 100;
+      if (a.skill === 'hon-mang') return 400;
+      if (a.skill === 'phun-lua') return 300;
+      // v0.8.0: dịch chuyển của Chim Lạc Việt — chở quân cấp cao tới gần
+      // hang địch được duyệt trước (hàng nghìn tổ hợp, thứ tự rất quan trọng).
+      if (a.skill === 'dich-chuyen' && a.passenger && a.target) {
+        const passenger = pieceAt(state, a.passenger.c, a.passenger.r);
+        const rank = passenger ? (pieceDef(passenger.slug)?.rank ?? 0) : 0;
+        const foeDen = denCell(foe, state.mode);
+        const dist = Math.abs(a.target.c - foeDen.c) + Math.abs(a.target.r - foeDen.r);
+        return 200 + rank * 30 - dist * 5;
+      }
+      // v0.9.0: hoán đổi của Hồ Ly — bắt cóc quân địch mạnh (kéo về vị trí
+      // của Hồ Ly, càng xa càng kịch tính) hoặc cứu đồng minh mạnh; đổi
+      // với thần thú địch cũng giá trị theo giá 🔮 của nó.
+      if (a.skill === 'hoan-doi' && a.target) {
+        const target = pieceAt(state, a.target.c, a.target.r);
+        if (!target) return 0;
+        const worth =
+          target.kind === 'legend'
+            ? (legendDef(target.slug)?.cost ?? 0) * 4
+            : (pieceDef(target.slug)?.rank ?? 0) * 10;
+        const dist =
+          Math.abs(a.target.c - a.at.c) + Math.abs(a.target.r - a.at.r);
+        return target.side === foe
+          ? 220 + worth * 3 + dist * 4
+          : 120 + worth * 2;
+      }
+      // v0.9.0: đào hang của Địa Long — miệng B càng gần hang địch và cặp
+      // hang càng dài (nối hai vùng xa nhau) càng được duyệt trước.
+      if (a.skill === 'dao-hang' && a.target) {
+        const foeDen = denCell(foe, state.mode);
+        const distDen =
+          Math.abs(a.target.c - foeDen.c) + Math.abs(a.target.r - foeDen.r);
+        const span =
+          Math.abs(a.target.c - a.at.c) + Math.abs(a.target.r - a.at.r);
+        return 160 - distDen * 6 + span * 5;
+      }
+      return 100;
+    }
     case 'sacrifice':
       return -100; // hiến tế thường bất lợi tức thời — để tìm kiếm tự phán quyết
     default:
       return 0;
   }
+}
+
+/** v0.10.0: bot luôn để Đế Giang tự phân giải, không chọn lăn. */
+function botActions(state: GameState): Action[] {
+  const actions = legalActions(state);
+  const flip = actions.filter((a) => a.type === 'skill' && a.skill === 'hon-mang');
+  return flip.length > 0 ? flip : actions;
 }
 
 function orderActions(state: GameState, actions: Action[]): Action[] {
@@ -159,6 +221,26 @@ function isBurnSuicidal(state: GameState, a: Action): boolean {
     case 'summon':
       // Thần thú xuất hiện trên ô cháy cũng bị thiêu (nó không tự bảo vệ mình).
       return hitsBurn(a.at.c, a.at.r);
+    case 'skill': {
+      // v0.9.0: hoán đổi đưa Hồ Ly hoặc quân đồng minh bị đổi chỗ đáp
+      // xuống ô cháy là tự sát (Hồ Ly tốn đuôi, đồng minh chết) — tránh.
+      // Đổi quân ĐỊCH xuống ô cháy của Hồ Ly thì có lợi, không chặn.
+      if (a.skill !== 'hoan-doi' || !a.target) return false;
+      const fox = pieceAt(state, a.at.c, a.at.r);
+      const target = pieceAt(state, a.target.c, a.target.r);
+      if (!fox || !target) return false;
+      if (hitsBurn(a.target.c, a.target.r) && !isAbsolutelyProtected(state, fox)) {
+        return true; // Hồ Ly đáp xuống lửa
+      }
+      if (
+        target.side === state.turn &&
+        hitsBurn(a.at.c, a.at.r) &&
+        !isAbsolutelyProtected(state, target)
+      ) {
+        return true; // đồng minh bị đổi xuống ô cháy của Hồ Ly
+      }
+      return false;
+    }
     default:
       return false;
   }
@@ -174,6 +256,50 @@ function burnSafeActions(state: GameState, actions: Action[]): Action[] {
   return safe.length > 0 ? safe : actions;
 }
 
+/**
+ * v0.8.0: CẮT TỈA hành động "rộng" cho bot — triệu hồi Ngưu Lộc sinh
+ * ~100 tổ hợp ô xuất hiện × tâm rừng và dịch chuyển của Chim Lạc Việt
+ * sinh hàng trăm–nghìn tổ hợp quân × ô đích; duyệt hết ở mọi nút làm
+ * tìm kiếm chậm gấp nhiều lần (đo được: ván Thần Thoại tự đấu ~3 giây/
+ * lượt). Chỉ giữ K ứng viên điểm orderScore cao nhất của mỗi loại cho
+ * bot xét; engine/UI/người chơi vẫn thấy TOÀN BỘ hành động hợp lệ.
+ * v0.9.0: thêm hoán đổi của Hồ Ly (toàn bàn — tới ~30 ứng viên) và đào
+ * hang của Địa Long (bán kính 5 — tới ~100 ô miệng B).
+ */
+function pruneWideActions(state: GameState, actions: Action[]): Action[] {
+  const wide: { pred: (a: Action) => boolean; cap: number; count: number }[] = [
+    { pred: (a) => a.type === 'summon' && a.species === 'nguu-loc', cap: 8, count: 0 },
+    { pred: (a) => a.type === 'skill' && a.skill === 'dich-chuyen', cap: 32, count: 0 },
+    { pred: (a) => a.type === 'skill' && a.skill === 'hoan-doi', cap: 24, count: 0 },
+    { pred: (a) => a.type === 'skill' && a.skill === 'dao-hang', cap: 16, count: 0 },
+  ];
+  for (const a of actions) {
+    for (const w of wide) if (w.pred(a)) w.count += 1;
+  }
+  if (wide.every((w) => w.count <= w.cap)) return actions;
+  const scored = actions.map((a) => ({ a, s: orderScore(state, a) }));
+  const keepSets = wide.map((w) =>
+    w.count <= w.cap
+      ? null
+      : new Set(
+          scored
+            .filter((x) => w.pred(x.a))
+            .sort((x, y) => y.s - x.s)
+            .slice(0, w.cap)
+            .map((x) => x.a),
+        ),
+  );
+  return actions.filter((a) => {
+    for (let i = 0; i < wide.length; i++) {
+      if (wide[i]!.pred(a)) {
+        const keep = keepSets[i];
+        return keep === null || keep.has(a);
+      }
+    }
+    return true;
+  });
+}
+
 /** Negamax + alpha-beta. Trả điểm cho phe đang tới lượt ở `state`. Ném TIMEOUT khi hết giờ. */
 function negamax(
   state: GameState,
@@ -186,7 +312,7 @@ function negamax(
   if (depth <= 0) return evaluate(state, state.turn);
   ctx.nodes += 1;
   if ((ctx.nodes & 1023) === 0 && Date.now() > ctx.deadline) throw TIMEOUT;
-  const actions = legalActions(state);
+  const actions = pruneWideActions(state, botActions(state));
   if (actions.length === 0) {
     // v0.3: bí nước KHÔNG còn là thua — phe đó BỎ QUA LƯỢT (pass), ván chạy
     // tiếp (hòa nếu pass liên tiếp đạt giới hạn — engine tự chốt winner).
@@ -248,8 +374,9 @@ function shallowRoot(state: GameState, actions: Action[]): RootResult {
 
 /** Đào sâu lặp 1→maxDepth; giữ kết quả của độ sâu HOÀN THÀNH gần nhất khi hết giờ. */
 function rootSearch(state: GameState, maxDepth: number, ctx: SearchCtx): RootResult {
-  // Nút gốc là nước THẬT của bot: loại nước tự đi vào ô cháy (v0.3).
-  const actions = burnSafeActions(state, legalActions(state));
+  // Nút gốc là nước THẬT của bot: loại nước tự đi vào ô cháy (v0.3) +
+  // cắt tỉa hành động rộng của đợt thần thú 2 (v0.8.0).
+  const actions = pruneWideActions(state, burnSafeActions(state, botActions(state)));
   let completed: RootResult | null = null;
   for (let d = 1; d <= maxDepth; d++) {
     try {
@@ -318,7 +445,7 @@ export function chooseBotTurn(
   const maxDepth = Math.min(opts.depth ?? level.depth, depthCap ?? Infinity);
   const maxThinkMs = opts.maxThinkMs ?? BOT_MAX_THINK_MS;
 
-  const actions = legalActions(state);
+  const actions = botActions(state);
   if (actions.length === 0) {
     return { converts: 0, action: { type: 'pass' }, value: 0, depth: 0, nodes: 0 };
   }

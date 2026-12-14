@@ -151,6 +151,21 @@ const LEGEND_SIZES: Record<string, number> = {
   'rua-co-dai': 2.0,
   'thuong-long': 2.2,
   'ma-mut-bang': 2.2,
+  // v0.8.0: dáng cao hẹp (front/back khác bề rộng) — hệ số lớn hơn mặt
+  // bằng để quân trên bàn không trông nhỏ hơn hẳn các thần thú khác.
+  'nguu-loc': 2.7,
+  'chim-lac-viet': 2.6,
+  // v0.9.0: Hồ Ly chín đuôi xòe rộng, Địa Long cuộn tròn thấp rộng —
+  // hệ số cân theo ảnh bàn thật (hình trọn vẹn, khoảng thở đáy ~20px).
+  'ho-ly': 2.6,
+  'dia-long': 2.5,
+  // v0.10.0: Đế Giang — thân không mặt cỡ lớn hơn thần thú thường.
+  'de-giang': 3.0,
+};
+
+/** Cỡ riêng theo mặt ảnh khi hình front/back chênh nhau rõ (Đế Giang front nhỏ hơn back). */
+const LEGEND_VIEW_SIZES: Record<string, { front: number; back: number }> = {
+  'de-giang': { front: 3.45, back: 3.0 },
 };
 
 function legendPiece(slug: string, side: Side): HTMLDivElement {
@@ -162,11 +177,17 @@ function legendPiece(slug: string, side: Side): HTMLDivElement {
   tok.appendChild(b);
   const fig = document.createElement('div');
   fig.className = 'fig ' + side;
-  fig.style.setProperty('--s', String(LEGEND_SIZES[slug]));
+  fig.style.setProperty(
+    '--s',
+    String(
+      LEGEND_VIEW_SIZES[slug]?.[side === 'o' ? 'front' : 'back'] ??
+        LEGEND_SIZES[slug],
+    ),
+  );
   const bob = document.createElement('div');
   bob.className = 'bob';
   const img = document.createElement('img');
-  img.src = `assets/legends/${slug}_${side === 'o' ? 'front' : 'back'}_${side}.png?v=4`;
+  img.src = `assets/legends/${slug}_${side === 'o' ? 'front' : 'back'}_${side}.png?v=5`;
   img.alt = pieceName(slug);
   img.draggable = false;
   bob.appendChild(img);
@@ -229,6 +250,8 @@ export interface BoardView {
       guarded?: boolean;
       /** v0.3: quân đang trong HÀO QUANG RÙA phe mình (vòng sáng dưới token). */
       auraProtected?: boolean;
+      /** v0.9.0: số đuôi thế mạng còn lại của Hồ Ly (huy hiệu vàng trên token). */
+      tailsLeft?: number;
     }[],
   ) => void;
   /**
@@ -240,7 +263,31 @@ export interface BoardView {
     burning: readonly { c: number; r: number; turnsLeft: number }[];
     flooded: readonly { c: number; r: number }[];
     aura?: readonly { c: number; r: number; side: Side }[];
+    /** v0.8.0: ô RỪNG TẠO của Ngưu Lộc (lớp hiệu ứng, nhuộm theo phe chủ rừng). */
+    createdForest?: readonly { c: number; r: number; side: Side }[];
+    /**
+     * v0.9.0: cặp MIỆNG HANG của Địa Long — miệng A (vòng đặc) và miệng B
+     * (vòng đứt) cùng màu phe chủ hang để nhận ra cặp của nhau.
+     */
+    burrows?: readonly {
+      side: Side;
+      a: { c: number; r: number };
+      b: { c: number; r: number };
+    }[];
   }) => void;
+  /**
+   * v0.9.0: hiệu ứng ĐUÔI THẾ MẠNG của Hồ Ly — vòng sáng bung ra tại ô nó
+   * vừa thoát tới (~0,85s, tôn trọng prefers-reduced-motion).
+   */
+  flashTailEscape: (c: number, r: number) => void;
+  /**
+   * v0.8.0: xem trước khu rừng 3×3 sẽ tạo khi rê chuột/focus lên một ô tâm
+   * rừng ứng viên lúc triệu hồi Ngưu Lộc (class 'forestprev' — xanh lá).
+   * Thuần trình diễn như previewFireCells.
+   */
+  previewForestCells: (cells: readonly { c: number; r: number }[]) => void;
+  /** v0.8.0: xóa xem trước rừng tạo. */
+  clearForestPreview: () => void;
   /** GĐ3: tô sáng một tập ô tùy ý (chọn ô xuất hiện / ô đích kỹ năng). gold = viền vàng kim. */
   highlightCells: (cells: readonly { c: number; r: number }[], gold?: boolean) => void;
   /** GĐ3: xóa mọi tô sáng ô do highlightCells tạo. */
@@ -490,6 +537,10 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     const src = img.getAttribute('src') ?? '';
     const next = src.replace(/_(back|front)_/, `_${want}_`);
     if (next !== src) img.setAttribute('src', next);
+    const slug = tok.dataset.piece ?? '';
+    const fig = tok.querySelector('.fig') as HTMLElement | null;
+    const size = LEGEND_VIEW_SIZES[slug]?.[want];
+    if (fig && size) fig.style.setProperty('--s', String(size));
   }
 
   // Vẽ lại toàn bộ quân từ dữ liệu (engine là nguồn sự thật từ GĐ1)
@@ -505,6 +556,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       guarded?: boolean;
       auraProtected?: boolean;
       form?: string;
+      tailsLeft?: number;
     }[],
   ): void {
     // E2 (v0.5): chụp lại các THẦN THÚ đang sống trên DOM TRƯỚC khi xóa —
@@ -527,7 +579,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
               r,
               c,
               src,
-              size: LEGEND_SIZES[slug] ?? 2,
+              size: Number((tok.querySelector('.fig') as HTMLElement | null)?.style.getPropertyValue('--s')) || LEGEND_SIZES[slug] || 2,
             });
           }
         }
@@ -618,6 +670,18 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
         z.title = 'Đang bị trói — không đi/không dùng kỹ năng ở lượt này';
         tok.appendChild(z);
       }
+      if (p.tailsLeft !== undefined) {
+        // Huy hiệu ĐUÔI THẾ MẠNG (v0.9.0): viên vàng góc dưới-trái token
+        // Hồ Ly — số đuôi còn lại; hết đuôi thì huy hiệu xám rõ là đã cạn.
+        const z = document.createElement('span');
+        z.className = 'tailbadge' + (p.tailsLeft <= 0 ? ' spent' : '');
+        z.textContent = `đuôi ×${p.tailsLeft}`;
+        z.title =
+          p.tailsLeft > 0
+            ? `Đuôi thế mạng còn ${p.tailsLeft} — sắp bị tiêu diệt sẽ tự cắt đuôi thoát sang ô trống kề`
+            : 'Đã hết đuôi thế mạng — đòn chí tử tiếp theo sẽ hạ được Hồ Ly';
+        tok.appendChild(z);
+      }
       cell.appendChild(tok);
     }
     // E2 (v0.5): thần thú có ở lần sync trước nhưng KHÔNG còn trong danh sách
@@ -668,9 +732,57 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     burning: readonly { c: number; r: number; turnsLeft: number }[];
     flooded: readonly { c: number; r: number }[];
     aura?: readonly { c: number; r: number; side: Side }[];
+    createdForest?: readonly { c: number; r: number; side: Side }[];
+    burrows?: readonly {
+      side: Side;
+      a: { c: number; r: number };
+      b: { c: number; r: number };
+    }[];
   }): void {
-    board.querySelectorAll('.fireov,.floodov,.auraov').forEach((el) => el.remove());
+    board.querySelectorAll('.fireov,.floodov,.auraov,.forestov,.burrowov').forEach((el) => el.remove());
+    // v0.9.0: lớp MIỆNG HANG của Địa Long — miệng A vòng đặc nhãn "HANG·A",
+    // miệng B vòng đứt nhãn "HANG·B", viền nhuộm theo phe chủ hang để hai
+    // miệng cùng cặp nhận ra nhau (cả hai phe đều chui được).
+    for (const pair of effects.burrows ?? []) {
+      const mouths = [
+        { pos: pair.a, label: 'HANG·A', cls: 'mouth-a' },
+        { pos: pair.b, label: 'HANG·B', cls: 'mouth-b' },
+      ];
+      for (const m of mouths) {
+        const cell = cells[m.pos.r]?.[m.pos.c];
+        if (!cell) continue;
+        const ov = document.createElement('div');
+        ov.className = `burrowov ${pair.side} ${m.cls}`;
+        ov.title =
+          'Miệng hang của Địa Long — quân thường/quân biến hình kết thúc nước đi tại đây sẽ chui ra miệng kia (cả hai phe đều chui được; miệng ra có quân đứng hoặc bị nước dâng phủ thì không chui được)';
+        const hole = document.createElement('i');
+        ov.appendChild(hole);
+        const lbl = document.createElement('span');
+        lbl.className = 'burrowlbl';
+        lbl.textContent = m.label;
+        ov.appendChild(lbl);
+        cell.appendChild(ov);
+      }
+    }
     burningKeys = new Set(effects.burning.map((b) => posKey(b.c, b.r)));
+    // v0.8.0: lớp RỪNG TẠO của Ngưu Lộc — tranh rừng nhuộm theo phe chủ
+    // rừng + nhãn RỪNG; khác rừng tự nhiên (địa hình tĩnh, không nhuộm phe).
+    for (const f of effects.createdForest ?? []) {
+      const cell = cells[f.r]?.[f.c];
+      if (!cell) continue;
+      const ov = document.createElement('div');
+      ov.className = `forestov ${f.side}`;
+      ov.title =
+        'Rừng của Ngưu Lộc — đồng minh của chủ rừng đứng đây được +1 cấp, quân biến hình không vào/ăn được; lửa Rồng đốt mất rừng này';
+      const i = document.createElement('i');
+      i.style.backgroundImage = 'url(assets/terrain/rung_n.png)';
+      ov.appendChild(i);
+      const lbl = document.createElement('span');
+      lbl.className = 'forestlbl';
+      lbl.textContent = 'RỪNG';
+      ov.appendChild(lbl);
+      cell.appendChild(ov);
+    }
     for (const a of effects.aura ?? []) {
       const cell = cells[a.r]?.[a.c];
       if (!cell) continue;
@@ -740,6 +852,22 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       .querySelectorAll('.cell.fireprev')
       .forEach((x) => x.classList.remove('fireprev'));
     board.classList.remove('fpv');
+  }
+
+  // v0.8.0: xem trước khu rừng 3×3 sẽ tạo (tâm rừng ứng viên lúc triệu hồi
+  // Ngưu Lộc) — 'forestprev' xanh lá, khác hẳn 'fireprev' đỏ của vùng lửa.
+  function previewForestCellsImpl(list: readonly { c: number; r: number }[]): void {
+    clearForestPreviewImpl();
+    for (const { c, r } of list) {
+      const cell = cells[r]?.[c];
+      if (cell) cell.classList.add('forestprev');
+    }
+  }
+
+  function clearForestPreviewImpl(): void {
+    board
+      .querySelectorAll('.cell.forestprev')
+      .forEach((x) => x.classList.remove('forestprev'));
   }
 
   // Quân xếp theo thế khai cuộc startPosition_CONFIRM trong rules.json
@@ -837,6 +965,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
         const from = selPos;
         const form = tfForm;
         clearSel();
+        drawer.close();
         gameHooks.onTransform?.(from, { c, r }, form);
         return;
       }
@@ -844,6 +973,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       if (selPos && targetKeys.has(posKey(c, r))) {
         const from = selPos;
         clearSel();
+        drawer.close();
         gameHooks.onMove(from, { c, r });
         return;
       }
@@ -1028,6 +1158,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       const form = tfForm;
       const to = { c: +cellEl.dataset.c!, r: +cellEl.dataset.r! };
       clearSel();
+      drawer.close();
       gameHooks.onTransform?.(from, to, form);
       return;
     }
@@ -1040,6 +1171,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       const from = selPos;
       const to = { c: +cellEl.dataset.c!, r: +cellEl.dataset.r! };
       clearSel();
+      drawer.close();
       gameHooks.onMove(from, to);
       return;
     }
@@ -1051,10 +1183,8 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     clearSel();
     drawer.close();
   });
-  // Bấm nút × trong drawer: đóng drawer và bỏ chọn quân cho nhất quán
-  drawer.element.addEventListener('click', (e) => {
-    if ((e.target as HTMLElement).closest('.drawer-close')) clearSel();
-  });
+  // v0.10.0: nút × chỉ đóng drawer, KHÔNG bỏ chọn quân — đóng thông tin
+  // xong người chơi vẫn bấm ô đích đi tiếp được ngay.
   board.addEventListener('keydown', (e) => {
     const target = e.target as HTMLElement;
     if ((e.key === 'Enter' || e.key === ' ') && target.classList.contains('tok')) {
@@ -1172,9 +1302,11 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     if (tfForm && tfTargetKeys.has(posKey(c, r))) {
       const form = tfForm;
       clearSel();
+      drawer.close();
       gameHooks?.onTransform?.(from, { c, r }, form);
     } else if (targetKeys.has(posKey(c, r))) {
       clearSel();
+      drawer.close();
       gameHooks?.onMove(from, { c, r });
     } else {
       const enemyTok = cellEl.querySelector(':scope > .tok') as HTMLElement | null;
@@ -1375,6 +1507,24 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     }, 1200);
   }
 
+  // v0.9.0: hiệu ứng ĐUÔI THẾ MẠNG — vòng sáng hồng–trắng bung ra tại ô
+  // Hồ Ly vừa thoát tới, để cả hai người chơi nhận ra đòn chí tử vừa bị
+  // hóa giải bằng một cái đuôi. Gắn vào Ô (không gắn token) để không bị
+  // lần sync kế xóa giữa chừng; reduced-motion thì bỏ qua hẳn (nhật ký +
+  // băng rôn của game.ts vẫn báo rõ).
+  function flashTailEscapeImpl(c: number, r: number): void {
+    if (prefersReduced()) return;
+    const cell = cells[r]?.[c];
+    if (!cell) return;
+    const burst = document.createElement('div');
+    burst.className = 'tail-burst';
+    burst.setAttribute('aria-hidden', 'true');
+    burst.innerHTML =
+      '<span class="ring r1"></span><span class="ring r2"></span><span class="flash"></span>';
+    cell.appendChild(burst);
+    setTimeout(() => burst.remove(), 900);
+  }
+
   const view: BoardView = {
     element: board,
     cells,
@@ -1385,9 +1535,12 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     clearHighlights: clearHighlightsImpl,
     previewFireCells: previewFireCellsImpl,
     clearFirePreview: clearFirePreviewImpl,
+    previewForestCells: previewForestCellsImpl,
+    clearForestPreview: clearForestPreviewImpl,
     animateMove: animateMoveImpl,
     showTransformTargets: showTransformTargetsImpl,
     flashTransform: flashTransformImpl,
+    flashTailEscape: flashTailEscapeImpl,
     setViewSide(side) {
       if (side === viewSide) return;
       viewSide = side;

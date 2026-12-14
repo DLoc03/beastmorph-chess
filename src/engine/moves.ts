@@ -16,6 +16,7 @@ import {
   inBounds,
   isFullMode,
   isOwnHalf,
+  legendDetailNumber,
   pieceDef,
   riverBranchAt,
   terrainAt,
@@ -24,6 +25,7 @@ import {
   turnLimitFor,
 } from './rules';
 import {
+  isAnyForest,
   isNaturalForest,
   otherSide,
   pieceAt,
@@ -108,31 +110,74 @@ export function isAuraFrozen(state: GameState, piece: PieceState): boolean {
 }
 
 /**
+ * Quân thường này có đang nhận +cấp của NGƯU LỘC không (v0.8.0): đứng
+ * trong RỪNG TẠO của phe mình, HOẶC đứng kề (8 ô) một Ngưu Lộc đồng minh.
+ * Chỉ đồng minh của chủ rừng mới được hưởng — quân địch đứng trong rừng
+ * tạo của đối phương không được cộng gì.
+ */
+export function hasNguuLocBonus(state: GameState, piece: PieceState): boolean {
+  if (piece.kind !== 'normal') return false;
+  const key = posKey(piece.c, piece.r);
+  const inOwnForest = (state.legendForests ?? []).some(
+    (f) => f.side === piece.side && f.cells.includes(key),
+  );
+  if (inOwnForest) return true;
+  return state.pieces.some(
+    (p) =>
+      p.kind === 'legend' &&
+      p.slug === 'nguu-loc' &&
+      p.side === piece.side &&
+      Math.max(Math.abs(p.c - piece.c), Math.abs(p.r - piece.r)) <= 1,
+  );
+}
+
+/**
  * Cấp hiệu lực khi xét ăn quân (GDD §3): quân đứng trên bẫy của địch thì cấp = 0.
  * v0.7.0 (chỉ Thần Thoại, PLAN-v070 mục E1): quân đứng trong RỪNG TỰ NHIÊN
  * được +forest.naturalRankBonus cấp (địa hình trung tính — áp cho cả hai phe).
+ * v0.8.0 (Ngưu Lộc): đồng minh trong RỪNG TẠO hoặc kề Ngưu Lộc được
+ * +forest.rankBonus cấp — KHÔNG cộng dồn với rừng tự nhiên hay với nhau
+ * (tổng cộng rừng tối đa một lần +). BẪY THẮNG RỪNG: quân đứng trên bẫy
+ * của địch thì mọi +cấp rừng bị vô hiệu, cấp hiệu dụng vẫn là 0.
  * Luật đặc biệt Chuột–Voi KHÔNG đi qua hàm này (xét theo loài ở canCapture)
  * nên Chuột trong rừng vẫn ăn được Voi như chốt câu 5 của PLAN.
  */
 export function effectiveRank(state: GameState, piece: PieceState): number {
   let rank = pieceDef(piece.slug)?.rank ?? 0;
   const trapOwner = trapOwnerAt(piece.c, piece.r, state.mode);
-  if (trapOwner && trapOwner !== piece.side) rank = 0;
-  if (isNaturalForest(state, piece.c, piece.r)) rank += forestRankBonus(state.mode);
-  return rank;
+  if (trapOwner && trapOwner !== piece.side) return 0; // bẫy thắng rừng
+  let bonus = 0;
+  if (isNaturalForest(state, piece.c, piece.r)) {
+    bonus = Math.max(bonus, forestRankBonus(state.mode));
+  }
+  if (hasNguuLocBonus(state, piece)) {
+    bonus = Math.max(bonus, legendDetailNumber('nguu-loc', 'forest', 'rankBonus') ?? 1);
+  }
+  return rank + bonus;
 }
 
 /** Quân `attacker` có ăn được quân `defender` không, theo GDD §3. */
 export function canCapture(state: GameState, attacker: PieceState, defender: PieceState): boolean {
   if (defender.side === attacker.side) return false;
-  // Quân thường TUYỆT ĐỐI không ăn được bá chủ (GDD §6.2); bá chủ đi theo luật riêng ở legends.ts.
-  if (attacker.kind !== 'normal' || defender.kind !== 'normal') return false;
   // Bảo vệ tuyệt đối (hào quang Rùa / bảo hộ Phượng): không ai ăn được (v0.3).
   if (isAbsolutelyProtected(state, defender)) return false;
   // Luật nước/bờ: một quân dưới nước và một quân trên bờ không ăn được nhau (GDD §3.4).
   const atkWater = isWaterCell(state, attacker.c, attacker.r);
   const defWater = isWaterCell(state, defender.c, defender.r);
   if (atkWater !== defWater) return false;
+  if (defender.kind === 'legend') {
+    // Quân thường TUYỆT ĐỐI không ăn được bá chủ (GDD §6.2) — NGOẠI LỆ
+    // DUY NHẤT (v0.9.0, hồ sơ KHÓA 2026-12-09): Hồ Ly Chín Đuôi bị quân
+    // thường cấp ≥ captureException.minRankToBeCapturedByNormal ăn được
+    // (xét cấp GỐC của loài tấn công — Chó/Báo/Hổ/Sư tử/Voi; cấp 1–3
+    // không ăn được nó). Quân biến hình vẫn không ăn được nó
+    // (transformLand chặn mọi thần thú). Bá chủ ăn nhau ở legends.ts.
+    if (attacker.kind !== 'normal' || defender.slug !== 'ho-ly') return false;
+    const minRank =
+      legendDetailNumber('ho-ly', 'captureException', 'minRankToBeCapturedByNormal') ?? 4;
+    return (pieceDef(attacker.slug)?.rank ?? 0) >= minRank;
+  }
+  if (attacker.kind !== 'normal') return false;
   // Luật đặc biệt theo loài, không theo cấp hiệu lực (GDD §3.3).
   if (attacker.slug === RAT_SLUG && defender.slug === ELEPHANT_SLUG) return true;
   if (attacker.slug === ELEPHANT_SLUG && defender.slug === RAT_SLUG) return false;
@@ -267,10 +312,10 @@ function transformLand(
 ): LandKind | null {
   if (!inBounds(c, r, state.mode)) return null;
   if (terrainAt(c, r, state.mode) === 'hang') return null; // cả hai hang đều không vào được bằng biến hình
-  // v0.7.0 (chỉ Thần Thoại, PLAN-v070 mục E1): quân biến hình KHÔNG di chuyển
-  // vào ô RỪNG TỰ NHIÊN và KHÔNG ăn được quân đang đứng trong rừng — một
-  // check duy nhất ở ô đích xử lý cả hai (kể cả ô đích trống lẫn có quân).
-  if (isNaturalForest(state, c, r)) return null;
+  // v0.7.0 (PLAN-v070 mục E1) + v0.8.0 (Ngưu Lộc): quân biến hình KHÔNG di
+  // chuyển vào ô RỪNG (tự nhiên lẫn rừng tạo) và KHÔNG ăn được quân đang
+  // đứng trong rừng — một check duy nhất ở ô đích xử lý cả hai.
+  if (isAnyForest(state, c, r)) return null;
   if (envBlocked(state, piece, form, c, r)) return null; // rào cản nước↔đất (v0.2)
   const occ = pieceAt(state, c, r);
   if (!occ) return 'empty';
@@ -289,7 +334,7 @@ function sliderPassable(
   r: number,
 ): boolean {
   if (terrainAt(c, r, state.mode) === 'hang') return false;
-  if (isNaturalForest(state, c, r)) return false; // v0.7.0: biến hình không trượt qua/ vào rừng tự nhiên
+  if (isAnyForest(state, c, r)) return false; // v0.7.0+v0.8.0: biến hình không trượt qua/vào rừng (tự nhiên + rừng tạo)
   if (envBlocked(state, piece, form, c, r)) return false;
   return true;
 }
@@ -440,7 +485,7 @@ function damTargets(state: GameState, piece: PieceState): Pos[] {
       mid.side !== piece.side &&
       mid.kind === 'normal' &&
       !isAbsolutelyProtected(state, mid) &&
-      !isNaturalForest(state, mid.c, mid.r) // v0.7.0: quân trong rừng tự nhiên miễn ăn bởi biến hình (cả nhảy Đam)
+      !isAnyForest(state, mid.c, mid.r) // v0.7.0+v0.8.0: quân trong rừng miễn ăn bởi biến hình (cả nhảy Đam)
     ) {
       const c2 = piece.c + dc * 2;
       const r2 = piece.r + dr * 2;
@@ -634,8 +679,35 @@ function isTerminal(state: GameState): boolean {
  *   Hành động 'convert' (đổi ⚡→🔮) là thao tác miễn phí nên KHÔNG nằm ở đây.
  * - Mode 'classic': chỉ có 'move' của quân thường (không năng lượng/linh khí/bá chủ).
  */
+/**
+ * v0.10.0 — CỔNG LƯỢT ĐẾ GIANG: ở đầu mỗi lượt của chủ, nếu Đế Giang đang
+ * trên bàn, không bị đứng im và không phải vừa triệu hồi trong chính ply
+ * này, lượt bị khóa vào đúng hai lựa chọn của nó: tự phân giải ('hon-mang')
+ * hoặc lăn 1 ô (lăn thì mất lần phân giải của lượt đó). Convert miễn phí
+ * không nằm trong legalActions nên vẫn làm được. Đế Giang bị trói/aura
+ * băng/kiệt sức thì không có cổng — chủ đi lượt thường và mất lần đó.
+ */
+export function deGiangGatePiece(state: GameState): PieceState | undefined {
+  if (!isFullMode(state.mode)) return undefined;
+  return state.pieces.find(
+    (p) =>
+      p.kind === 'legend' &&
+      p.slug === 'de-giang' &&
+      p.side === state.turn &&
+      p.summonedPly !== state.ply &&
+      !isImmobilized(state, p),
+  );
+}
+
 export function legalActions(state: GameState): Action[] {
   if (state.winner || isTerminal(state)) return [];
+  const gate = deGiangGatePiece(state);
+  if (gate) {
+    return [
+      { type: 'skill', at: { c: gate.c, r: gate.r }, skill: 'hon-mang' },
+      ...legendMoveActions(state, gate),
+    ];
+  }
   const out: Action[] = [];
   for (const p of state.pieces) {
     if (p.side !== state.turn) continue;

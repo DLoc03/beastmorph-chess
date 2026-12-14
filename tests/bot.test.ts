@@ -210,9 +210,10 @@ describe('bot gọi thần thú (v0.2 — bỏ khắc chế, chấm theo giá �
     expect(dragonScore).toBeGreaterThan(turtleScore);
   });
 
-  it('đổi ⚡ để đủ 🔮 rồi gọi thần thú (14🔮 + 6⚡ → đổi ×2 → Thương Long, loài rẻ nhất còn gọi được)', () => {
+  it('đổi ⚡ để đủ 🔮 rồi gọi thần thú (14🔮 + 6⚡ → đổi ×2 → loài 16🔮 rẻ nhất còn gọi được)', () => {
     // Voi Xanh ở (4,2) sắp vào hang Đỏ; Rùa + Ma Mút đã dùng nên loài rẻ nhất
-    // còn lại là Thương Long (16🔮) — phải đổi đúng ×2 mới đủ.
+    // còn lại giá 16🔮 (Thương Long / Ngưu Lộc từ v0.8.0) — phải đổi đúng ×2
+    // mới đủ; bot chọn loài nào trong hai loài cùng giá đều đúng ý test.
     const state = bm(
       [
         pc('voi', 'm', 4, 2), pc('chuot', 'm', 7, 8),
@@ -227,7 +228,10 @@ describe('bot gọi thần thú (v0.2 — bỏ khắc chế, chấm theo giá �
     );
     const plan = chooseBotTurn(state, 'kho', { rng: lcg(7) });
     expect(plan?.converts).toBe(2);
-    expect(plan?.action).toMatchObject({ type: 'summon', species: 'thuong-long' });
+    expect(plan?.action.type).toBe('summon');
+    expect(['thuong-long', 'nguu-loc']).toContain(
+      plan?.action.type === 'summon' ? plan.action.species : '',
+    );
     const after = applyPlan(state, plan!);
     expect(after.pieces.some((p) => p.kind === 'legend' && p.side === 'o')).toBe(true);
   });

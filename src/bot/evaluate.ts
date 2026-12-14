@@ -41,7 +41,11 @@ function maxDist(state: GameState): number {
 function legendValue(p: PieceState): number {
   const def = legendDef(p.slug);
   if (!def) return 0;
-  return def.cost * W_LEGEND_COST + (p.lifetimeLeft ?? 0) * W_LEGEND_LIFETIME;
+  let v = def.cost * W_LEGEND_COST + (p.lifetimeLeft ?? 0) * W_LEGEND_LIFETIME;
+  // v0.9.0: mỗi đuôi thế mạng còn lại của Hồ Ly là một lần thoát chết —
+  // bot không nên phung phí đuôi như quân thường.
+  if (p.slug === 'ho-ly') v += (p.tailsLeft ?? 3) * 30;
+  return v;
 }
 
 /** Giá trị quyền chọn triệu hồi còn lại của một phe (loài chưa gọi; có thần thú rồi thì = 0). */
@@ -90,6 +94,31 @@ export function evaluate(state: GameState, side: Side): number {
     score += (state.energy[side] - state.energy[foe]) * W_ENERGY;
     score += (state.spirit[side] - state.spirit[foe]) * W_SPIRIT;
     score += summonOptionValue(state, side) - summonOptionValue(state, foe);
+    // v0.8.0: rừng tạo của Ngưu Lộc — mỗi ô rừng còn sống là một phần giá
+    // trị hạ tầng; đồng minh đang đứng trong rừng nhà đáng giá hơn (được
+    // +1 cấp + miễn ăn bởi biến hình).
+    for (const f of state.legendForests ?? []) {
+      const sign = f.side === side ? 1 : -1;
+      score += sign * f.cells.length * 3;
+      const cellSet = new Set(f.cells);
+      for (const p of state.pieces) {
+        if (p.kind === 'normal' && p.side === f.side && cellSet.has(`${p.c},${p.r}`)) {
+          score += sign * 15;
+        }
+      }
+    }
+    // v0.9.0: cặp miệng hang của Địa Long là hạ tầng di chuyển — giá trị
+    // vừa phải cho chủ hang (cả hai phe chui được nên không chấm cao);
+    // miệng xa nhất về phía hang địch càng đáng giá.
+    for (const b of state.burrows ?? []) {
+      const sign = b.side === side ? 1 : -1;
+      const foeDenOfOwner = b.side === side ? foeDen : myDen;
+      const nearest = Math.min(
+        Math.abs(b.a.c - foeDenOfOwner.c) + Math.abs(b.a.r - foeDenOfOwner.r),
+        Math.abs(b.b.c - foeDenOfOwner.c) + Math.abs(b.b.r - foeDenOfOwner.r),
+      );
+      score += sign * (24 + Math.max(0, 10 - nearest) * 2);
+    }
   }
   return score;
 }

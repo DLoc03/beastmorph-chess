@@ -46,7 +46,7 @@ let depthCount = 0;
 
 for (let g = 0; g < N; g++) {
   const rand = mulberry32(SEED + (g + 1) * 7919); // seed riêng từng ván như selfplay cũ
-  let state: GameState = createInitialState('than-thoai');
+  let state: GameState = createInitialState('than-thoai', SEED + (g + 1) * 104729);
   let guard = 0;
   while (!state.winner && guard < 4000) {
     guard += 1;

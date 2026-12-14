@@ -2,6 +2,125 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.10.0] — 2026-12-14 (CHỈ LOCAL — chưa phát hành, chờ nghiệm thu tổng thể)
+
+**ĐỢT THẦN THÚ CUỐI: ĐẾ GIANG (HỖN ĐỘN) (hồ sơ Nguyen KHÓA
+2026-12-09, đổi tên 2026-12-14). Tầng cổ thần: ở Thần Thoại bị khóa
+trước điểm chuyển như Rồng; ở Beastmorph không có điểm chuyển nên
+không khóa; không có ở Cổ điển. Năng lực: ?**
+
+1. **Đế Giang (Hỗn Độn):** năng lực **?** — "Bạn có dám triệu hồi một
+   sinh vật mà đến bạn cũng không thể thao túng chứ?"
+2. **Màn chào sân GIÁNG LÂM HỖN MANG:** toàn bàn mất màu/đảo sắc thoáng
+   chốc, sương hỗn mang xoáy tại ô triệu hồi, thân không mặt ngưng tụ
+   dần, sóng xung kích lan ra, bảy điểm sáng lần lượt hiện trên thân
+   rồi tắt, thẻ tên + câu mời gọi; khoảng 2 giây, bấm bỏ qua được,
+   tôn trọng giảm chuyển động; âm thanh riêng tổng hợp bằng WebAudio
+   (chuông trầm + âm sắc lệch, không thêm file âm thanh).
+3. **Drawer thông tin quân:** click quân mở drawer (desktop panel cạnh
+   bàn, không che bàn; màn hẹp phủ dưới chặn chiều cao + cuộn trong);
+   nút ⓘ "Thông tin" ngoài bàn hiện ở mọi khổ màn, mở/đóng drawer cho
+   quân đang chọn hoặc quân vừa click gần nhất; click ô đích vẫn đi
+   quân bình thường và drawer đóng theo; đóng drawer không bỏ chọn
+   quân. Mobile giữ nguyên chạm để đi, nhấn giữ/ⓘ xem thông tin.
+4. **Cẩm nang bổ sung tab "Hai thanh ⚡🔮":** hướng dẫn đầy đủ kiếm và
+   dùng ⚡ năng lượng để biến hình (chọn quân, chọn dạng, kiệt sức) và
+   🔮 linh khí để triệu hồi thần thú (hiến tế, đổi ⚡ lấy 🔮, điểm
+   chuyển Thần Thoại nhân đôi thu nhập thụ động), số liệu đọc từ
+   config; sửa tab Thần Thoại hiện đúng tên cổ thần mới.
+5. **Kỹ thuật:** hạt giống ngẫu nhiên nằm trong trạng thái ván để
+   server online phân xử và kiểm thử xác định; bot không crash.
+
+## [0.9.0] — 2026-12-14 (CHỈ LOCAL — chưa phát hành, chờ nghiệm thu tổng thể)
+
+**ĐỢT THẦN THÚ 3: HỒ LY CHÍN ĐUÔI + ĐỊA LONG (hồ sơ Nguyen KHÓA
+2026-12-09). Cả hai tầng thường, có ở Beastmorph + Thần Thoại, không có
+ở Cổ điển; mỗi loài triệu hồi 1 lần/ván/phe như các thần thú khác.**
+
+1. **Hồ Ly Chín Đuôi (20🔮, tồn tại 6 lượt):** không có cấp, ăn được
+   bất kỳ quân nào trong tầm; di chuyển thẳng/ngang tối đa 2 ô, chéo
+   1 ô, ĐƯỢC ĐI XUYÊN quân khác ở ô giữa; chỉ đáp ô đất, không vào
+   hang. **Ngoại lệ ăn quân duy nhất trong game:** quân thường cấp ≥4
+   (Chó/Báo/Hổ/Sư tử/Voi) ăn được nó — cấp 1–3 không, quân biến hình
+   không (luật biến hình không ăn thần thú), thần thú khác đáp lên ô
+   ăn như thường. Kỹ năng **HOÁN ĐỔI** (tốn lượt, không giới hạn số
+   lần): đổi vị trí với BẤT KỲ quân nào trên toàn bàn kể cả đồng minh
+   và thần thú khác, điều kiện cùng môi trường (đất↔đất), không đổi
+   với quân đang đứng trong hang; hoán đổi tác động được cả quân đang
+   bảo vệ tuyệt đối (hoán đổi không phải tác động ngoại lực — Nguyen
+   chốt). Bị động **ĐUÔI THẾ MẠNG**: khi sắp bị hạ bởi bất kỳ đòn chí
+   tử nào (bị ăn, lửa Rồng, nước dâng, đóng băng, đớp bờ, bước vào ô
+   cháy...) nó tự cắt 1 đuôi thoát sang ô trống kề, tối đa 3 lần mỗi
+   lần triệu hồi; không còn ô trống kề hợp lệ hoặc hết đuôi thì chết
+   như thường; kẻ tấn công đáp xuống ô cũ của nó và không ăn được gì.
+   Hết hạn tồn tại không kích hoạt đuôi; đang bảo vệ tuyệt đối thì
+   không tốn đuôi. Số đuôi còn lại hiện trên quân và thanh thần thú
+   trên bàn.
+2. **Địa Long (15🔮, tồn tại 8 lượt):** bò 1 ô theo 8 hướng trên đất,
+   không xuống sông, ăn quân như thần thú thường. Kỹ năng **ĐÀO HANG**
+   (tốn lượt): tạo MỘT cặp miệng hang — miệng A tại ô nó đang đứng,
+   miệng B ở ô đất trống bất kỳ trong bán kính 5 ô (không đặt lên
+   hang hai phe; đặt được lên ô bẫy/rừng); đào cặp mới thì cặp cũ
+   sập; hang tồn tại theo mạng của Địa Long (nó chết/hết hạn → hang
+   sập, quân đứng trên miệng hang không sao). **Luật chui hang:** quân
+   thường và quân biến hình kết thúc nước đi trên miệng hang thì chui
+   ra miệng kia NGAY và kết thúc lượt (kể cả nước ăn quân đáp lên
+   miệng hang, kể cả trượt Xe/Pháo vào miệng hang); không ăn quân khi
+   chui ra; miệng ra bị quân khác đứng hoặc một trong hai miệng bị
+   nước dâng phủ thì không chui được; thần thú không chui lọt trừ
+   chính Địa Long; **CẢ HAI PHE đều chui được** (Nguyen chốt) — đào
+   hang là dựng hạ tầng dùng chung, cân nhắc trước khi đào.
+3. **Trình diễn:** thanh thần thú 10 thẻ (cuộn ngang); luồng Hoán Đổi
+   sáng vàng mọi quân đổi được trên toàn bàn kèm hướng dẫn; luồng Đào
+   Hang sáng vàng ô miệng B hợp lệ; lớp miệng hang trên bàn phân biệt
+   A (vòng liền) / B (vòng đứt) nhuộm viền theo phe chủ hang; huy hiệu
+   "đuôi ×N" trên quân Hồ Ly + băng rôn/nhật ký khi cắt đuôi thế mạng;
+   nhật ký ghi nước chui hang; cẩm nang thêm mục 2 thần thú. Asset:
+   8 file Ngưu Lộc/Chim Lạc Việt xử lý lại khoảng thở đáy ~20px theo
+   yêu cầu Nguyen (hình nằm trọn trong khung, không cắt chi tiết);
+   hình Hồ Ly/Địa Long cài mới cùng chuẩn.
+4. **Bot:** cắt tỉa hành động rộng trong tìm kiếm (Hoán Đổi giữ 24 nước
+   tốt nhất, Đào Hang 16 — chỉ trong bot, người chơi thấy đủ); lượng
+   giá đuôi còn lại của Hồ Ly và cặp hang; bot không tự hoán đổi đồng
+   minh xuống ô cháy.
+
+## [0.8.0] — 2026-12-14 (CHỈ LOCAL — chưa phát hành, chờ nghiệm thu tổng thể)
+
+**ĐỢT THẦN THÚ 2: NGƯU LỘC + CHIM LẠC VIỆT (hồ sơ Nguyen KHÓA
+2026-12-14). Cả hai tầng thường, có ở Beastmorph + Thần Thoại, không có
+ở Cổ điển; mỗi loài triệu hồi 1 lần/ván/phe như các thần thú khác.**
+
+1. **Ngưu Lộc (16🔮, tồn tại 7 lượt, KHÔNG di chuyển):** khi triệu hồi
+   tạo một khu rừng 3×3 MỘT LẦN DUY NHẤT — tâm rừng do người chơi chọn
+   trong bán kính 4 ô quanh nó (rê chuột xem trước khu rừng); ô chồng
+   sông/nước dâng/hang không thành rừng, phủ lên ô bẫy được. Rừng tạo
+   tồn tại THEO MẠNG của Ngưu Lộc (nó chết/hết hạn → rừng tan); lửa Rồng
+   đốt mất từng ô rừng tạo trong vùng lửa (rừng TỰ NHIÊN là địa hình,
+   không bị đốt — hai loại rừng tách riêng). Đồng minh đứng trong rừng
+   tạo HOẶC kề Ngưu Lộc được +1 cấp hiệu dụng, KHÔNG cộng dồn (kể cả
+   với rừng tự nhiên); quân biến hình không ăn được quân trong rừng tạo
+   và không đi vào được rừng tạo; BẪY THẮNG RỪNG (quân trên ô vừa bẫy
+   địch vừa rừng thì +1 bị vô hiệu); Chuột trong rừng vẫn ăn Voi.
+2. **Chim Lạc Việt (22🔮, tồn tại 4 lượt nếu chưa dùng kỹ năng):** bay
+   tối đa 3 ô mọi hướng (kể cả chéo), qua sông được, đáp được xuống ô
+   sông, KHÔNG ăn quân. Kỹ năng DỊCH CHUYỂN (tốn lượt): đưa MỘT quân
+   đồng minh thường (kể cả đang kiệt sức; không chở thần thú) tới ô
+   trống bất kỳ trừ hang, bẫy và ô địch đang đứng; ô đích cùng môi
+   trường với quân được chở (đất→đất, nước→nước); không thả quân đang
+   kiệt sức vào ô rừng (tự nhiên lẫn rừng tạo), quân thường thả vào
+   rừng được và nhận +1 như thường. Dùng kỹ năng xong Chim Lạc Việt
+   BIẾN MẤT NGAY — ở Thần Thoại, nếu là thần thú đầu tiên rời bàn thì
+   ĐIỂM CHUYỂN vẫn kích hoạt như mọi đường rời bàn khác.
+3. **Trình diễn:** thẻ triệu hồi 2 thần thú mới trên thanh thần thú
+   (8 thẻ, cuộn ngang); luồng chọn tâm rừng 2 bước kèm xem trước rừng
+   xanh lá; luồng dịch chuyển 2 bước (chọn quân → chọn ô đích) với
+   hướng dẫn từng bước; lớp rừng tạo trên bàn nhuộm viền theo phe chủ
+   rừng; cẩm nang thêm mục 2 thần thú + ghi chú rừng tạo; sửa quầng
+   hào quang Rùa bị cắt ở bàn Thần Thoại 11×13.
+4. **Bot:** lượng giá rừng tạo + đồng minh trong rừng; ưu tiên duyệt
+   tâm rừng che nhiều đồng minh và nước dịch chuyển chở quân mạnh về
+   phía hang địch.
+
 ## [0.7.0] — 2026-12-09
 
 **CHẾ ĐỘ THẦN THOẠI — GIAI ĐOẠN 1 (khung chế độ; đợt 1 trong lộ trình

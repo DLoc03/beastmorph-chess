@@ -65,6 +65,7 @@ export function createSummonFx(deps: {
   const ctx = cv?.getContext('2d') ?? null;
   const persp = $('persp');
   const banner = $('sbanner');
+  const bnKicker = banner?.querySelector('.k') as HTMLElement | null;
   const bnName = $('sbName');
   const bnInfo = $('sbInfo');
   const flash = $('flash');
@@ -203,6 +204,72 @@ export function createSummonFx(deps: {
     } catch {
       /* bỏ qua */
     }
+  }
+
+  // ——— Giáng Lâm Hỗn Mang: chuông trầm + âm sắc lệch, tổng hợp WebAudio ———
+  let chaosGain: GainNode | null = null;
+  function playChaosBell(reduced = false): void {
+    if (!deps.soundOn()) return;
+    try {
+      const a = ac();
+      if (a.state === 'suspended') void a.resume();
+      const t = a.currentTime;
+      const master = a.createGain();
+      master.gain.setValueAtTime(0.0001, t);
+      master.gain.exponentialRampToValueAtTime(reduced ? 0.35 : 0.8, t + 0.03);
+      master.gain.exponentialRampToValueAtTime(0.0001, t + (reduced ? 1.1 : 2.3));
+      master.connect(a.destination);
+      chaosGain = master;
+      // Chuông trầm D2 + bồi âm; một bồi âm lệch vài cent và cụm quãng hai
+      // thứ (D–Eb) tạo âm sắc "lệch" — cố ý tránh tiếng kim loại cao.
+      const partials: [number, number, number][] = reduced
+        ? [[73.42, 0.5, 0], [146.83, 0.22, 4]]
+        : [
+            [73.42, 0.55, 0],
+            [77.78, 0.16, -6],
+            [110, 0.28, 3],
+            [146.83, 0.24, 7],
+            [155.56, 0.1, -9],
+            [220, 0.12, 11],
+            [293.66, 0.07, 14],
+          ];
+      for (const [freq, gain, detune] of partials) {
+        const o = a.createOscillator();
+        const g = a.createGain();
+        o.type = 'sine';
+        o.frequency.value = freq;
+        o.detune.value = detune;
+        env(g, t, gain, 0.015, reduced ? 1 : 2.1);
+        o.connect(g).connect(master);
+        o.start(t);
+        o.stop(t + (reduced ? 1.2 : 2.4));
+      }
+      if (!reduced) {
+        const n = noise(a, 1.8);
+        const f = a.createBiquadFilter();
+        const g = a.createGain();
+        f.type = 'lowpass';
+        f.frequency.setValueAtTime(180, t);
+        f.frequency.exponentialRampToValueAtTime(720, t + 0.7);
+        f.frequency.exponentialRampToValueAtTime(160, t + 1.8);
+        env(g, t, 0.16, 0.55, 1.2);
+        n.connect(f).connect(g).connect(master);
+        n.start(t);
+      }
+    } catch {
+      /* môi trường không có Web Audio — bỏ qua */
+    }
+  }
+  function stopChaosBell(): void {
+    if (!chaosGain || !AC) return;
+    try {
+      const t = AC.currentTime;
+      chaosGain.gain.cancelScheduledValues(t);
+      chaosGain.gain.setTargetAtTime(0.0001, t, 0.05);
+    } catch {
+      /* bỏ qua */
+    }
+    chaosGain = null;
   }
 
   // ——— Hạt dữ liệu / vòng xung kích / ấn chú (canvas, port từ reference) ———
@@ -438,7 +505,15 @@ export function createSummonFx(deps: {
     rings = [];
     vigT = 0;
     runeT = 0;
-    if (banner) banner.style.opacity = '0';
+    if (banner) {
+      banner.style.opacity = '0';
+      banner.classList.remove('chaos');
+    }
+    if (bnKicker) bnKicker.textContent = 'TRIỆU HỒI THẦN THÚ';
+    document
+      .querySelectorAll('.chaos-veil,.chaos-mist,.chaos-skip,.chaos-orifice')
+      .forEach((e) => e.remove());
+    stopChaosBell();
     board.querySelectorAll('.sbeam,.srise').forEach((e) => e.remove());
     board.querySelectorAll('.pulsewave').forEach((c) => c.classList.remove('pulsewave'));
   }
@@ -460,6 +535,175 @@ export function createSummonFx(deps: {
       pendingPlace();
       placed = true;
     }
+    finish();
+  }
+
+
+  /**
+   * GIÁNG LÂM HỖN MANG (v0.10.0) — màn chào sân riêng của Đế Giang, thuần
+   * trình diễn: bàn mất màu/đảo sắc thoáng chốc (veil backdrop-filter có
+   * lỗ sáng tại ô triệu hồi), sương hỗn mang xoáy, thân không mặt ngưng tụ
+   * ở cỡ lớn hơn thường, sóng xung kích, 7 điểm sáng lần lượt hiện rồi tắt,
+   * thẻ tên + câu mời gọi. ~2 giây, bấm bất cứ đâu để bỏ qua; reduced-motion
+   * chỉ hiện thẻ tên ngắn. Không hình ảnh đồng xu ở bất kỳ đâu.
+   */
+  async function runChaosEntrance(
+    side: Side,
+    at: { c: number; r: number },
+    place: () => HTMLElement | null,
+  ): Promise<void> {
+    void side;
+    if (!capable) {
+      place();
+      placed = true;
+      finish();
+      return;
+    }
+    clearFx();
+    const my = ++run;
+    const alive = (): boolean => my === run;
+    running = true;
+    placed = false;
+    pendingPlace = place;
+    col = [255, 176, 64];
+    const cell = cells[at.r]?.[at.c];
+    if (!cell) {
+      place();
+      placed = true;
+      finish();
+      return;
+    }
+    target = cell;
+    const reduced = prefersReduced();
+    const center = ctr(cell);
+    const skipLayer = document.createElement('div');
+    skipLayer.className = 'chaos-skip';
+    skipLayer.title = 'Bấm để bỏ qua';
+    skipLayer.addEventListener('click', () => skip());
+    document.body.appendChild(skipLayer);
+
+    if (banner && bnName && bnInfo) {
+      banner.classList.add('chaos');
+      banner.style.setProperty('--bc', '255,176,64');
+      if (bnKicker) bnKicker.textContent = 'GIÁNG LÂM HỖN MANG';
+      bnName.textContent = 'ĐẾ GIANG (HỖN ĐỘN)';
+      bnInfo.textContent =
+        'Bạn có dám triệu hồi một sinh vật mà đến bạn cũng không thể thao túng chứ?';
+    }
+
+    if (reduced) {
+      place();
+      placed = true;
+      playChaosBell(true);
+      if (banner) {
+        A(banner, [{ opacity: '0' }, { opacity: '1' }], {
+          duration: 180,
+          fill: 'forwards',
+        });
+      }
+      await wait(900);
+      if (!alive()) return;
+      clearFx();
+      finish();
+      return;
+    }
+
+    startLoop();
+    const veil = document.createElement('div');
+    veil.className = 'chaos-veil';
+    veil.style.setProperty('--cx', `${center.x}px`);
+    veil.style.setProperty('--cy', `${center.y}px`);
+    document.body.appendChild(veil);
+    A(veil, [{ opacity: '0' }, { opacity: '1', offset: 0.25 }, { opacity: '1', offset: 0.86 }, { opacity: '0' }], {
+      duration: 2050,
+      fill: 'forwards',
+      easing: 'ease-in-out',
+    });
+
+    const mist = document.createElement('div');
+    mist.className = 'chaos-mist';
+    const mistSize = Math.max(220, cell.getBoundingClientRect().width * 5.2);
+    mist.style.width = `${mistSize}px`;
+    mist.style.height = `${mistSize}px`;
+    mist.style.left = `${center.x - mistSize / 2}px`;
+    mist.style.top = `${center.y - mistSize / 2}px`;
+    document.body.appendChild(mist);
+    A(
+      mist,
+      [
+        { opacity: '0', transform: 'rotate(0deg) scale(.55)' },
+        { opacity: '1', transform: 'rotate(150deg) scale(1)', offset: 0.45 },
+        { opacity: '0.85', transform: 'rotate(300deg) scale(1.12)', offset: 0.78 },
+        { opacity: '0', transform: 'rotate(390deg) scale(1.28)' },
+      ],
+      { duration: 2050, fill: 'forwards', easing: 'ease-in-out' },
+    );
+
+    playChaosBell(false);
+    if (banner) {
+      A(
+        banner,
+        [
+          { opacity: '0', transform: 'translate(-50%,-50%) scale(1.12)', filter: 'blur(8px)' },
+          { opacity: '1', transform: 'translate(-50%,-50%) scale(1)', filter: 'blur(0)', offset: 0.16 },
+          { opacity: '1', transform: 'translate(-50%,-50%) scale(1)', filter: 'blur(0)', offset: 0.82 },
+          { opacity: '0', transform: 'translate(-50%,-50%) scale(.98)', filter: 'blur(4px)' },
+        ],
+        { duration: 2050, fill: 'forwards', easing: 'ease-in-out' },
+      );
+    }
+
+    await wait(260);
+    if (!alive()) return;
+    const tok = place();
+    placed = true;
+    const fig = tok?.querySelector('.fig') as HTMLElement | null;
+    const bob = fig?.querySelector('.bob') as HTMLElement | null;
+    if (bob) {
+      A(
+        bob,
+        [
+          { opacity: '0', filter: 'blur(18px) sepia(.7) hue-rotate(-22deg) saturate(2.6)', transform: 'translateY(8%) scale(.52)' },
+          { opacity: '1', filter: 'blur(3px) sepia(.55) hue-rotate(-18deg) saturate(2.2)', transform: 'translateY(-2%) scale(1.18)', offset: 0.62 },
+          { opacity: '1', filter: 'blur(0) sepia(.3) hue-rotate(-10deg) saturate(1.5)', transform: 'translateY(0) scale(1.06)', offset: 0.84 },
+          { opacity: '1', filter: 'blur(0) saturate(1)', transform: 'translateY(0) scale(1)' },
+        ],
+        { duration: 1500, fill: 'forwards', easing: 'cubic-bezier(.2,.8,.25,1)' },
+      );
+    }
+    // Sóng xung kích lan ra từ ô triệu hồi.
+    const s = S();
+    rings.push(
+      { x: center.x, y: center.y, r: 8, v: 1250 * s, l: -0.25, m: 0.85, w: 16 * s, c: '#ffd76a' },
+      { x: center.x, y: center.y, r: 8, v: 820 * s, l: -0.42, m: 1, w: 9 * s, c: '#ff7a3c' },
+      { x: center.x, y: center.y, r: 8, v: 520 * s, l: -0.6, m: 1.15, w: 6 * s, c: '#fff3c0' },
+    );
+    // Bảy điểm sáng mờ lần lượt hiện trên thân rồi tắt.
+    if (fig) {
+      const spots: [number, number][] = [
+        [50, 24], [38, 36], [62, 36], [50, 48], [34, 58], [66, 58], [50, 68],
+      ];
+      spots.forEach(([x, y], i) => {
+        const dot = document.createElement('span');
+        dot.className = 'chaos-orifice';
+        dot.style.left = `${x}%`;
+        dot.style.top = `${y}%`;
+        fig.appendChild(dot);
+        A(
+          dot,
+          [
+            { opacity: '0', transform: 'translate(-50%,-50%) scale(.4)' },
+            { opacity: '0.95', transform: 'translate(-50%,-50%) scale(1)', offset: 0.35 },
+            { opacity: '0', transform: 'translate(-50%,-50%) scale(1.5)' },
+          ],
+          { duration: 850, delay: 500 + i * 110, fill: 'forwards', easing: 'ease-in-out' },
+        );
+      });
+    }
+
+    await wait(1790);
+    if (!alive()) return;
+    clearFx();
     finish();
   }
 
@@ -698,7 +942,8 @@ export function createSummonFx(deps: {
     summon: (slug, side, at, place) =>
       new Promise<void>((resolve) => {
         resolveRun = resolve;
-        void runSummon(slug, side, at, place);
+        if (slug === 'de-giang') void runChaosEntrance(side, at, place);
+        else void runSummon(slug, side, at, place);
       }),
     skip,
     setSlowMo: (on) => {

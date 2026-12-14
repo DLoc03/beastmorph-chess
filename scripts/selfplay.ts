@@ -41,7 +41,7 @@ const transformByForm = new Map<string, number>();
 const t0 = Date.now();
 for (let g = 1; g <= GAMES; g++) {
   const rng = mulberry32(20261203 + g * 7919);
-  let state: GameState = createInitialState('beastmorph');
+  let state: GameState = createInitialState('beastmorph', 20261203 + g * 104729);
   let transforms = 0;
   while (!state.winner && state.ply < MAX_PLY) {
     // Xanh = bot Dễ, Đỏ = bot Khó (đúng vai trong chế độ Người vs Máy)

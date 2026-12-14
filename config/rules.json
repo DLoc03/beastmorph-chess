@@ -1,6 +1,6 @@
 {
   "_ghi_chu": "Mọi con số cân bằng nằm ở đây. Engine KHÔNG được code cứng các số này. Khóa có hậu tố _CONFIRM là giá trị mặc định tạm, chờ anh Hùng xác nhận.",
-  "version": "0.7.0",
+  "version": "0.10.0",
   "board": {
     "cols": 9,
     "rows": 11,
@@ -286,8 +286,41 @@
       "element": "lua",
       "cost": 25,
       "lifetime": 5
+    },
+    "nguu-loc": {
+      "name": "Ngưu Lộc",
+      "element": "dat",
+      "cost": 16,
+      "lifetime": 7
+    },
+    "chim-lac-viet": {
+      "name": "Chim Lạc Việt",
+      "element": "dat",
+      "cost": 22,
+      "lifetime": 4
+    },
+    "ho-ly": {
+      "name": "Hồ Ly Chín Đuôi",
+      "element": "lua",
+      "cost": 20,
+      "lifetime": 6
+    },
+    "dia-long": {
+      "name": "Địa Long",
+      "element": "dat",
+      "cost": 15,
+      "lifetime": 8
+    },
+    "de-giang": {
+      "name": "Đế Giang (Hỗn Độn)",
+      "element": "lua",
+      "cost": 30,
+      "lifetime": 7
     }
   },
+  "_v08_legends": "v0.8.0 (đợt thần thú 2, hồ sơ Nguyen KHÓA 2026-12-14): thêm Ngưu Lộc (16🔮, sống 7, bất động, tạo rừng 3×3 một lần khi triệu hồi) và Chim Lạc Việt (22🔮, sống 4 nếu chưa dùng kỹ năng, bay ≤3 ô mọi hướng không ăn quân, dịch chuyển 1 đồng minh rồi biến mất). Cả hai tầng thường, có ở Beastmorph + Thần Thoại, không có ở Cổ điển.",
+  "_v09_legends": "v0.9.0 (đợt thần thú 3, hồ sơ Nguyen KHÓA 2026-12-09): thêm Hồ Ly Chín Đuôi (20🔮, sống 6, đi thẳng/ngang 2 ô + chéo 1 ô xuyên quân, HOÁN ĐỔI vị trí với bất kỳ quân nào cùng môi trường trừ quân trong hang — xuyên cả bảo vệ tuyệt đối; ĐUÔI THẾ MẠNG thoát chết tối đa 3 lần; ngoại lệ duy nhất: quân thường cấp ≥4 ăn được nó) và Địa Long (15🔮, sống 8, bò 1 ô 8 hướng trên đất, ĐÀO HANG tạo cặp miệng hang dùng chung cả hai phe). Cả hai tầng thường, có ở Beastmorph + Thần Thoại, không có ở Cổ điển.",
+  "_v10_legends": "v0.10.0 (đợt thần thú cuối): thêm Đế Giang (Hỗn Độn) (30🔮, tồn tại 7 lượt, tầng cổ thần). Năng lực: ?",
   "legendCommon": {
     "immuneToNormalPieces": true,
     "canEnterDen": false,
@@ -295,7 +328,8 @@
     "blockedByPieces": true,
     "flyers": [
       "rong",
-      "phuong-hoang"
+      "phuong-hoang",
+      "chim-lac-viet"
     ],
     "lifetimeStartsNextOwnTurn": true
   },
@@ -394,6 +428,92 @@
       "freezeAura": {
         "radius": 1,
         "effect": "quân ĐỊCH đứng kề (8 ô) Ma Mút bị đóng băng: không có nước đi chừng nào còn kề (trạng thái theo vị trí hiện tại). v0.3: quân được BẢO VỆ TUYỆT ĐỐI (hào quang Rùa / bảo hộ Phượng) MIỄN NHIỄM aura này"
+      }
+    },
+    "nguu-loc": {
+      "move": {
+        "type": "immobile"
+      },
+      "forest": {
+        "size": 3,
+        "centerRadius": 4,
+        "rankBonus": 1,
+        "effect": "v0.8.0 (hồ sơ KHÓA 2026-12-14): KHÔNG di chuyển. Khi triệu hồi tạo rừng 3×3 MỘT LẦN DUY NHẤT — tâm rừng do người chơi chọn trong bán kính 4 ô (khoảng cách Chebyshev) quanh Ngưu Lộc; ô chồng sông/nước dâng/hang thì KHÔNG thành rừng, phủ lên ô bẫy được. Rừng tạo tồn tại THEO MẠNG của Ngưu Lộc (nó chết/hết hạn → rừng tan); lửa Rồng đốt mất từng ô rừng tạo trong vùng lửa (rừng TỰ NHIÊN là địa hình, không bị đốt). Đồng minh đứng trong rừng tạo HOẶC kề Ngưu Lộc được +1 cấp hiệu dụng, KHÔNG cộng dồn; quân biến hình không ăn được quân trong rừng tạo và không đi vào được rừng tạo. BẪY THẮNG RỪNG: quân đứng ô vừa bẫy địch vừa rừng thì +1 bị vô hiệu (cấp hiệu dụng vẫn 0 theo luật bẫy)."
+      }
+    },
+    "chim-lac-viet": {
+      "move": {
+        "type": "fly8",
+        "maxSteps": 3,
+        "cannotCapture": true,
+        "cannotLandOn": [
+          "hang"
+        ],
+        "effect": "Bay tối đa 3 ô theo cả 8 hướng (kể cả chéo), bay qua sông và mọi vật cản, đáp được xuống ô sông; KHÔNG ăn quân — chỉ đáp ô trống, không vào hang."
+      },
+      "teleport": {
+        "effect": "v0.8.0 (hồ sơ KHÓA 2026-12-14): kỹ năng DỊCH CHUYỂN (tốn lượt) — đưa MỘT quân đồng minh thường (kể cả đang kiệt sức/vừa biến hình; KHÔNG chở thần thú) tới ô trống bất kỳ TRỪ hang, bẫy và ô địch đang đứng; ô đích phải CÙNG MÔI TRƯỜNG với quân được chở (đất→đất, nước→nước); không thả quân đang kiệt sức (vừa biến hình) vào ô rừng (tự nhiên lẫn rừng tạo), quân thường thả vào rừng được và nhận +1 như thường. Dùng kỹ năng xong Chim Lạc Việt BIẾN MẤT NGAY (rời bàn — ở Thần Thoại, nếu là thần thú đầu tiên rời bàn thì kích hoạt ĐIỂM CHUYỂN như mọi đường rời bàn khác). Chưa dùng kỹ năng thì sống 4 lượt rồi hết hạn biến mất."
+      }
+    },
+    "ho-ly": {
+      "move": {
+        "type": "fox_step",
+        "orthSteps": 2,
+        "diagSteps": 1,
+        "passThrough": true,
+        "cannotEnter": [
+          "song",
+          "hang"
+        ],
+        "effect": "v0.9.0 (hồ sơ KHÓA 2026-12-09): đi thẳng/ngang tối đa 2 ô, chéo 1 ô, ĐƯỢC ĐI XUYÊN quân khác ở ô giữa (Nguyen cố ý siết yếu cách đi để dồn sức vào kỹ năng). Chỉ đáp ô đất, không xuống sông, không vào hang; ăn bất kỳ quân nào trong tầm (không có cấp)."
+      },
+      "captureException": {
+        "minRankToBeCapturedByNormal": 4,
+        "effect": "NGOẠI LỆ DUY NHẤT của luật thần thú: quân thường cấp ≥4 (Chó/Báo/Hổ/Sư tử/Voi) ĂN ĐƯỢC Hồ Ly Chín Đuôi; cấp 1–3 không ăn được nó. Quân biến hình không ăn được nó (luật biến hình không ăn thần thú); thần thú khác ăn nó bằng cách đáp lên ô như thường. Bảo vệ tuyệt đối (hào quang Rùa / bảo hộ Phượng) vẫn chặn mọi nước ăn như thường."
+      },
+      "swap": {
+        "effect": "Kỹ năng HOÁN ĐỔI (tốn lượt, không giới hạn số lần): đổi vị trí với BẤT KỲ quân nào trên toàn bàn, kể cả đồng minh và thần thú khác; điều kiện CÙNG MÔI TRƯỜNG (đất↔đất — không đổi với quân đang ở sông khi nó ở đất và ngược lại); KHÔNG hoán đổi với quân đang đứng trong hang của bất kỳ phe nào. Hoán đổi TÁC ĐỘNG ĐƯỢC quân đang bảo vệ tuyệt đối (Nguyen chốt 2026-12-09: hoán đổi không phải tác động ngoại lực — chỉ đổi chỗ, không tiêu diệt)."
+      },
+      "tailEscape": {
+        "maxUses": 3,
+        "effect": "Bị động ĐUÔI THẾ MẠNG: khi sắp bị tiêu diệt (bị ăn trực tiếp, lửa Rồng và mọi hiệu ứng diện khác) Hồ Ly tự cắt 1 đuôi và thoát sang ô trống kề nếu có, tối đa maxUses lần mỗi lần triệu hồi; không còn ô trống kề hợp lệ hoặc hết đuôi thì chết như thường. Thoát tự động theo thứ tự hướng cố định (không chọn giữa lượt đối thủ); kẻ tấn công đáp xuống ô cũ của nó và không ăn được gì."
+      }
+    },
+    "dia-long": {
+      "move": {
+        "type": "crawl8",
+        "maxSteps": 1,
+        "cannotEnter": [
+          "song",
+          "hang"
+        ],
+        "effect": "v0.9.0 (hồ sơ KHÓA 2026-12-09): bò 1 ô theo 8 hướng trên đất, không xuống sông, không vào hang, ăn quân như thần thú thường."
+      },
+      "burrow": {
+        "radius": 5,
+        "effect": "Kỹ năng ĐÀO HANG (tốn lượt, đào lại được): tạo MỘT cặp miệng hang — miệng A tại ô Địa Long đang đứng, miệng B ở ô đất TRỐNG bất kỳ trong bán kính radius ô (khoảng cách Chebyshev); không đặt lên hang hai phe, đặt được lên ô bẫy/rừng/tế đàn. Đào cặp mới thì cặp cũ sập. Hang tồn tại chừng nào Địa Long còn sống; nó chết/hết hạn thì hang sập theo (quân đang đứng trên miệng hang không sao). LUẬT CHUI HANG: quân thường và quân biến hình kết thúc nước đi/biến hình trên miệng hang thì chui ra miệng kia NGAY và kết thúc nước đi; không ăn quân khi chui ra; miệng ra đang có quân đứng thì không chui được. Thần thú không chui lọt, trừ chính Địa Long. CẢ HAI PHE đều chui được (Nguyen chốt 2026-12-09). Miệng hang bị nước dâng của Thương Long phủ thì tạm không dùng được."
+      }
+    },
+    "de-giang": {
+      "move": {
+        "type": "roll8",
+        "maxSteps": 1,
+        "cannotEnter": [
+          "song",
+          "hang"
+        ]
+      },
+      "chaos": {
+        "effectCount": 6,
+        "spiritAmount": 12,
+        "energyAmount": 12,
+        "strongRank": 5,
+        "lifetimeBonus": 3,
+        "reviveCount": 2,
+        "reviveRadius": 2
+      },
+      "swallow": {
+        "radius": 1
       }
     }
   },
@@ -520,7 +640,7 @@
         "spiritPassiveMultiplier": 2,
         "ancientLegends": [
           "rong",
-          "hon-don"
+          "de-giang"
         ]
       },
       "forest": {

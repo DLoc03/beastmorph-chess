@@ -34,9 +34,11 @@ import {
   type RiverBranch,
 } from './rules';
 import {
+  isAnyForest,
   pieceAt,
   posKey,
   type Action,
+  type BurrowState,
   type GameState,
   type MoveAction,
   type PieceState,
@@ -197,7 +199,26 @@ export function mosasaurActions(state: GameState, piece: PieceState): MoveAction
 export function legendMoveTargets(state: GameState, piece: PieceState): Pos[] {
   switch (piece.slug) {
     case 'rua-co-dai':
-      return []; // Rùa bất động (move.type = 'immobile')
+    case 'nguu-loc':
+      return []; // Rùa + Ngưu Lộc bất động (move.type = 'immobile')
+    case 'chim-lac-viet': {
+      // v0.8.0: bay tối đa maxSteps ô theo cả 8 hướng (kể cả chéo), bay qua
+      // sông + mọi vật cản, đáp được xuống ô sông — nhưng KHÔNG ăn quân:
+      // chỉ đáp ô TRỐNG, không vào hang.
+      const maxSteps = legendDetailNumber('chim-lac-viet', 'move', 'maxSteps') ?? 3;
+      const out: Pos[] = [];
+      for (const [dc, dr] of DIRS8) {
+        for (let s = 1; s <= maxSteps; s++) {
+          const c = piece.c + dc * s;
+          const r = piece.r + dr * s;
+          if (!inBounds(c, r, state.mode)) continue;
+          if (terrainAt(c, r, state.mode) === 'hang') continue;
+          if (pieceAt(state, c, r)) continue; // không ăn quân — ô có quân là không đáp
+          out.push({ c, r });
+        }
+      }
+      return out;
+    }
     case 'thuong-long':
       // v0.6: ô nước trượt tới được + ô bờ đớp được (các `to` của mosasaurActions)
       return [
@@ -234,6 +255,43 @@ export function legendMoveTargets(state: GameState, piece: PieceState): Pos[] {
           out.push({ c, r });
           if (landing === 'capture') break;
         }
+      }
+      return out;
+    }
+    case 'ho-ly': {
+      // v0.9.0 (hồ sơ KHÓA 2026-12-09): thẳng/ngang tối đa orthSteps ô,
+      // chéo diagSteps ô, ĐƯỢC ĐI XUYÊN quân ở ô giữa — mỗi ô đáp xét độc
+      // lập qua classifyLanding, không dừng tia khi gặp quân (kể cả khi ô
+      // giữa là quân mình / quân được bảo vệ tuyệt đối). Chỉ đáp ô đất.
+      const orth = legendDetailNumber('ho-ly', 'move', 'orthSteps') ?? 2;
+      const diag = legendDetailNumber('ho-ly', 'move', 'diagSteps') ?? 1;
+      const out: Pos[] = [];
+      for (const [dc, dr] of DIRS) {
+        for (let s = 1; s <= orth; s++) {
+          const c = piece.c + dc * s;
+          const r = piece.r + dr * s;
+          if (classifyLanding(state, piece, c, r) !== null) out.push({ c, r });
+        }
+      }
+      for (const [dc, dr] of DIAG_DIRS) {
+        for (let s = 1; s <= diag; s++) {
+          const c = piece.c + dc * s;
+          const r = piece.r + dr * s;
+          if (classifyLanding(state, piece, c, r) !== null) out.push({ c, r });
+        }
+      }
+      return out;
+    }
+    case 'dia-long':
+    case 'de-giang': {
+      // v0.9.0 Địa Long bò 1 ô 8 hướng trên đất; v0.10.0 Đế Giang LĂN
+      // 1 ô 8 hướng cùng luật đáp đất (không xuống sông, không vào hang),
+      // ăn quân như thần thú thường.
+      const out: Pos[] = [];
+      for (const [dc, dr] of DIRS8) {
+        const c = piece.c + dc;
+        const r = piece.r + dr;
+        if (classifyLanding(state, piece, c, r) !== null) out.push({ c, r });
       }
       return out;
     }
@@ -397,6 +455,168 @@ export function mosasaurZoneCells(state: GameState, legend: PieceState): Pos[] {
   return cells;
 }
 
+// ============================================================
+// Ngưu Lộc (v0.8.0) — rừng tạo 3×3 một lần khi triệu hồi
+// ============================================================
+
+/**
+ * Các ô THÀNH RỪNG TẠO nếu tâm rừng đặt tại `center`: khối size×size quanh
+ * tâm, loại ô ngoài bàn, ô sông/nước dâng (chỉ ô đất) và ô hang; phủ lên
+ * ô bẫy + ô rừng tự nhiên được (lớp tạo chồng lên địa hình).
+ */
+export function createdForestCells(state: GameState, center: Pos): Pos[] {
+  const size = legendDetailNumber('nguu-loc', 'forest', 'size') ?? 3;
+  const half = Math.floor(size / 2);
+  const out: Pos[] = [];
+  for (let dc = -half; dc <= half; dc++) {
+    for (let dr = -half; dr <= half; dr++) {
+      const c = center.c + dc;
+      const r = center.r + dr;
+      if (!inBounds(c, r, state.mode)) continue;
+      const t = terrainAt(c, r, state.mode);
+      if (t === 'hang' || t === 'song') continue;
+      if (isWaterCell(state, c, r)) continue; // ô nước dâng cũng không thành rừng
+      out.push({ c, r });
+    }
+  }
+  return out;
+}
+
+/**
+ * Mọi TÂM RỪNG hợp lệ khi Ngưu Lộc xuất hiện tại `spawnAt`: mọi ô trong
+ * bán kính forest.centerRadius (khoảng cách Chebyshev) quanh ô xuất hiện
+ * mà khu rừng tạo ra có ít nhất một ô.
+ */
+export function forestCenterCells(state: GameState, spawnAt: Pos): Pos[] {
+  const radius = legendDetailNumber('nguu-loc', 'forest', 'centerRadius') ?? 4;
+  const out: Pos[] = [];
+  for (let dc = -radius; dc <= radius; dc++) {
+    for (let dr = -radius; dr <= radius; dr++) {
+      const c = spawnAt.c + dc;
+      const r = spawnAt.r + dr;
+      if (!inBounds(c, r, state.mode)) continue;
+      if (createdForestCells(state, { c, r }).length === 0) continue;
+      out.push({ c, r });
+    }
+  }
+  return out;
+}
+
+// ============================================================
+// Chim Lạc Việt (v0.8.0) — kỹ năng DỊCH CHUYỂN đồng minh
+// ============================================================
+
+/**
+ * Mọi ô ĐÍCH dịch chuyển hợp lệ cho quân đồng minh `passenger` (hồ sơ
+ * KHÓA 2026-12-14): ô trống bất kỳ TRỪ hang, bẫy (mọi phe) và ô địch
+ * đang đứng (ô trống nên tự thỏa); cùng môi trường với quân được chở
+ * (đất→đất, nước→nước); quân đang kiệt sức (vừa biến hình) không được
+ * thả vào ô rừng (tự nhiên lẫn rừng tạo).
+ */
+export function teleportDestinations(state: GameState, passenger: PieceState): Pos[] {
+  const out: Pos[] = [];
+  const passengerInWater = isWaterCell(state, passenger.c, passenger.r);
+  const passengerExhausted = state.exhausted.includes(passenger.id);
+  for (let r = 0; r < boardRows(state.mode); r++) {
+    for (let c = 0; c < boardCols(state.mode); c++) {
+      if (c === passenger.c && r === passenger.r) continue;
+      const t = terrainAt(c, r, state.mode);
+      if (t === 'hang' || t === 'bay') continue;
+      if (pieceAt(state, c, r)) continue; // đích phải trống (không ăn quân)
+      if (isWaterCell(state, c, r) !== passengerInWater) continue;
+      if (passengerExhausted && isAnyForest(state, c, r)) continue;
+      out.push({ c, r });
+    }
+  }
+  return out;
+}
+
+/** Quân đồng minh mà Chim Lạc Việt chở được: quân thường của phe nó (kể cả kiệt sức), không thần thú. */
+export function teleportPassengers(state: GameState, legend: PieceState): PieceState[] {
+  return state.pieces.filter(
+    (p) => p.kind === 'normal' && p.side === legend.side,
+  );
+}
+
+// ============================================================
+// Hồ Ly Chín Đuôi (v0.9.0) — kỹ năng HOÁN ĐỔI vị trí
+// ============================================================
+
+/**
+ * Mọi quân Hồ Ly hoán đổi vị trí được (hồ sơ KHÓA 2026-12-09): BẤT KỲ quân
+ * nào trên toàn bàn — đồng minh, địch, quân thường lẫn thần thú khác —
+ * với hai điều kiện duy nhất: CÙNG MÔI TRƯỜNG với Hồ Ly (đất↔đất; không
+ * đổi với quân đang ở sông/nước dâng khi nó ở đất và ngược lại) và quân
+ * đích KHÔNG đứng trong hang của bất kỳ phe nào. Bảo vệ tuyệt đối KHÔNG
+ * chặn hoán đổi (Nguyen chốt: hoán đổi không phải tác động ngoại lực).
+ */
+export function swapTargets(state: GameState, legend: PieceState): PieceState[] {
+  const legendInWater = isWaterCell(state, legend.c, legend.r);
+  return state.pieces.filter((p) => {
+    if (p.id === legend.id) return false;
+    if (terrainAt(p.c, p.r, state.mode) === 'hang') return false;
+    if (isWaterCell(state, p.c, p.r) !== legendInWater) return false;
+    return true;
+  });
+}
+
+// ============================================================
+// Địa Long (v0.9.0) — kỹ năng ĐÀO HANG + luật chui hang
+// ============================================================
+
+/** Cặp miệng hang mà ô (c, r) là một trong hai miệng, nếu có. */
+export function burrowAt(
+  state: GameState,
+  c: number,
+  r: number,
+): BurrowState | undefined {
+  return (state.burrows ?? []).find(
+    (b) => (b.a.c === c && b.a.r === r) || (b.b.c === c && b.b.r === r),
+  );
+}
+
+/** Ô miệng còn lại của cặp hang khi bước vào miệng (c, r); null nếu (c, r) không phải miệng. */
+export function burrowExit(
+  state: GameState,
+  c: number,
+  r: number,
+): Pos | null {
+  const pair = burrowAt(state, c, r);
+  if (!pair) return null;
+  return pair.a.c === c && pair.a.r === r ? pair.b : pair.a;
+}
+
+/**
+ * Mọi ô MIỆNG B hợp lệ khi Địa Long đào hang tại vị trí hiện tại (hồ sơ
+ * KHÓA 2026-12-09): ô đất TRỐNG trong bán kính burrow.radius (Chebyshev)
+ * quanh nó; không đặt lên hang hai phe, đặt được lên ô bẫy/rừng/tế đàn.
+ * Một ô chỉ là miệng của tối đa một cặp: ô đang là miệng của cặp khác
+ * (kể cả cặp cũ của chính nó — đào lại là cặp cũ sập, nhưng miệng B mới
+ * không trùng miệng cũ để tránh nhập nhằng khi trình diễn) không chọn
+ * được; Địa Long đang đứng trên miệng của cặp KHÁC thì không đào được
+ * (miệng A sẽ trùng miệng của cặp kia).
+ */
+export function burrowMouthCells(state: GameState, legend: PieceState): Pos[] {
+  const occupying = burrowAt(state, legend.c, legend.r);
+  if (occupying && occupying.legendId !== legend.id) return [];
+  const radius = legendDetailNumber('dia-long', 'burrow', 'radius') ?? 5;
+  const out: Pos[] = [];
+  for (let dc = -radius; dc <= radius; dc++) {
+    for (let dr = -radius; dr <= radius; dr++) {
+      if (dc === 0 && dr === 0) continue; // miệng B khác miệng A
+      const c = legend.c + dc;
+      const r = legend.r + dr;
+      if (!inBounds(c, r, state.mode)) continue;
+      if (terrainAt(c, r, state.mode) === 'hang') continue;
+      if (isWaterCell(state, c, r)) continue; // chỉ ô đất (sông/nước dâng không đào được)
+      if (pieceAt(state, c, r)) continue; // miệng B phải trống lúc đào
+      if (burrowAt(state, c, r)) continue; // một ô — một miệng duy nhất
+      out.push({ c, r });
+    }
+  }
+  return out;
+}
+
 /** Mọi hành động kỹ năng hợp lệ của một thần thú (v0.2). */
 export function skillActionsFor(state: GameState, legend: PieceState): SkillAction[] {
   const out: SkillAction[] = [];
@@ -436,8 +656,55 @@ export function skillActionsFor(state: GameState, legend: PieceState): SkillActi
       }
       break;
     }
+    case 'chim-lac-viet': {
+      // v0.8.0: DỊCH CHUYỂN — mỗi quân đồng minh chở được × mỗi ô đích hợp
+      // lệ là một hành động riêng (passenger = ô quân được chở, target =
+      // ô đích). Dùng xong Chim Lạc Việt biến mất (apply.ts xử lý).
+      for (const passenger of teleportPassengers(state, legend)) {
+        for (const dest of teleportDestinations(state, passenger)) {
+          out.push({
+            type: 'skill',
+            at,
+            skill: 'dich-chuyen',
+            passenger: { c: passenger.c, r: passenger.r },
+            target: dest,
+          });
+        }
+      }
+      break;
+    }
+    case 'ho-ly': {
+      // v0.9.0: HOÁN ĐỔI — mỗi quân đổi chỗ được (toàn bàn, cùng môi
+      // trường, trừ quân trong hang) là một hành động riêng
+      // (target = ô của quân đó). Không giới hạn số lần dùng.
+      for (const target of swapTargets(state, legend)) {
+        out.push({
+          type: 'skill',
+          at,
+          skill: 'hoan-doi',
+          target: { c: target.c, r: target.r },
+        });
+      }
+      break;
+    }
+    case 'de-giang': {
+      // v0.10.0: tự phân giải — đúng 1 hành động, không chọn mục tiêu.
+      // legalActions (moves.ts) khóa lượt của chủ vào hành động này hoặc
+      // nước lăn của chính nó.
+      out.push({ type: 'skill', at, skill: 'hon-mang' });
+      break;
+    }
+    case 'dia-long': {
+      // v0.9.0: ĐÀO HANG — mỗi ô miệng B hợp lệ là một hành động riêng
+      // (target = ô miệng B; miệng A là ô Địa Long đang đứng). Đào cặp
+      // mới thì cặp cũ sập (apply.ts xử lý). Không giới hạn số lần đào.
+      for (const mouthB of burrowMouthCells(state, legend)) {
+        out.push({ type: 'skill', at, skill: 'dao-hang', target: mouthB });
+      }
+      break;
+    }
     default:
-      break; // Rùa / Phượng / T-Rex không có kỹ năng chủ động ở v0.2
+      break; // Rùa / Phượng / T-Rex / Ngưu Lộc không có kỹ năng chủ động
   }
   return out;
 }
@@ -452,6 +719,16 @@ export function generateLegendActions(state: GameState): Action[] {
   // Triệu hồi (GDD §5.2)
   for (const species of Object.keys(LEGENDS)) {
     const cells = spawnCells(state, side, species);
+    if (species === 'nguu-loc') {
+      // v0.8.0: triệu hồi Ngưu Lộc BẮT BUỘC kèm tâm rừng — mỗi ô xuất hiện
+      // × mỗi tâm rừng hợp lệ là một hành động triệu hồi riêng.
+      for (const at of cells) {
+        for (const forestCenter of forestCenterCells(state, at)) {
+          out.push({ type: 'summon', species, at, forestCenter });
+        }
+      }
+      continue;
+    }
     for (const at of cells) {
       out.push({ type: 'summon', species, at });
     }

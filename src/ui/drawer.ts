@@ -30,6 +30,7 @@ export interface PieceDrawer {
   close: () => void;
   readonly isOpen: boolean;
   readonly currentSlug: string | null;
+  readonly currentSide: Side | null;
 }
 
 function normalBody(slug: string, side: Side): string {
@@ -64,6 +65,13 @@ function normalBody(slug: string, side: Side): string {
 
 function legendBody(slug: string, side: Side): string {
   const def = rules.legends[slug]!;
+  if (slug === 'de-giang') {
+    return `
+    <img class="drawer-art" alt="${def.name}" src="${pieceImage(slug, side, true)}">
+    <h2>ĐẾ GIANG (HỖN ĐỘN)</h2>
+    <div class="meta">?</div>
+    <p class="note" style="text-align:center">Bạn có dám triệu hồi một sinh vật mà đến bạn cũng không thể thao túng chứ?</p>`;
+  }
   const skills = (LEGEND_SKILLS[slug] ?? []).map((s) => `<li>${s}</li>`).join('');
   const notes = LEGEND_NOTES.map((n) => `<p class="note">${n}</p>`).join('');
   return `
@@ -97,29 +105,39 @@ export function createPieceDrawer(): PieceDrawer {
   }
   const body = el.querySelector('.drawer-body') as HTMLElement;
   let current: string | null = null;
+  let currentSide: Side | null = null;
 
   const drawer: PieceDrawer = {
     element: el,
     open(slug, side) {
       current = slug;
+      currentSide = side;
       el.classList.toggle('side-o', side === 'o');
       el.classList.toggle('side-m', side === 'm');
       body.innerHTML =
         slug in rules.legends ? legendBody(slug, side) : normalBody(slug, side);
       body.scrollTop = 0;
       el.classList.add('open');
+      document.body.classList.add('drawer-open');
       el.setAttribute('aria-hidden', 'false');
+      document.dispatchEvent(new CustomEvent('bm-drawer-change'));
     },
     close() {
       current = null;
+      currentSide = null;
       el.classList.remove('open');
+      document.body.classList.remove('drawer-open');
       el.setAttribute('aria-hidden', 'true');
+      document.dispatchEvent(new CustomEvent('bm-drawer-change'));
     },
     get isOpen() {
       return el.classList.contains('open');
     },
     get currentSlug() {
       return current;
+    },
+    get currentSide() {
+      return currentSide;
     },
   };
   el.querySelector('.drawer-close')?.addEventListener('click', () => drawer.close());

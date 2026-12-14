@@ -221,17 +221,18 @@ describe('mobile — nút "Thông tin" trong thanh tác vụ', () => {
     );
     await tick();
     const infoBtn = $('infoBtn') as HTMLButtonElement;
-    expect(infoBtn.hidden).toBe(true); // chưa chọn quân → ẩn
+    expect(infoBtn.hidden).toBe(false); // v0.10.0: nút ⓘ luôn hiện ngoài bàn
+    expect(infoBtn.disabled).toBe(true); // chưa có quân đích → mờ
     tokAt(view, 10, 1).click();
-    expect(infoBtn.hidden).toBe(false); // đã chọn quân → hiện
+    expect(infoBtn.disabled).toBe(false); // đã chọn quân → bấm được
     infoBtn.click();
     expect(view.drawer.isOpen).toBe(true);
     expect(view.drawer.currentSlug).toBe('ho');
-    // Đóng bằng nút × của drawer → lựa chọn bị hủy như desktop (hành vi cũ)
+    // Đóng bằng nút × của drawer → KHÔNG bỏ chọn quân (v0.10.0)
     (view.drawer.element.querySelector('.drawer-close') as HTMLElement).click();
     expect(view.drawer.isOpen).toBe(false);
-    // Chơi tiếp: chọn lại và đi quân bình thường
-    tokAt(view, 10, 1).click();
+    expect(tokAt(view, 10, 1).classList.contains('sel')).toBe(true);
+    // Chơi tiếp ngay: click ô đích đi quân bình thường
     (view.cells[9]![1] as HTMLElement).click();
     await tick();
     expect(game.getState().turn).toBe('o');
@@ -286,8 +287,16 @@ describe('desktop — hành vi cũ giữ nguyên', () => {
     expect(tok.classList.contains('sel')).toBe(true);
     expect(view.drawer.isOpen).toBe(true);
     expect(view.drawer.currentSlug).toBe('ho');
-    // Nút Thông tin không hiện trên desktop
-    expect(($('infoBtn') as HTMLButtonElement).hidden).toBe(true);
+    // v0.10.0: nút ⓘ hiện cả trên desktop, bấm để đóng/mở drawer quân chọn
+    const infoBtn = $('infoBtn') as HTMLButtonElement;
+    expect(infoBtn.hidden).toBe(false);
+    expect(infoBtn.disabled).toBe(false);
+    infoBtn.click();
+    expect(view.drawer.isOpen).toBe(false);
+    expect(tok.classList.contains('sel')).toBe(true);
+    infoBtn.click();
+    expect(view.drawer.isOpen).toBe(true);
+    expect(view.drawer.currentSlug).toBe('ho');
     // Nhấn giữ trên desktop KHÔNG đổi hành vi (không có đường long-press)
     view.drawer.close();
     tok.dispatchEvent(pEvt('pointerdown'));

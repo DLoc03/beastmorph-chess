@@ -100,7 +100,7 @@ export class RoomCore {
     return new RoomCore(
       {
         mode,
-        state: createInitialState(mode),
+        state: createInitialState(mode, Math.floor(Math.random() * 4294967296)),
         seats,
         result: null,
         rematchOffer: { m: false, o: false },
@@ -256,7 +256,7 @@ export class RoomCore {
     if (!d.result && !d.state.winner) throw new Error('Ván chưa kết thúc.');
     d.rematchOffer[side] = true;
     if (d.rematchOffer.m && d.rematchOffer.o) {
-      d.state = createInitialState(d.mode);
+      d.state = createInitialState(d.mode, Math.floor(Math.random() * 4294967296));
       d.result = null;
       d.rematchOffer = { m: false, o: false };
       d.lastAction = null;

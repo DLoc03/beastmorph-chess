@@ -42,13 +42,20 @@ export interface RulesConfig {
   legends: Record<string, LegendDef>;
   energy: {
     max: number;
+    gain: { normalMove: number; ownNormalPieceLost: number };
+    maxGainPerOwnTurn: number;
   };
   spirit: {
     max: number;
     gain: {
+      captureRankAtLeast: number;
+      captureBonus: number;
+      opponentSummonReaction: number;
+      passivePerOwnTurn_CONFIRM: number;
       convertEnergyToSpirit: { energy: number; spirit: number };
     };
   };
+  summon: { maxLegendsOnBoardPerSide: number };
   transform: {
     tiers: Record<string, TransformTierDef>;
     ignoresRank: boolean;
@@ -68,7 +75,11 @@ export interface RulesConfig {
       board: BoardConfig;
       startPosition: Record<Side, Record<string, string>>;
       turnLimitPerSide: number;
-      escalation: { ancientLegends: string[] };
+      summon: {
+        maxLegendsOnBoardPerSide: number;
+        maxLegendsOnBoardPerSideAfterEscalation: number;
+      };
+      escalation: { ancientLegends: string[]; spiritPassiveMultiplier: number };
     };
   };
 }

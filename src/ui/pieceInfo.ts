@@ -55,6 +55,32 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
     'Đóng băng sông (1 lần): TIÊU DIỆT mọi quân đang trên các ô sông của nhánh được chọn (cả hai phe, gồm thần thú và Chuột — trừ quân được BẢO VỆ TUYỆT ĐỐI), rồi nhánh đó thành băng tới khi Ma mút rời bàn hoặc bị lửa phá. Khi băng tan, quân không biết bơi đang đứng trên băng bị loại (trừ bảo vệ tuyệt đối).',
     'AURA BĂNG: quân địch đứng kề (8 ô) Ma Mút bị đóng băng — không có nước đi chừng nào còn đứng kề nó. Quân được BẢO VỆ TUYỆT ĐỐI (hào quang Rùa / bảo hộ Phượng) miễn nhiễm aura này.',
   ],
+  'nguu-loc': [
+    'Không di chuyển — thần thú của rừng và vùng đất nhà.',
+    'TẠO RỪNG (một lần duy nhất, ngay khi triệu hồi): chọn tâm rừng trong bán kính 4 ô quanh Ngưu Lộc, một khu rừng 3×3 mọc lên; ô chồng sông hoặc hang không thành rừng, phủ lên ô bẫy được. Rừng tồn tại theo mạng của Ngưu Lộc — nó bị hạ hoặc hết hạn thì rừng tan.',
+    'Đồng minh đứng trong rừng của Ngưu Lộc HOẶC đứng kề (8 ô) nó được +1 cấp hiệu dụng — không cộng dồn (tối đa +1, kể cả khi đứng trong rừng tự nhiên ở Thần Thoại). Quân biến hình không ăn được quân trong rừng và không đi vào được rừng.',
+    'BẪY THẮNG RỪNG: quân đứng ô vừa là bẫy địch vừa là rừng thì +1 bị vô hiệu. Lửa Rồng đốt mất từng ô rừng của Ngưu Lộc trong vùng lửa — rừng tự nhiên là địa hình nên không cháy, chỉ rừng tạo mới cháy.',
+  ],
+  'chim-lac-viet': [
+    'Bay tối đa 3 ô theo mọi hướng (kể cả chéo), bay qua sông và mọi vật cản, đáp được xuống ô sông; KHÔNG ăn quân — chỉ đáp ô trống, không vào hang.',
+    'DỊCH CHUYỂN (kỹ năng, tốn lượt): đưa MỘT quân đồng minh thường — kể cả đang kiệt sức sau biến hình, không chở thần thú — tới ô trống bất kỳ, trừ hang, bẫy và ô địch đang đứng. Ô đích phải cùng môi trường với quân được chở (đất→đất, nước→nước); không thả quân đang kiệt sức vào ô rừng, quân thường thả vào rừng được và nhận +1 như thường.',
+    'Dùng kỹ năng xong Chim Lạc Việt BIẾN MẤT NGAY. Chưa dùng thì sống 4 lượt rồi hết hạn biến mất. Ở Thần Thoại, nếu nó là thần thú đầu tiên rời bàn thì điểm chuyển vẫn kích hoạt như mọi thần thú khác.',
+  ],
+  'ho-ly': [
+    'Di chuyển: thẳng/ngang tối đa 2 ô, chéo 1 ô, ĐƯỢC ĐI XUYÊN quân khác ở ô giữa; chỉ đáp ô đất, không xuống sông, không vào hang. Không có cấp — ăn được bất kỳ quân nào trong tầm.',
+    'NGOẠI LỆ ĂN QUÂN: Hồ Ly là thần thú DUY NHẤT bị quân thường ăn được — chỉ quân cấp ≥4 (Chó/Báo/Hổ/Sư tử/Voi); cấp 1–3 không ăn được nó, quân biến hình cũng không. Thần thú khác ăn nó bằng cách đáp lên ô như thường.',
+    'HOÁN ĐỔI (kỹ năng, tốn lượt, không giới hạn số lần): đổi vị trí với BẤT KỲ quân nào trên toàn bàn — kể cả đồng minh và thần thú khác — miễn là cùng môi trường (đất↔đất) và quân đích không đứng trong hang. Hoán đổi tác động được cả quân đang BẢO VỆ TUYỆT ĐỐI (đổi chỗ không phải tác động ngoại lực). Bắt cóc quân chủ lực địch, kéo quân canh hang ra xa, hoặc thế chỗ cứu đồng minh đều được.',
+    'ĐUÔI THẾ MẠNG (bị động): khi sắp bị tiêu diệt — bị ăn trực tiếp hay trúng hiệu ứng diện như lửa Rồng — Hồ Ly tự cắt 1 đuôi thoát sang ô trống kề, tối đa 3 lần mỗi lần triệu hồi; kẻ tấn công đáp xuống ô cũ của nó và không ăn được gì. Không còn ô trống kề hợp lệ hoặc hết đuôi thì nó chết như thường. Số đuôi còn lại hiện trên quân và thanh đếm ngược.',
+  ],
+  'de-giang': [
+    '?',
+    'Bạn có dám triệu hồi một sinh vật mà đến bạn cũng không thể thao túng chứ?',
+  ],
+  'dia-long': [
+    'Di chuyển: bò 1 ô theo 8 hướng trên đất, không xuống sông, không vào hang; ăn quân như thần thú thường.',
+    'ĐÀO HANG (kỹ năng, tốn lượt, đào lại được): tạo MỘT cặp miệng hang — miệng A tại ô Địa Long đang đứng, miệng B ở ô đất trống bất kỳ trong bán kính 5 ô (không đặt lên hang hai phe; đặt được lên ô bẫy/rừng). Đào cặp mới thì cặp cũ sập; Địa Long chết hoặc hết hạn thì hang sập theo.',
+    'LUẬT CHUI HANG: quân thường và quân biến hình kết thúc nước đi trên miệng hang thì chui ra miệng kia NGAY và kết thúc nước đi (kể cả nước ăn quân đáp lên miệng hang, kể cả trượt Xe/Pháo vào miệng hang); không ăn quân khi chui ra; miệng ra đang có quân đứng thì không chui được. Thần thú không chui lọt, trừ chính Địa Long. CẢ HAI PHE đều chui được — đường hầm là hạ tầng hai lưỡi! Miệng hang bị nước dâng của Thương Long phủ thì tạm không dùng được.',
+  ],
 };
 
 /** Tên ngắn của từng hình dạng biến hình (tên đầy đủ + mốc ⚡ lấy từ rules.json). */
@@ -118,11 +144,13 @@ export const TRANSFORM_NOTES: string[] = [
   'Sau khi biến hình, quân bị kiệt sức: lượt kế tiếp của chủ quân, quân đó không được đi (vẫn có thể bị ăn).',
 ];
 
-/** Ghi chú chung cho mọi thần thú, theo luật v0.2. */
+/** Ghi chú chung cho mọi thần thú, theo luật v0.2 (+ ngoại lệ v0.9.0). */
 export const LEGEND_NOTES: string[] = [
-  'Quân thường (kể cả khi biến hình) tuyệt đối không ăn được thần thú.',
+  'Quân thường (kể cả khi biến hình) tuyệt đối không ăn được thần thú — NGOẠI LỆ DUY NHẤT: quân thường cấp ≥4 ăn được Hồ Ly Chín Đuôi (nhưng nó có đuôi thế mạng thoát chết tối đa 3 lần).',
   'Thần thú ăn quân thường bất kể cấp, và ăn lẫn nhau bằng cách đáp lên ô đối thủ. Hệ của thần thú chỉ là nhãn hiển thị — sức mạnh nằm ở năng lực riêng của từng loài.',
   'Thần thú không vào hang; bước vào bẫy của địch thì bị trói 1 lượt (không đi, không dùng kỹ năng). Lượt tồn tại chỉ trừ vào cuối mỗi lượt của chủ, không trừ khi ăn.',
+  'Ngoại lệ ăn quân: Chim Lạc Việt không ăn được quân nào (chỉ bay đáp ô trống); Ngưu Lộc không di chuyển nên cũng không ăn quân.',
+  'Miệng hang của Địa Long là hạ tầng dùng chung: cả hai phe đều chui được, kể cả quân biến hình — hãy canh miệng hang phía nhà mình!',
 ];
 
 export interface CaptureEntry {
@@ -164,6 +192,11 @@ export function captureNotes(slug: string): string[] {
   }
   if (slug === 'voi') {
     notes.push('Đặc biệt: Voi không ăn được Chuột, dù Chuột chỉ cấp 1.');
+  }
+  if (def.rank >= 4) {
+    notes.push(
+      `Đặc biệt: ${def.name} (cấp ≥4) ăn được Hồ Ly Chín Đuôi — thần thú duy nhất quân thường hạ được; nhưng nó có đuôi thế mạng thoát chết tối đa 3 lần.`,
+    );
   }
   if (def.jumpRiver) {
     notes.push(
@@ -208,7 +241,7 @@ export function formArtSrc(form: string): string | null {
 export function pieceImage(slug: string, side: Side, legend: boolean): string {
   const view = side === 'o' ? 'front' : 'back';
   return legend
-    ? `assets/legends/${slug}_${view}_${side}.png?v=4`
+    ? `assets/legends/${slug}_${view}_${side}.png?v=5`
     : `assets/animals/${slug}_${view}_${side}.png`;
 }
 

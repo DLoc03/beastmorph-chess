@@ -74,6 +74,13 @@ export interface PieceState {
    * tái sinh). Lượt xuất hiện không bị trừ tồn tại (lifetimeStartsNextOwnTurn).
    */
   summonedPly?: number;
+  /**
+   * Chỉ Hồ Ly Chín Đuôi (v0.9.0): số ĐUÔI THẾ MẠNG còn lại — mỗi lần sắp bị
+   * tiêu diệt nó tự cắt 1 đuôi thoát sang ô trống kề (tối đa
+   * tailEscape.maxUses lần mỗi lần triệu hồi). Đặt khi triệu hồi; state nạp
+   * từ snapshot cũ không có trường này thì engine coi như còn đủ đuôi.
+   */
+  tailsLeft?: number;
 }
 
 /**
@@ -111,6 +118,110 @@ export interface PendingRebirth {
   turnsLeft: number;
   /** Số lần dùng kỹ năng của Phượng trước khi bị hạ (giữ nguyên khi tái sinh). */
   skillsUsed: Readonly<Record<string, number>>;
+}
+
+/**
+ * RỪNG DO THẦN THÚ TẠO (v0.8.0 — Ngưu Lộc): các ô rừng hiệu ứng thuộc về
+ * một con Ngưu Lộc cụ thể. Rừng tồn tại THEO MẠNG của nó: nó rời bàn
+ * (bị hạ / hết hạn / bất kỳ đường nào) thì rừng tan; lửa Rồng đốt mất
+ * từng ô trong vùng lửa. Phân biệt với rừng TỰ NHIÊN (địa hình của bàn
+ * Thần Thoại — không bị đốt, không thuộc phe nào): một ô có thể mang cả
+ * hai lớp (rừng tạo phủ lên rừng tự nhiên), đốt chỉ gỡ lớp tạo.
+ * `forestOrigins` ghi nguồn gốc từng ô ('natural' | 'legend'); danh sách
+ * này ghi CHỦ SỞ HỮU từng lớp rừng tạo để tính +1 cho đúng phe đồng minh.
+ */
+export interface LegendForest {
+  /** Id của con Ngưu Lộc sở hữu khu rừng này. */
+  legendId: string;
+  /** Phe của Ngưu Lộc — chỉ đồng minh của phe này mới được +1 trong rừng. */
+  side: Side;
+  /** Các ô rừng tạo còn tồn tại (dạng "c,r"). */
+  cells: readonly string[];
+}
+
+/**
+ * CẶP MIỆNG HANG của Địa Long (v0.9.0): miệng A là ô Địa Long đứng khi đào,
+ * miệng B là ô đất trống nó chọn trong bán kính burrow.radius. Hai miệng cố
+ * định một khi đã đào (Địa Long đi khỏi miệng A thì miệng vẫn ở đó). Hang
+ * tồn tại theo mạng của Địa Long: nó rời bàn hoặc đào cặp mới thì cặp cũ
+ * sập. CẢ HAI PHE đều chui được (Nguyen chốt 2026-12-09) — `side` chỉ ghi
+ * chủ hang để hiển thị/nhận diện, không giới hạn người dùng.
+ */
+export type ChaosFace = 'heads' | 'tails';
+export type ChaosEffect =
+  | 'kho-troi'
+  | 'nang-luong-dai-loan'
+  | 'nuot-ke-manh'
+  | 'sinh-tu'
+  | 'nem-ke-manh-nhat'
+  | 'hoi-sinh-dai-loan';
+
+export interface ChaosPieceRef {
+  id: string;
+  slug: string;
+  side: Side;
+  c: number;
+  r: number;
+}
+
+export interface ChaosFlipDetail {
+  targetSide?: Side;
+  amount?: number;
+  resourceBefore?: number;
+  resourceAfter?: number;
+  destroyed?: ChaosPieceRef[];
+  protectedCount?: number;
+  lifetimeBefore?: number;
+  lifetimeAfter?: number;
+  vanished?: boolean;
+  thrown?: (ChaosPieceRef & {
+    from: Pos;
+    to: Pos;
+    died: boolean;
+    cause?: 'swallow' | 'drown' | 'burn';
+  }) | null;
+  revived?: ChaosPieceRef[];
+}
+
+/**
+ * Sự kiện Hỗn Mang của HÀNH ĐỘNG GẦN NHẤT (v0.10.0). Engine ghi lại để UI
+ * hai phía cùng hiện banner/nhật ký đúng một lần; convert (miễn phí) giữ
+ * nguyên danh sách cũ nên UI so id trước/sau để không phát lại.
+ */
+export type ChaosEvent =
+  | {
+      id: string;
+      ply: number;
+      kind: 'flip';
+      side: Side;
+      legendId: string;
+      face: ChaosFace;
+      effect: ChaosEffect;
+      fizzled: boolean;
+      detail: ChaosFlipDetail;
+    }
+  | {
+      id: string;
+      ply: number;
+      kind: 'swallow';
+      side: Side;
+      legendId: string;
+      victimId: string;
+      victimSlug: string;
+      victimSide: Side;
+      victimKind: 'normal' | 'legend';
+      at: Pos;
+    };
+
+export interface BurrowState {
+  /** Id của con Địa Long đã đào cặp hang này. */
+  legendId: string;
+  /** Phe của Địa Long chủ hang. */
+  side: Side;
+  /** Miệng A — ô Địa Long đứng lúc đào. */
+  a: Pos;
+  /** Miệng B — ô đích Địa Long chọn lúc đào. */
+  b: Pos;
 }
 
 export interface GameState {
@@ -202,6 +313,24 @@ export interface GameState {
    * Chế độ khác: rỗng.
    */
   forestOrigins: Readonly<Record<string, 'natural' | 'legend'>>;
+  /**
+   * v0.8.0 — các khu RỪNG TẠO đang tồn tại (Ngưu Lộc), xem LegendForest.
+   * Có ở cả Beastmorph lẫn Thần Thoại (rừng tạo không phụ thuộc chế độ);
+   * Cổ điển luôn rỗng. State nạp từ snapshot cũ có thể thiếu trường này —
+   * mọi nơi đọc đều dùng `?? []`.
+   */
+  legendForests: readonly LegendForest[];
+  /**
+   * v0.9.0 — các cặp MIỆNG HANG đang tồn tại (Địa Long), xem BurrowState.
+   * Mỗi Địa Long tối đa 1 cặp; một ô chỉ là miệng của tối đa 1 cặp.
+   * State nạp từ snapshot cũ có thể thiếu trường này — mọi nơi đọc đều
+   * dùng `?? []`.
+   */
+  burrows: readonly BurrowState[];
+  /** v0.10.0: trạng thái RNG mulberry32 (uint32) nằm trong state để online server-authoritative + test tất định. */
+  rngState: number;
+  /** v0.10.0: sự kiện Hỗn Mang của hành động tốn lượt gần nhất. */
+  chaosEvents: readonly ChaosEvent[];
 }
 
 export interface MoveAction {
@@ -248,6 +377,13 @@ export interface SummonAction {
   species: string;
   at: Pos;
   revive?: { species: string; at: Pos };
+  /**
+   * Chỉ Ngưu Lộc (v0.8.0): TÂM của khu rừng 3×3 tạo ngay khi triệu hồi
+   * (một lần duy nhất) — chọn trong bán kính forest.centerRadius ô quanh
+   * ô xuất hiện. Triệu hồi Ngưu Lộc BẮT BUỘC kèm trường này; các loài
+   * khác không có.
+   */
+  forestCenter?: Pos;
 }
 
 /**
@@ -264,6 +400,11 @@ export interface SacrificeAction {
  * Khóa kỹ năng v0.2: 'phun-lua' (Rồng — 2 chế độ CHỌN 1, xem `mode`),
  * 'dang-nuoc' (Thương long, `branch` = nhánh của chính nó — dâng nước quanh nhánh),
  * 'dong-bang-song' (Ma mút, `branch` — diệt mọi quân trên sông của nhánh + đóng băng).
+ * v0.8.0: 'dich-chuyen' (Chim Lạc Việt — `passenger` + `target`).
+ * v0.9.0: 'hoan-doi' (Hồ Ly — `target` = ô quân đổi chỗ), 'dao-hang'
+ * (Địa Long — `target` = ô miệng hang B).
+ * v0.10.0: 'hon-mang' (Đế Giang tự phân giải ở lượt của chủ; khóa trung
+ * tính để không lộ cơ chế trước khi nó xuất hiện trong ván).
  */
 export interface SkillAction {
   type: 'skill';
@@ -285,6 +426,15 @@ export interface SkillAction {
   mode?: 'vung-quanh' | 'duong-thang';
   /** Chỉ 'phun-lua' + mode 'duong-thang': hướng của dải thẳng. */
   dir?: 'doc' | 'ngang';
+  /**
+   * Chỉ 'dich-chuyen' (Chim Lạc Việt, v0.8.0): ô của quân ĐỒNG MINH được
+   * chở; `target` là ô đích dịch chuyển tới. Dùng xong Chim Lạc Việt
+   * biến mất ngay.
+   */
+  passenger?: Pos;
+  // v0.9.0: 'hoan-doi' (Hồ Ly Chín Đuôi) dùng `target` = ô của quân bị đổi
+  // chỗ; 'dao-hang' (Địa Long) dùng `target` = ô miệng hang B (miệng A là
+  // chính ô `at` của Địa Long). Không cần trường riêng.
 }
 
 /**
@@ -337,8 +487,33 @@ export function isNaturalForest(state: GameState, c: number, r: number): boolean
   return state.forestOrigins?.[posKey(c, r)] === 'natural';
 }
 
+/** Ô (c, r) có đang mang lớp RỪNG TẠO (Ngưu Lộc, v0.8.0) không. */
+export function isCreatedForest(state: GameState, c: number, r: number): boolean {
+  const key = posKey(c, r);
+  return (state.legendForests ?? []).some((f) => f.cells.includes(key));
+}
+
+/** Ô (c, r) có là rừng BẤT KỲ loại nào (tự nhiên hoặc rừng tạo) không. */
+export function isAnyForest(state: GameState, c: number, r: number): boolean {
+  return isNaturalForest(state, c, r) || isCreatedForest(state, c, r);
+}
+
 /** Thế khai cuộc từ startPosition trong rules.json (theo chế độ); Xanh (m) đi trước theo firstPlayer. */
-export function createInitialState(mode: GameMode = 'classic'): GameState {
+export const DEFAULT_RNG_SEED = 0x6d2b79f5;
+
+/** Một bước mulberry32 thuần: trả số [0,1) + trạng thái uint32 kế tiếp. */
+export function chaosRandomStep(seed: number): { value: number; state: number } {
+  const state = (seed + 0x6d2b79f5) >>> 0;
+  let t = state;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return { value: ((t ^ (t >>> 14)) >>> 0) / 4294967296, state };
+}
+
+export function createInitialState(
+  mode: GameMode = 'classic',
+  seed: number = DEFAULT_RNG_SEED,
+): GameState {
   const pieces: PieceState[] = [];
   const start = startPosition(mode);
   for (const side of ['o', 'm'] as Side[]) {
@@ -399,5 +574,9 @@ export function createInitialState(mode: GameMode = 'classic'): GameState {
     escalated: false,
     escalatedPly: null,
     forestOrigins,
+    legendForests: [],
+    burrows: [],
+    rngState: seed >>> 0,
+    chaosEvents: [],
   };
 }

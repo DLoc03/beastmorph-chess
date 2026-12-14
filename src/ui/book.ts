@@ -19,7 +19,7 @@ import {
   pieceImage,
 } from './pieceInfo';
 
-export type BookTab = 'normal' | 'transform' | 'legend' | 'than-thoai';
+export type BookTab = 'normal' | 'transform' | 'legend' | 'resources' | 'than-thoai';
 
 export interface BookModal {
   element: HTMLElement;
@@ -90,6 +90,14 @@ function transformPane(): string {
 function legendPane(): string {
   const cards = Object.entries(rules.legends)
     .map(([slug, def]) => {
+      if (slug === 'de-giang') {
+        return `<div class="bk-card" data-legend="de-giang">
+        <div class="bk-top"><img alt="${def.name}" src="${pieceImage(slug, 'm', true)}">
+        <div><h4>ĐẾ GIANG (HỖN ĐỘN)</h4></div></div>
+        <p>?</p>
+        <p>Bạn có dám triệu hồi một sinh vật mà đến bạn cũng không thể thao túng chứ?</p>
+      </div>`;
+      }
       const skills = (LEGEND_SKILLS[slug] ?? []).map((s) => `<p>${s}</p>`).join('');
       return `<div class="bk-card">
         <div class="bk-top"><img alt="${def.name}" src="${pieceImage(slug, 'm', true)}">
@@ -110,6 +118,60 @@ function legendPane(): string {
 }
 
 /** Tạo modal Cẩm nang (mặc định đang đóng, gắn vào body khi tạo). */
+
+/**
+ * v0.10.0 — Pane HAI THANH NĂNG LƯỢNG: hướng dẫn đầy đủ ⚡ biến hình và
+ * 🔮 triệu hồi cho người mới. Mọi con số đọc từ rules.json.
+ */
+function resourcesPane(): string {
+  const e = rules.energy;
+  const sp = rules.spirit;
+  const tiers = Object.values(rules.transform.tiers);
+  const minCost = Math.min(...tiers.map((t) => t.cost));
+  const maxCost = Math.max(...tiers.map((t) => t.cost));
+  const mythic = rules.modes?.['than-thoai'];
+  const multiplier = mythic?.escalation.spiritPassiveMultiplier ?? 2;
+  const maxAfter = mythic?.summon.maxLegendsOnBoardPerSideAfterEscalation ?? 2;
+  return `<div class="bk-sec">
+    <div class="bk-sec-t">⚡ NĂNG LƯỢNG — DÙNG ĐỂ BIẾN HÌNH (TRẦN ${e.max}⚡)</div>
+    <p class="bk-note"><b>Kiếm ⚡ bằng cách nào?</b> Mỗi nước đi thường không ăn quân: +${e.gain.normalMove}⚡.
+    Ăn quân thường: cộng ⚡ bằng cấp quân bị ăn chia đôi, làm tròn lên (ăn Voi cấp 8 được +4⚡, ăn Chuột cấp 1 được +1⚡).
+    Mất một quân thường của mình: được đền +${e.gain.ownNormalPieceLost}⚡. Trong một lượt của mình, tổng ⚡ kiếm từ đi/ăn
+    tối đa +${e.maxGainPerOwnTurn}⚡; thanh không vượt trần ${e.max}⚡. Chế độ Cổ điển không có thanh này.</p>
+    <p class="bk-note"><b>Biến hình ra sao?</b> Khi đủ ⚡, bấm chọn một quân thường của mình, bấm nút
+    <b>Biến hình</b> ở thanh tác vụ, chọn một hình trong danh sách (giá từ ${minCost}⚡ tới ${maxCost}⚡ — xem tab Biến hình),
+    rồi bấm một ô đích sáng vàng kim trên bàn. Quân sẽ đi đúng một nước theo cách đi của hình đó:
+    bỏ qua cấp khi ăn quân thường, nhưng không ăn được thần thú và không vào hang địch.
+    Sông là rào cản biến hình — ô đích phải cùng môi trường đất/nước, trừ Pháo bay qua được sông.</p>
+    <p class="bk-note"><b>Giá phải trả:</b> dùng biến hình xong, toàn bộ thanh ⚡ của phe bạn về 0
+    (không chỉ trừ đúng giá hình đã chọn) và quân vừa biến hình bị <b>kiệt sức</b>:
+    ở lượt kế tiếp của bạn, quân đó phải nghỉ, không đi thường hay biến hình tiếp được.
+    Hãy dành biến hình cho nước ăn quân giá trị, mở đường vào hang hoặc thoát thế bí —
+    đừng đốt cả thanh ⚡ cho một nước đi không đổi cục diện.</p>
+  </div>
+  <div class="bk-sec">
+    <div class="bk-sec-t">🔮 LINH KHÍ — DÙNG ĐỂ TRIỆU HỒI THẦN THÚ (TRẦN ${sp.max}🔮)</div>
+    <p class="bk-note"><b>Kiếm 🔮 bằng cách nào?</b> Đầu mỗi lượt của mình: +${sp.gain.passivePerOwnTurn_CONFIRM}🔮 thụ động.
+    Ăn quân thường cấp ≥${sp.gain.captureRankAtLeast}: +${sp.gain.captureBonus}🔮.
+    Đối thủ vừa triệu hồi thần thú: bạn được +${sp.gain.opponentSummonReaction}🔮 phản ứng.
+    Đưa quân thường của mình lên <b>Tế Đàn</b> của mình rồi bấm <b>Hiến tế</b>: nhận 🔮 bằng cấp của quân bị hiến
+    (hiến Voi cấp 8 nhận 8🔮) — tốn trọn lượt và mất quân đó. Ngoài ra, nút
+    <b>Đổi ${sp.gain.convertEnergyToSpirit.energy}⚡ → ${sp.gain.convertEnergyToSpirit.spirit}🔮</b> là thao tác miễn phí,
+    không tốn lượt, bấm nhiều lần được miễn là còn ⚡ và thanh 🔮 chưa đầy ${sp.max}.</p>
+    <p class="bk-note"><b>Triệu hồi ra sao?</b> Bấm thẻ thần thú ở thanh thần thú phía trên bàn khi đủ 🔮,
+    rồi bấm ô sáng vàng để chọn nơi nó xuất hiện — thường là Tế Đàn trống của mình
+    (một số loài có ô xuất hiện riêng, xem tab Thần thú). Triệu hồi trừ đúng giá ghi trên thẻ
+    và tốn trọn lượt. Mỗi loài chỉ triệu hồi được một lần cho mỗi người trong một ván;
+    thường mỗi phe chỉ có tối đa ${rules.summon.maxLegendsOnBoardPerSide} thần thú trên bàn cùng lúc.
+    Thần thú sống số lượt ghi trên thẻ/cẩm nang, đếm ngược ở cuối mỗi lượt của chủ rồi tự rời bàn khi hết hạn.</p>
+    <p class="bk-note"><b>Ở Thần Thoại:</b> trước ĐIỂM CHUYỂN, tầng Cổ Thần bị khóa.
+    Khi thần thú đầu tiên của ván rời bàn, điểm chuyển kích hoạt cho cả hai phe:
+    thu nhập 🔮 thụ động đầu lượt nhân ×${multiplier}, mở khóa Cổ Thần và mỗi phe được tối đa
+    ${maxAfter} thần thú trên bàn cùng lúc. Các nguồn 🔮 chủ động (ăn quân, hiến tế, đổi ⚡, phản ứng)
+    không nhân đôi.</p>
+  </div>`;
+}
+
 /**
  * v0.7.0 — Pane CHẾ ĐỘ THẦN THOẠI: khung bàn lớn, rừng tự nhiên, hai đường
  * thắng và sự kiện ĐIỂM CHUYỂN (PLAN-v070 mục B/E/F/G). Số liệu (giới hạn
@@ -132,7 +194,10 @@ function mythicPane(): string {
     <p class="bk-note">Hai cụm rừng 2×2 nằm đối xứng ở vùng trung lập. Quân thường đứng trong rừng được
     <b>+1 cấp hiệu dụng</b> khi ăn và khi bị ăn (Chuột trong rừng vẫn ăn được Voi theo luật riêng).
     Quân BIẾN HÌNH không di chuyển vào ô rừng và không ăn được quân đang đứng trong rừng —
-    rừng là nơi trú ẩn trước các hình dạng biến hình. Thần thú không bị rừng ảnh hưởng.</p>
+    rừng là nơi trú ẩn trước các hình dạng biến hình. Thần thú không bị rừng ảnh hưởng.
+    Rừng tự nhiên là địa hình: lửa Rồng không đốt được. Khác với rừng do <b>Ngưu Lộc</b> tạo
+    (có ở cả Beastmorph lẫn Thần Thoại) — rừng tạo chỉ cộng +1 cho đồng minh của chủ rừng,
+    tồn tại theo mạng của Ngưu Lộc và bị lửa Rồng đốt mất từng ô.</p>
   </div>
   <div class="bk-sec">
     <div class="bk-sec-t">HAI ĐƯỜNG THẮNG</div>
@@ -161,19 +226,21 @@ export function createBook(): BookModal {
       <div class="book-head">
         <i data-lucide="book-open" class="bk-ic"></i>
         <h3>CẨM NANG QUÂN CỜ</h3>
-        <span class="book-sub">Luật &amp; năng lực đầy đủ — bản v0.5</span>
+        <span class="book-sub">Luật &amp; năng lực đầy đủ — bản v0.10</span>
         <button class="icon-btn book-close" type="button" aria-label="Đóng cẩm nang"><i data-lucide="x"></i></button>
       </div>
       <div class="book-tabs" role="tablist">
         <button type="button" class="book-tab" data-tab="normal">Quân thường</button>
         <button type="button" class="book-tab" data-tab="transform">Biến hình</button>
         <button type="button" class="book-tab on" data-tab="legend">Thần thú</button>
+        <button type="button" class="book-tab" data-tab="resources">Hai thanh ⚡🔮</button>
         <button type="button" class="book-tab" data-tab="than-thoai">Thần Thoại</button>
       </div>
       <div class="book-body">
         <div class="book-pane" data-pane="normal">${normalPane()}</div>
         <div class="book-pane" data-pane="transform">${transformPane()}</div>
         <div class="book-pane on" data-pane="legend">${legendPane()}</div>
+        <div class="book-pane" data-pane="resources">${resourcesPane()}</div>
         <div class="book-pane" data-pane="than-thoai">${mythicPane()}</div>
       </div>
     </div>`;
