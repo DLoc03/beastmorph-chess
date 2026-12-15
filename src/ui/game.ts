@@ -25,9 +25,11 @@ import {
   createInitialState,
   deGiangGatePiece,
   forestCenterCells,
+  hasNguuLocBonus,
   isAbsolutelyProtected,
   isAuraFrozen,
   isFullMode,
+  isNaturalForest,
   isPhoenixGuarded,
   isProtectedByAura,
   isWaterCell,
@@ -37,6 +39,7 @@ import {
   pieceAt,
   skillUsesLeft,
   reviveCells,
+  trapOwnerAt,
   type Action,
   type ChaosEvent,
   type GameMode,
@@ -2007,6 +2010,15 @@ export function createGame(view: BoardView): GameController {
           rooted: state.rooted.includes(p.id),
           guarded: isPhoenixGuarded(state, p),
           auraProtected: isProtectedByAura(state, p),
+          // v0.10.6: huy hiệu '+1' xanh khi quân thường đang nhận +1 cấp
+          // từ rừng — cả ba nguồn nhất quán: rừng tạo của phe mình / kề
+          // Ngưu Lộc đồng minh (hasNguuLocBonus) hoặc rừng tự nhiên (cả
+          // hai phe); bẫy ĐỊCH thắng rừng nên đứng trên bẫy địch thì
+          // không hiện +1 (khớp effectiveRank trong engine).
+          forestBuff:
+            p.kind === 'normal' &&
+            trapOwnerAt(p.c, p.r, state.mode) !== (p.side === 'm' ? 'o' : 'm') &&
+            (hasNguuLocBonus(state, p) || isNaturalForest(state, p.c, p.r)),
           form,
           // v0.9.0: huy hiệu đuôi thế mạng trên token Hồ Ly.
           tailsLeft: p.slug === 'ho-ly' ? (p.tailsLeft ?? 3) : undefined,
@@ -2059,6 +2071,10 @@ export function createGame(view: BoardView): GameController {
         a: b.a,
         b: b.b,
       })),
+      // v0.10.6: vị trí Rùa để board vẽ vòm mai đá phủ 3×3 quanh mỗi con.
+      turtles: state.pieces
+        .filter((p) => p.kind === 'legend' && p.slug === 'rua-co-dai')
+        .map((p) => ({ c: p.c, r: p.r, side: p.side })),
     });
   }
 
@@ -2451,6 +2467,10 @@ export function createGame(view: BoardView): GameController {
   function resetInteraction(): void {
     targeting = null;
     targetingGuide = null;
+    // v0.10.6: resetInteraction chỉ chạy ở ván mới / nạp state / vào
+    // phòng / snapshot reconnect / rematch — quên dấu vết hiệu ứng mặt
+    // đất để lần sync kế không phát lại mọc rừng hay lửa Rồng.
+    view.resetFieldEffectTracking();
     clearForestPreviewListeners();
     summonFlow = null;
     fireChoice = null;
@@ -2601,6 +2621,27 @@ export function createGame(view: BoardView): GameController {
         if (escape) view.flashTailEscape(escape.c, escape.r);
       } else if (ev.kind === 'tail-death') {
         showTransformBanner(legendEventText(ev, ev.title));
+      } else if (ev.kind === 'dragon-fire') {
+        // v0.10.6: lửa Rồng mẫu B trên canvas — ô lửa + ô Rồng lấy từ
+        // highlights của event; nạn nhân suy từ before/after (quân đứng
+        // trong vùng lửa mà biến mất — Hồ Ly thoát bằng đuôi còn id nên
+        // không tính là nạn nhân). Đi qua noteActionEvents nên cả hai
+        // ghế online đều thấy, reconnect không phát lại (so id event).
+        const source = ev.highlights.find((h) => h.kind === 'source');
+        const fireCells = ev.highlights
+          .filter((h) => h.kind === 'harm' && h.label === 'Ô trong vùng lửa')
+          .map((h) => ({ c: h.c, r: h.r }));
+        if (source && fireCells.length > 0) {
+          const fireKeys = new Set(fireCells.map((p) => `${p.c},${p.r}`));
+          const victims = before.pieces
+            .filter(
+              (p) =>
+                fireKeys.has(`${p.c},${p.r}`) &&
+                !after.pieces.some((q) => q.id === p.id),
+            )
+            .map((p) => ({ c: p.c, r: p.r, side: p.side }));
+          view.playDragonFire(fireCells, { c: source.c, r: source.r }, victims);
+        }
       }
     }
     showChaosNotice(chaos, false, legend);
@@ -3092,6 +3133,7 @@ export function createGame(view: BoardView): GameController {
     closeTfMenu();
     view.clearHighlights();
     view.clearSelection();
+    view.resetFieldEffectTracking(); // v0.10.6: hoàn tác không phát lại mọc rừng/lửa
     syncBoard();
     renderHud();
     renderLog();

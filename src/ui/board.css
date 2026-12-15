@@ -844,17 +844,10 @@ header{position:static}
 }
 
 /* ===== v0.3: ô cháy kéo dài + hào quang Rùa + khiên Phượng lớn + tracker ===== */
-/* Ô cháy: biểu tượng lửa phía trên số lượt còn lại (số giữ ở góc phải dưới) */
-#board .cell .fireov .flame{
-  position:absolute;top:1px;left:3px;font-size:calc(var(--cell)*.3);
-  line-height:1;filter:drop-shadow(0 0 3px rgba(255,120,40,.95));
-  animation:bmFlame .8s ease-in-out infinite alternate;
-  pointer-events:none;
-}
-/* Ô sắp tắt (còn 1 ply): lửa nhỏ, mờ, không nhấp nháy */
+/* Ô cháy: v0.10.6 bỏ emoji lửa — lửa nhỏ âm ỉ vẽ trên canvas .firefx
+   (board.ts), overlay chỉ còn phủ cam + số lượt còn cháy ở góc. */
+/* Ô sắp tắt (còn 1 ply): phủ mờ hơn, lửa canvas cũng nhỏ/mờ hơn */
 #board .cell .fireov.weak{background:rgba(255,90,20,.18);box-shadow:inset 0 0 8px rgba(255,110,30,.35)}
-#board .cell .fireov.weak .flame{animation:none;opacity:.45;font-size:calc(var(--cell)*.2)}
-@keyframes bmFlame{from{transform:scale(1)}to{transform:scale(1.18) rotate(-4deg)}}
 /* Ô ĐÍCH đang cháy: viền đỏ cam nhấp nháy + nhãn 🔥 ở góc — cảnh báo trước khi bấm */
 #board .cell.move.burnwarn{box-shadow:inset 0 0 0 2px rgba(255,70,20,.95),inset 0 0 14px rgba(255,90,20,.75)}
 #board .cell.move.burnwarn::after{
@@ -1200,4 +1193,225 @@ body.chaos-on #board{border-color:rgba(150,45,60,.8);
   .chaos-veil,.chaos-mist,.chaos-noise,.chaos-glitch,#board .chaos-orifice{display:none}
   #sbanner.chaos .n,#sbanner.chaos .n::before{animation:none}
   #mainRow{transition:none}
+}
+
+/* ===== v0.10.6: hiệu ứng thần thú (Phượng / Rừng / Rồng / Rùa) =====
+   Phân biệt rõ ba loại bảo vệ/cộng cấp trên token:
+   - Phượng: quầng lửa vàng/cam + 3 khiên lông vũ XOAY quỹ đạo ellipse.
+   - Rừng: huy hiệu '+1' xanh lá phát sáng + quầng xanh (không icon thú).
+   - Rùa: vòm mai đá phủ 3×3 + khiên đá TĨNH + vòng đất đá bám đất.
+   Mọi lớp hiệu ứng pointer-events:none, không chặn click, không tràn
+   layout (absolute, body đã overflow-x:hidden). Pha animation xác định
+   theo tọa độ ô (--ph) để token dựng lại mỗi sync không nhảy pha. */
+
+/* Canvas lửa Rồng mẫu B + lửa âm ỉ ô cháy: phủ toàn bàn, nâng trên mặt
+   token (translateZ) nhưng dưới phần thân linh thú dựng đứng. */
+#board .firefx{
+  position:absolute;inset:0;width:100%;height:100%;z-index:8;
+  pointer-events:none;transform:translateZ(calc(var(--cell)*.36));
+}
+
+/* --- Phượng: quầng lửa + vòng lửa + 3 khiên lông vũ xoay ellipse --- */
+#board .tok .grd{
+  position:absolute;left:50%;top:42%;width:0;height:0;right:auto;bottom:auto;
+  z-index:5;pointer-events:none;background:none;border:none;border-radius:0;
+  display:block;filter:none;animation:none;transform-style:preserve-3d;
+}
+#board .tok .grd-aura{
+  position:absolute;left:0;top:0;width:calc(var(--cell)*1.3);height:calc(var(--cell)*.82);
+  border-radius:50%;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 55%,rgba(255,220,130,.55),rgba(255,150,45,.30) 45%,rgba(255,84,20,.12) 66%,rgba(255,84,20,0) 76%);
+  animation:grdAuraPulse 1.6s ease-in-out infinite alternate;
+  animation-delay:calc(var(--ph,0)*-1.6s);
+}
+@keyframes grdAuraPulse{
+  from{transform:translate(-50%,-50%) scale(.94);opacity:.78}
+  to{transform:translate(-50%,-50%) scale(1.06);opacity:1}
+}
+/* Hạt lửa nhỏ bay quanh quầng (hai chấm + bóng đổ tạo cụm hạt) */
+#board .tok .grd-aura::before,#board .tok .grd-aura::after{
+  content:"";position:absolute;left:50%;top:58%;width:3px;height:3px;border-radius:50%;
+  background:#ffe9ad;pointer-events:none;
+  box-shadow:calc(var(--cell)*-.34) calc(var(--cell)*.05) 0 rgba(255,190,90,.9),
+    calc(var(--cell)*.3) calc(var(--cell)*.1) 0 rgba(255,150,50,.85),
+    calc(var(--cell)*.12) calc(var(--cell)*-.16) 0 rgba(255,220,140,.9);
+  animation:grdSpark 1.9s linear infinite;
+  animation-delay:calc(var(--ph,0)*-1.9s);
+}
+#board .tok .grd-aura::after{
+  animation-delay:calc(var(--ph,0)*-1.9s - .95s);
+  box-shadow:calc(var(--cell)*.38) calc(var(--cell)*-.02) 0 rgba(255,190,90,.9),
+    calc(var(--cell)*-.26) calc(var(--cell)*.12) 0 rgba(255,150,50,.85),
+    calc(var(--cell)*-.1) calc(var(--cell)*-.2) 0 rgba(255,220,140,.9);
+}
+@keyframes grdSpark{
+  0%{transform:translate(-50%,30%) scale(.7);opacity:0}
+  25%{opacity:1}
+  100%{transform:translate(-50%,calc(var(--cell)*-.42)) scale(1.05);opacity:0}
+}
+#board .tok .grd-ring{
+  position:absolute;left:0;top:0;width:calc(var(--cell)*1.04);height:calc(var(--cell)*.52);
+  border:1.5px solid rgba(255,208,105,.8);border-radius:50%;pointer-events:none;
+  box-shadow:0 0 10px rgba(255,170,60,.75),inset 0 0 10px rgba(255,170,60,.45);
+  animation:grdRingPulse 1.6s ease-in-out infinite alternate;
+  animation-delay:calc(var(--ph,0)*-1.6s - .8s);
+}
+@keyframes grdRingPulse{
+  from{transform:translate(-50%,-50%) scale(.95);opacity:.65}
+  to{transform:translate(-50%,-50%) scale(1.05);opacity:1}
+}
+/* Khiên lông vũ: quỹ đạo ellipse nghiêng — ra trước (dưới) lớn/rõ/nổi
+   trên linh thú, ra sau (trên) nhỏ/mờ/chìm sau linh thú nhờ translateZ
+   + scale + opacity theo pha. 3 khiên lệch nhau 1/3 vòng. */
+#board .tok .grd-shield{
+  position:absolute;left:0;top:0;width:calc(var(--cell)*.34);pointer-events:none;
+  filter:drop-shadow(0 0 5px rgba(255,180,60,.95));
+  animation:grdOrbit 3.6s linear infinite;
+  animation-delay:calc(var(--ph,0)*-3.6s - var(--i,0)*1.2s);
+}
+#board .tok .grd-shield svg{display:block;width:100%;height:auto}
+@keyframes grdOrbit{
+  0%{transform:translate(-50%,-50%) translate(0,calc(var(--cell)*.21)) translateZ(calc(var(--cell)*.34)) scale(1.14);opacity:1}
+  12.5%{transform:translate(-50%,-50%) translate(calc(var(--cell)*.325),calc(var(--cell)*.148)) translateZ(calc(var(--cell)*.2)) scale(1.03);opacity:.96}
+  25%{transform:translate(-50%,-50%) translate(calc(var(--cell)*.46),0) translateZ(calc(var(--cell)*.06)) scale(.9);opacity:.82}
+  37.5%{transform:translate(-50%,-50%) translate(calc(var(--cell)*.325),calc(var(--cell)*-.148)) translateZ(calc(var(--cell)*-.04)) scale(.74);opacity:.58}
+  50%{transform:translate(-50%,-50%) translate(0,calc(var(--cell)*-.21)) translateZ(calc(var(--cell)*-.08)) scale(.63);opacity:.44}
+  62.5%{transform:translate(-50%,-50%) translate(calc(var(--cell)*-.325),calc(var(--cell)*-.148)) translateZ(calc(var(--cell)*-.04)) scale(.74);opacity:.58}
+  75%{transform:translate(-50%,-50%) translate(calc(var(--cell)*-.46),0) translateZ(calc(var(--cell)*.06)) scale(.9);opacity:.82}
+  87.5%{transform:translate(-50%,-50%) translate(calc(var(--cell)*-.325),calc(var(--cell)*.148)) translateZ(calc(var(--cell)*.2)) scale(1.03);opacity:.96}
+  100%{transform:translate(-50%,-50%) translate(0,calc(var(--cell)*.21)) translateZ(calc(var(--cell)*.34)) scale(1.14);opacity:1}
+}
+
+/* --- Rừng: huy hiệu '+1' xanh TO rõ + quầng xanh, bob nhẹ --- */
+#board .tok .forestglow{
+  position:absolute;inset:-18%;z-index:0;border-radius:50%;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 60%,rgba(96,255,156,.36),rgba(42,205,112,.17) 55%,rgba(42,205,112,0) 73%);
+  animation:forestGlowPulse 1.8s ease-in-out infinite alternate;
+  animation-delay:calc(var(--ph,0)*-1.8s);
+}
+#board .tok .forestglow::after{
+  content:"";position:absolute;left:9%;right:9%;bottom:5%;height:27%;
+  border:2px solid rgba(116,255,176,.85);border-radius:50%;pointer-events:none;
+  box-shadow:0 0 10px rgba(60,225,135,.8),inset 0 0 8px rgba(60,225,135,.45);
+}
+@keyframes forestGlowPulse{
+  from{opacity:.68;transform:scale(.96)}
+  to{opacity:1;transform:scale(1.03)}
+}
+#board .tok .forestbadge{
+  position:absolute;right:calc(var(--cell)*-.26);top:8%;z-index:6;pointer-events:none;
+  padding:0 .34em;border-radius:999px;white-space:nowrap;
+  font-size:clamp(11px,calc(var(--cell)*.3),20px);font-weight:900;line-height:1.3;
+  color:#dcffe6;background:rgba(4,42,22,.93);border:1.5px solid #3ddc84;
+  text-shadow:0 0 6px rgba(90,255,160,.95);
+  box-shadow:0 0 11px rgba(60,225,135,.9);
+  animation:forestBob 1.6s ease-in-out infinite alternate;
+  animation-delay:calc(var(--ph,0)*-1.6s);
+}
+@keyframes forestBob{
+  from{transform:translateY(0)}
+  to{transform:translateY(calc(var(--cell)*-.055))}
+}
+
+/* --- Rừng tạo mọc từng ô từ tâm cụm (delay --gd do board.ts đặt) --- */
+#board .cell .forestov.grow i{
+  transform-origin:50% 88%;
+  animation:forestGrow .6s cubic-bezier(.2,.9,.3,1.15) both;
+  animation-delay:var(--gd,0ms);
+}
+@keyframes forestGrow{
+  from{transform:scale(.15) translateY(22%);opacity:0}
+  55%{opacity:.95}
+  to{transform:scale(1) translateY(0);opacity:.75}
+}
+#board .cell .forestov.grow .forestlbl{
+  animation:forestLblIn .45s ease-out both;
+  animation-delay:calc(var(--gd,0ms) + 220ms);
+}
+@keyframes forestLblIn{from{opacity:0}to{opacity:1}}
+#board .cell .forestov.grow::after{
+  content:"";position:absolute;left:6%;right:6%;bottom:4%;height:30%;
+  border:2px solid rgba(116,255,176,.85);border-radius:50%;pointer-events:none;
+  animation:forestRing .7s ease-out both;
+  animation-delay:var(--gd,0ms);
+}
+@keyframes forestRing{
+  from{transform:scale(.4);opacity:.95}
+  to{transform:scale(1.25);opacity:0}
+}
+
+/* --- Rùa: vòm mai đá phủ 3×3 + khiên đá tĩnh + vòng đất đá --- */
+#board .cell .turtledome{
+  position:absolute;left:-100%;top:-100%;width:300%;height:300%;z-index:2;
+  pointer-events:none;transform:translateZ(1px);
+}
+#board .cell .turtledome i{
+  position:absolute;inset:0;border-radius:50%;pointer-events:none;
+}
+#board .cell .turtledome .dome-fill{
+  background:radial-gradient(ellipse at 50% 58%,rgba(216,184,130,.21),rgba(152,120,76,.13) 52%,rgba(112,90,60,.05) 68%,rgba(112,90,60,0) 77%);
+  animation:domePulse 3.2s ease-in-out infinite alternate;
+  animation-delay:calc(var(--ph,0)*-3.2s);
+}
+/* Vòng thành đất đá: các phiến đá đứt đoạn quanh chu vi vòm */
+#board .cell .turtledome .dome-wall{
+  inset:3.5%;
+  background:repeating-conic-gradient(from 0deg,rgba(224,194,142,.22) 0deg 7deg,rgba(122,98,66,.06) 7deg 19deg);
+  -webkit-mask-image:radial-gradient(closest-side,transparent 77%,#000 78%,#000 92%,transparent 93%);
+  mask-image:radial-gradient(closest-side,transparent 77%,#000 78%,#000 92%,transparent 93%);
+}
+#board .cell .turtledome .dome-rim{
+  inset:1.5%;border:2px solid rgba(228,198,144,.55);
+  border-bottom-color:rgba(228,198,144,.92);
+  box-shadow:0 0 14px rgba(201,168,106,.35),inset 0 0 24px rgba(201,168,106,.18);
+  animation:domePulse 3.2s ease-in-out infinite alternate;
+  animation-delay:calc(var(--ph,0)*-3.2s - 1.6s);
+}
+#board .cell .turtledome.m .dome-rim{border-color:rgba(198,210,168,.55);border-bottom-color:rgba(198,210,168,.92)}
+#board .cell .turtledome.o .dome-rim{border-color:rgba(232,186,138,.55);border-bottom-color:rgba(232,186,138,.92)}
+@keyframes domePulse{from{opacity:.72}to{opacity:1}}
+/* Khiên đá TĨNH trên token được hào quang bảo vệ (không xoay) */
+#board .tok .stoneshield{
+  position:absolute;bottom:-9%;right:-11%;z-index:5;pointer-events:none;
+  width:calc(var(--cell)*.36);
+  filter:drop-shadow(0 0 4px rgba(201,168,106,.85));
+}
+#board .tok .stoneshield svg{display:block;width:100%;height:auto}
+/* Vòng sáng bám đất đổi tông đất đá/vàng trầm (thay tông phe sáng cũ) */
+#board .tok .auraring{
+  border-color:rgba(201,168,106,.95);
+  background:radial-gradient(ellipse at 50% 50%,rgba(201,168,106,.17),rgba(201,168,106,0) 70%);
+  box-shadow:0 0 10px rgba(170,138,84,.85),inset 0 0 8px rgba(170,138,84,.5);
+}
+#board .tok[data-side="m"] .auraring{
+  border-color:rgba(188,200,162,.95);
+  box-shadow:0 0 10px rgba(152,166,122,.8),inset 0 0 8px rgba(152,166,122,.5);
+}
+#board .tok[data-side="o"] .auraring{
+  border-color:rgba(218,172,122,.95);
+  box-shadow:0 0 10px rgba(186,140,88,.85),inset 0 0 8px rgba(186,140,88,.5);
+}
+
+/* --- Reduced-motion: khiên/quầng/vòm đứng tĩnh, rừng không mọc --- */
+@media(prefers-reduced-motion:reduce){
+  #board .tok .grd-aura,#board .tok .grd-ring,
+  #board .tok .forestglow,#board .tok .forestbadge,
+  #board .cell .turtledome .dome-fill,#board .cell .turtledome .dome-rim{
+    animation:none;
+  }
+  #board .tok .grd-aura::before,#board .tok .grd-aura::after{display:none}
+  #board .tok .grd-aura{transform:translate(-50%,-50%)}
+  #board .tok .grd-ring{transform:translate(-50%,-50%)}
+  #board .tok .grd-shield{animation:none}
+  #board .tok .grd-shield.s0{
+    transform:translate(-50%,-50%) translate(0,calc(var(--cell)*.21)) scale(1.14);opacity:1;
+  }
+  #board .tok .grd-shield.s1{
+    transform:translate(-50%,-50%) translate(calc(var(--cell)*.46),0) scale(.9);opacity:.85;
+  }
+  #board .tok .grd-shield.s2{
+    transform:translate(-50%,-50%) translate(calc(var(--cell)*-.46),0) scale(.9);opacity:.85;
+  }
+  #board .cell .forestov.grow i,#board .cell .forestov.grow .forestlbl{animation:none}
+  #board .cell .forestov.grow::after{display:none}
 }

@@ -2,6 +2,32 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.10.6] — 2026-12-15
+
+**Cải thiện chất lượng hình ảnh hiệu ứng thần thú (theo mẫu demo Nguyen
+duyệt) + rút ngắn chữ hậu quả:**
+
+1. **Bảo hộ Phượng Hoàng:** bỏ icon khiên tĩnh — quân được bảo hộ nay có
+   quầng lửa hologram và 3 khiên lông vũ xoay quanh theo quỹ đạo
+   ellipse nghiêng (ra sau nhỏ/mờ, ra trước lớn/rõ).
+2. **Rừng Ngưu Lộc:** rừng mọc từng ô từ tâm lan ra khi triệu hồi; quân
+   đồng minh được +1 cấp hiện số “+1” to rõ kèm quầng sáng xanh (cả
+   rừng tạo, quân kề Ngưu Lộc và rừng tự nhiên Thần Thoại; bẫy địch
+   vẫn thắng rừng).
+3. **Phun lửa Rồng:** cụm lửa nhiều lưỡi nhỏ quanh lõi (mẫu B) ở từng
+   ô, bùng theo hàng quét qua vùng thay vì cháy tức thì; quân bị thiêu
+   tan thành hạt sáng. Ô cháy kéo dài giữ lửa nhỏ cháy âm ỉ thay emoji
+   lửa. Giảm chi tiết theo số ô để dải lửa dài không giật.
+4. **Rùa Cổ Đại:** vòm mai đá hologram phủ vùng 3×3 kèm vòng thành đất
+   đá; đồng minh được bảo hộ có khiên đá tĩnh và vòng sáng bám đất —
+   phân biệt rõ với khiên xoay của Phượng Hoàng và “+1” của rừng.
+5. **Chữ hậu quả ngắn gọn hơn:** thẻ thông báo và nhật ký của mọi khả
+   năng thần thú (kể cả Đế Giang) rút còn cốt lõi — ai, khả năng gì,
+   hậu quả chính, số liệu quan trọng — bỏ câu diễn giải dài.
+
+Cả hai người chơi online đều thấy hiệu ứng; reconnect không phát lại;
+reduced-motion có trạng thái tĩnh. Không đổi luật/cân bằng.
+
 ## [0.10.5] — 2026-12-15
 
 **UX kích hoạt thần thú + đại tu cẩm nang + nâng sức mạnh Ngưu Lộc:**

@@ -335,7 +335,7 @@ function burnEntryCheck(d: Draft, piece: PieceState): void {
       legendSlug: 'rong',
       title: `Ô CHÁY THIÊU ${enginePieceName(before.slug).toUpperCase()} ${SIDE_NAME[before.side].toUpperCase()}`,
       lines: [
-        `${pieceRef(before)} bước/đáp vào ô đang cháy (${burn.c},${burn.r}) của lửa Rồng ${SIDE_NAME[burn.owner]} và bị thiêu ngay.`,
+        `${pieceRef(before)} vào ô cháy (${burn.c},${burn.r}) của Rồng ${SIDE_NAME[burn.owner]} — bị thiêu.`,
       ],
       highlights: [hl(burn.c, burn.r, 'harm', 'Ô cháy đã thiêu quân')],
     });
@@ -414,11 +414,11 @@ const ESCAPE_DIRS: readonly (readonly [number, number])[] = [
 type TailOutcome = 'escaped' | 'no-tails' | 'no-cell' | 'not-fox';
 
 function lethalSourceText(ctx?: LethalContext): string {
-  if (ctx?.attacker) return `${pieceRef(ctx.attacker)} tấn công bằng ${ctx.cause}`;
+  if (ctx?.attacker) return `${pieceRef(ctx.attacker)} (${ctx.cause})`;
   if (ctx?.sourceSlug) {
-    return `${enginePieceName(ctx.sourceSlug)}${ctx.sourceSide ? ` của ${SIDE_NAME[ctx.sourceSide]}` : ''} gây ${ctx.cause}`;
+    return `${enginePieceName(ctx.sourceSlug)}${ctx.sourceSide ? ` ${SIDE_NAME[ctx.sourceSide]}` : ''} (${ctx.cause})`;
   }
-  return `Đòn ${ctx?.cause ?? 'tiêu diệt'}`;
+  return ctx?.cause ?? 'Đòn tiêu diệt';
 }
 
 function lethalHighlights(
@@ -488,11 +488,8 @@ function tryTailEscape(
       legendId: piece.id,
       title: `HỒ LY ${SIDE_NAME[piece.side].toUpperCase()} CẮT ĐUÔI THẾ MẠNG — THOÁT CHẾT`,
       lines: [
-        `${lethalSourceText(ctx)} nhắm vào Hồ Ly Chín Đuôi của ${SIDE_NAME[piece.side]} tại (${from.c},${from.r}).`,
-        `Hồ Ly cắt 1 đuôi và thoát tới (${c},${r}); còn ${piece.tailsLeft} đuôi thế mạng. Kẻ tấn công không ăn được nó.` +
-          (rootedByTrap
-            ? ' Ô thoát là bẫy địch nên Hồ Ly bị trói ở lượt kế của chủ.'
-            : ''),
+        `${lethalSourceText(ctx)} → Hồ Ly cắt 1 đuôi, thoát (${from.c},${from.r}) → (${c},${r}); còn ${piece.tailsLeft} đuôi.` +
+          (rootedByTrap ? ' Đáp bẫy địch: bị trói lượt kế.' : ''),
       ],
       highlights: [
         ...lethalHighlights(ctx, from),
@@ -522,10 +519,10 @@ function noteTailDeath(
     legendId: piece.id,
     title: `HỒ LY ${SIDE_NAME[piece.side].toUpperCase()} ĐÃ CHẾT — KHÔNG THOÁT ĐƯỢC`,
     lines: [
-      `${lethalSourceText(ctx)} hạ Hồ Ly Chín Đuôi của ${SIDE_NAME[piece.side]} tại (${piece.c},${piece.r}).`,
-      outcome === 'no-tails'
-        ? 'Hồ Ly đã hết đuôi thế mạng nên không thể cắt đuôi chạy trốn; nó chết thật và rời bàn.'
-        : `Hồ Ly còn ${tails} đuôi nhưng không còn ô trống kề hợp lệ để thoát; nó chết thật và rời bàn.`,
+      `${lethalSourceText(ctx)} hạ Hồ Ly tại (${piece.c},${piece.r}): ` +
+        (outcome === 'no-tails'
+          ? 'hết đuôi.'
+          : `còn ${tails} đuôi nhưng không có ô thoát kề.`),
     ],
     highlights: lethalHighlights(ctx, piece),
   });
@@ -998,13 +995,13 @@ function meltBranch(
       title: `BĂNG TAN Ở NHÁNH SÔNG {branch}`,
       lines: [
         ...(gone.length > 0
-          ? [`Quân không biết bơi bị nước cuốn khi băng tan: ${gone.map(pieceRef).join(', ')}.`]
+          ? [`Chết khi băng tan: ${gone.map(pieceRef).join(', ')}.`]
           : []),
         ...(escaped.length > 0
-          ? [`Quân thoát khỏi vùng tan băng: ${escaped.map((p) => pieceRef(d.pieces.find((q) => q.id === p.id) ?? p)).join(', ')}.`]
+          ? [`Thoát: ${escaped.map((p) => pieceRef(d.pieces.find((q) => q.id === p.id) ?? p)).join(', ')}.`]
           : []),
         ...(protectedPieces.length > 0
-          ? [`Quân sống sót nhờ bảo vệ tuyệt đối: ${protectedPieces.map(pieceRef).join(', ')}.`]
+          ? [`Được bảo vệ tuyệt đối: ${protectedPieces.map(pieceRef).join(', ')}.`]
           : []),
       ],
       highlights: [
@@ -1047,7 +1044,7 @@ function legendLeave(d: Draft, legend: PieceState): void {
         legendId: legend.id,
         title: `HANG CỦA ĐỊA LONG ${SIDE_NAME[legend.side].toUpperCase()} ĐÃ SẬP`,
         lines: [
-          `${legendRef(legend)} rời bàn nên cặp miệng hang (${pair.a.c},${pair.a.r}) ↔ (${pair.b.c},${pair.b.r}) sập; không quân nào chui qua được nữa.`,
+          `${legendRef(legend)} rời bàn — hang (${pair.a.c},${pair.a.r}) ↔ (${pair.b.c},${pair.b.r}) sập.`,
         ],
         highlights: [
           hl(pair.a.c, pair.a.r, 'neutral', 'Miệng hang A đã sập'),
@@ -1069,7 +1066,7 @@ function legendLeave(d: Draft, legend: PieceState): void {
         legendId: legend.id,
         title: `RỪNG CỦA NGƯU LỘC ${SIDE_NAME[legend.side].toUpperCase()} ĐÃ TAN`,
         lines: [
-          `${legendRef(legend)} rời bàn nên ${forest.cells.length} ô rừng tạo của nó tan; đồng minh trong rừng không còn +1 cấp từ khu rừng này.`,
+          `${legendRef(legend)} rời bàn — ${forest.cells.length} ô rừng tạo tan, mất +1 cấp trong rừng.`,
         ],
         highlights: forest.cells.map((key) => {
           const [c, r] = key.split(',').map(Number) as [number, number];
@@ -1092,7 +1089,7 @@ function legendLeave(d: Draft, legend: PieceState): void {
         legendId: legend.id,
         title: `HÀO QUANG RÙA ${SIDE_NAME[legend.side].toUpperCase()} ĐÃ TẮT`,
         lines: [
-          `${legendRef(legend)} rời bàn; các quân không còn bảo vệ tuyệt đối từ hào quang của nó: ${covered.map(pieceRef).join(', ')}.`,
+          `${legendRef(legend)} rời bàn — mất bảo vệ tuyệt đối: ${covered.map(pieceRef).join(', ')}.`,
         ],
         highlights: covered.map((p) =>
           hl(p.c, p.r, 'neutral', 'Mất bảo vệ tuyệt đối từ Rùa'),
@@ -1110,7 +1107,7 @@ function legendLeave(d: Draft, legend: PieceState): void {
         legendId: legend.id,
         title: `BẢO HỘ PHƯỢNG ${SIDE_NAME[legend.side].toUpperCase()} ĐÃ TẮT`,
         lines: [
-          `${legendRef(legend)} rời bàn; quân hồi sinh không còn bảo vệ tuyệt đối: ${guarded.map(pieceRef).join(', ')}.`,
+          `${legendRef(legend)} rời bàn — mất bảo vệ tuyệt đối: ${guarded.map(pieceRef).join(', ')}.`,
         ],
         highlights: guarded.map((p) =>
           hl(p.c, p.r, 'neutral', 'Mất bảo hộ Phượng'),
@@ -1147,9 +1144,9 @@ function legendLeave(d: Draft, legend: PieceState): void {
         legendId: legend.id,
         title: `NƯỚC DÂNG CỦA THƯƠNG LONG ${SIDE_NAME[legend.side].toUpperCase()} ĐÃ RÚT`,
         lines: [
-          `${legendRef(legend)} rời bàn nên ${removedCells.length} ô nước dâng của nó rút và không còn là vùng diệt.` +
+          `${legendRef(legend)} rời bàn — ${removedCells.length} ô nước dâng rút.` +
             (stranded.length > 0
-              ? ` Thương Long bị mắc cạn và rời bàn: ${stranded.map(pieceRef).join(', ')}.`
+              ? ` Mắc cạn, rời bàn: ${stranded.map(pieceRef).join(', ')}.`
               : ''),
         ],
         highlights: [
@@ -1197,7 +1194,7 @@ function afterLegendArrives(d: Draft, legend: PieceState): void {
       legendId: legend.id,
       title: `${enginePieceName(legend.slug).toUpperCase()} ${SIDE_NAME[legend.side].toUpperCase()} BỊ TRÓI Ở BẪY`,
       lines: [
-        `${legendRef(legend)} đáp vào bẫy của ${SIDE_NAME[trapOwner]} tại (${legend.c},${legend.r}); nó không di chuyển/dùng kỹ năng ở lượt kế của chủ.`,
+        `${legendRef(legend)} đáp bẫy ${SIDE_NAME[trapOwner]} (${legend.c},${legend.r}) — bị trói lượt kế.`,
       ],
       highlights: [hl(legend.c, legend.r, 'harm', 'Thần thú bị trói ở bẫy địch')],
     });
@@ -1239,7 +1236,7 @@ function tunnelTransit(d: Draft, piece: PieceState): void {
       legendId: pair.legendId,
       title: 'KHÔNG CHUI ĐƯỢC HANG — MIỆNG RA BỊ CHẶN',
       lines: [
-        `${pieceRef(piece)} kết thúc nước đi trên miệng hang (${entry.c},${entry.r}) nhưng miệng ra (${exit.c},${exit.r}) đang có ${pieceRef(blocker)} đứng, nên quân ở lại miệng vào.`,
+        `${pieceRef(piece)} ở miệng (${entry.c},${entry.r}); miệng ra (${exit.c},${exit.r}) bị ${pieceRef(blocker)} chặn — ở lại.`,
       ],
       highlights: [
         hl(entry.c, entry.r, 'neutral', 'Miệng hang vào'),
@@ -1256,7 +1253,7 @@ function tunnelTransit(d: Draft, piece: PieceState): void {
       legendId: pair.legendId,
       title: 'KHÔNG CHUI ĐƯỢC HANG — MIỆNG HANG BỊ NƯỚC PHỦ',
       lines: [
-        `${pieceRef(piece)} kết thúc nước đi trên miệng hang (${entry.c},${entry.r}) nhưng một miệng hang đang bị nước dâng phủ, nên quân ở lại miệng vào.`,
+        `${pieceRef(piece)} ở miệng (${entry.c},${entry.r}); miệng hang ngập nước — ở lại.`,
       ],
       highlights: [
         hl(entry.c, entry.r, 'neutral', 'Miệng hang vào'),
@@ -1274,7 +1271,7 @@ function tunnelTransit(d: Draft, piece: PieceState): void {
     legendId: pair.legendId,
     title: `${enginePieceName(piece.slug).toUpperCase()} ${SIDE_NAME[piece.side].toUpperCase()} CHUI HANG ĐỊA LONG`,
     lines: [
-      `${pieceRef({ ...piece, c: entry.c, r: entry.r })} chui từ miệng hang (${entry.c},${entry.r}) và ra ở (${exit.c},${exit.r}); nước đi kết thúc tại miệng ra.`,
+      `${enginePieceName(piece.slug)} ${SIDE_NAME[piece.side]} chui hang (${entry.c},${entry.r}) → (${exit.c},${exit.r}).`,
     ],
     highlights: [
       hl(entry.c, entry.r, 'neutral', 'Miệng hang vào'),
@@ -1343,10 +1340,10 @@ function applyMosasaurZones(state: GameState, d: Draft): void {
       title: `VÙNG DIỆT THƯƠNG LONG ${SIDE_NAME[zone.owner.side].toUpperCase()} QUÉT BÀN`,
       lines: [
         ...(gone.length > 0
-          ? [`Quân đứng trong nhánh sông/nước dâng của ${legendRef(zone.owner)} bị tiêu diệt: ${gone.map(pieceRef).join(', ')}.`]
+          ? [`Bị vùng diệt ${legendRef(zone.owner)} diệt: ${gone.map(pieceRef).join(', ')}.`]
           : []),
         ...(escaped.length > 0
-          ? [`Quân thoát khỏi vùng diệt: ${escaped.map((p) => pieceRef(d.pieces.find((q) => q.id === p.id) ?? p)).join(', ')}.`]
+          ? [`Thoát vùng diệt: ${escaped.map((p) => pieceRef(d.pieces.find((q) => q.id === p.id) ?? p)).join(', ')}.`]
           : []),
       ],
       highlights: [
@@ -1396,7 +1393,7 @@ function transition(
         legendId: legend.id,
         title: `${enginePieceName(legend.slug).toUpperCase()} ${SIDE_NAME[legend.side].toUpperCase()} HẾT HẠN TỒN TẠI`,
         lines: [
-          `${legendRef(legend)} hết số lượt tồn tại tại (${at.c},${at.r}) và tự rời bàn; đây không phải bị quân địch hạ.`,
+          `${legendRef(legend)} hết hạn tại (${at.c},${at.r}) — rời bàn.`,
         ],
         highlights: [hl(at.c, at.r, 'neutral', 'Ô thần thú hết hạn')],
       });
@@ -1572,7 +1569,7 @@ function applyMove(state: GameState, action: MoveAction): GameState {
             ? `THƯƠNG LONG ${SIDE_NAME[dp.side].toUpperCase()} ĐỚP LÊN BỜ`
             : `THƯƠNG LONG ${SIDE_NAME[dp.side].toUpperCase()} BẮT QUÂN TRONG NƯỚC`,
           lines: [
-            `${legendRef(dp)} ${legalAct.endAt ? 'đớp' : 'bắt'} ${pieceRef(victim)}; Thương Long đứng lại trong nước tại (${end.c},${end.r}), không lên bờ.`,
+            `${legendRef(dp)} ${legalAct.endAt ? 'đớp' : 'bắt'} ${pieceRef(victim)}; đứng lại trong nước (${end.c},${end.r}).`,
           ],
           highlights: [
             hl(end.c, end.r, 'source', 'Thương Long sau khi bắt'),
@@ -1632,14 +1629,14 @@ function applyMove(state: GameState, action: MoveAction): GameState {
           title: `T-REX ${SIDE_NAME[dp.side].toUpperCase()} ĂN CHUỖI`,
           lines: [
             ...(gone.length > 0
-              ? [`T-Rex hạ ${gone.length} quân trong một lượt: ${gone.map(pieceRef).join(', ')}.`]
+              ? [`Hạ ${gone.length} quân: ${gone.map(pieceRef).join(', ')}.`]
               : []),
             ...(escaped.length > 0
-              ? [`Quân thoát khỏi chuỗi ăn: ${escaped.map((p) => pieceRef(d.pieces.find((q) => q.id === p.id) ?? p)).join(', ')}.`]
+              ? [`Thoát chuỗi: ${escaped.map((p) => pieceRef(d.pieces.find((q) => q.id === p.id) ?? p)).join(', ')}.`]
               : []),
             alive
-              ? `T-Rex kết thúc chuỗi tại (${dp.c},${dp.r}).`
-              : 'Chuỗi ăn dừng vì T-Rex bị thiêu khi đáp vào ô cháy.',
+              ? `Kết thúc tại (${dp.c},${dp.r}).`
+              : 'Bị thiêu ở ô cháy — chuỗi dừng.',
           ],
           highlights: [
             ...chainVictims.map((p) =>
@@ -1676,7 +1673,7 @@ function applyMove(state: GameState, action: MoveAction): GameState {
             legendId: dp.id,
             title: `${enginePieceName(dp.slug).toUpperCase()} ${SIDE_NAME[dp.side].toUpperCase()} HẠ THẦN THÚ`,
             lines: [
-              `${legendRef(dp)} hạ ${pieceRef(victim)} bằng nước ăn trực tiếp và đáp xuống ô của nó.`,
+              `${legendRef(dp)} hạ ${pieceRef(victim)}, đáp xuống ô của nó.`,
             ],
             highlights: [
               hl(action.from.c, action.from.r, 'source', 'Thần thú tấn công'),
@@ -1854,12 +1851,11 @@ function turtleSummonPush(state: GameState, d: Draft, turtle: PieceState): void 
       title: `RÙA CỔ ĐẠI ${SIDE_NAME[turtle.side].toUpperCase()} ĐẨY LÙI QUÂN ĐỊCH`,
       lines: [
         ...(alive.length > 0
-          ? [`Quân địch bị đẩy ra xa 1 ô: ${alive.map((x) => `${pieceRef(x.before)} → (${x.after.c},${x.after.r})`).join(', ')}.`]
+          ? [`Đẩy lùi 1 ô: ${alive.map((x) => `${pieceRef(x.before)} → (${x.after.c},${x.after.r})`).join(', ')}.`]
           : []),
         ...(gone.length > 0
-          ? [`Quân bị đẩy vào ô cháy và bị thiêu: ${gone.map((x) => `${pieceRef(x.before)} → (${x.after.c},${x.after.r})`).join(', ')}.`]
+          ? [`Đẩy vào ô cháy, bị thiêu: ${gone.map((x) => `${pieceRef(x.before)} → (${x.after.c},${x.after.r})`).join(', ')}.`]
           : []),
-        'Đồng minh đứng kề Rùa được bảo vệ tuyệt đối bởi hào quang của nó.',
       ],
       highlights: [
         hl(turtle.c, turtle.r, 'source', 'Rùa Cổ Đại vừa xuất hiện'),
@@ -1968,8 +1964,7 @@ function applySummon(state: GameState, action: SummonAction): GameState {
       legendId: legend.id,
       title: `NGƯU LỘC ${SIDE_NAME[side].toUpperCase()} TẠO RỪNG`,
       lines: [
-        `${legendRef(legend)} xuất hiện tại (${legend.c},${legend.r}) và tạo rừng 3×3 tâm (${action.forestCenter.c},${action.forestCenter.r}); ${cells.length} ô thành rừng tạo.`,
-        'Đồng minh trong rừng hoặc đứng kề Ngưu Lộc được +1 cấp hiệu dụng, không cộng dồn; rừng tan khi Ngưu Lộc rời bàn.',
+        `${legendRef(legend)} tại (${legend.c},${legend.r}), tạo rừng 3×3 tâm (${action.forestCenter.c},${action.forestCenter.r}): ${cells.length} ô. Đồng minh trong rừng/kề nó +1 cấp.`,
       ],
       highlights: [
         hl(legend.c, legend.r, 'source', 'Ngưu Lộc vừa xuất hiện'),
@@ -2025,8 +2020,7 @@ function applySummon(state: GameState, action: SummonAction): GameState {
       legendId: legend.id,
       title: `PHƯỢNG HOÀNG ${SIDE_NAME[side].toUpperCase()} HỒI SINH QUÂN`,
       lines: [
-        `${legendRef(legend)} xuất hiện tại (${legend.c},${legend.r}) và hồi sinh ${pieceRef(revived)}.`,
-        'Quân hồi sinh được bảo vệ tuyệt đối chừng nào Phượng Hoàng này còn trên bàn.',
+        `${legendRef(legend)} tại (${legend.c},${legend.r}), hồi sinh ${pieceRef(revived)} — được bảo vệ tuyệt đối khi Phượng còn trên bàn.`,
       ],
       highlights: [
         hl(legend.c, legend.r, 'source', 'Phượng Hoàng vừa xuất hiện'),
@@ -2094,13 +2088,13 @@ function areaOutcome(
   return {
     lines: [
       ...(gone.length > 0
-        ? [`Quân bị tiêu diệt: ${gone.map(pieceRef).join(', ')}.`]
-        : ['Không quân nào bị tiêu diệt.']),
+        ? [`Bị diệt: ${gone.map(pieceRef).join(', ')}.`]
+        : ['Không quân nào bị diệt.']),
       ...(escaped.length > 0
-        ? [`Quân thoát khỏi vùng tác động: ${escaped.map((p) => pieceRef(d.pieces.find((q) => q.id === p.id) ?? p)).join(', ')}.`]
+        ? [`Thoát: ${escaped.map((p) => pieceRef(d.pieces.find((q) => q.id === p.id) ?? p)).join(', ')}.`]
         : []),
       ...(protectedPieces.length > 0
-        ? [`Quân sống sót nhờ bảo vệ tuyệt đối: ${protectedPieces.map(pieceRef).join(', ')}.`]
+        ? [`Được bảo vệ tuyệt đối: ${protectedPieces.map(pieceRef).join(', ')}.`]
         : []),
     ],
     highlights: [
@@ -2261,9 +2255,9 @@ function applySkill(state: GameState, action: SkillAction): GameState {
         const modeText =
           action.mode === 'duong-thang'
             ? action.dir === 'ngang'
-              ? 'đường thẳng ngang (dải 3 hàng suốt bàn)'
-              : 'đường thẳng dọc (dải 3 cột suốt bàn)'
-            : 'đốt xung quanh (8 ô kề)';
+              ? 'thẳng ngang (3 hàng)'
+              : 'thẳng dọc (3 cột)'
+            : 'quanh mình (8 ô kề)';
         pushLegendEvent(d, {
           kind: 'dragon-fire',
           side: dl.side,
@@ -2271,17 +2265,17 @@ function applySkill(state: GameState, action: SkillAction): GameState {
           legendId: dl.id,
           title: `RỒNG ${SIDE_NAME[dl.side].toUpperCase()} PHUN LỬA`,
           lines: [
-            `${legendRef(dl)} dùng ${modeText}; hai kiểu lửa còn lại bị khóa.`,
+            `${legendRef(dl)} phun lửa ${modeText}.`,
             ...outcome.lines,
             ...(forestCellsBurned > 0
-              ? [`Lửa đốt mất ${forestCellsBurned} ô rừng tạo; rừng tự nhiên không bị đốt.`]
+              ? [`Đốt mất ${forestCellsBurned} ô rừng tạo.`]
               : []),
             ...(melted.size > 0
-              ? [`Lửa làm tan băng ${melted.size} nhánh sông.`]
+              ? [`Tan băng ${melted.size} nhánh sông.`]
               : []),
             action.mode === 'duong-thang'
-              ? 'Đòn đường thẳng không để lại ô cháy kéo dài.'
-              : 'Các ô đất trúng lửa tiếp tục cháy và sẽ thiêu quân bước vào.',
+              ? 'Không để lại ô cháy.'
+              : 'Ô đất trúng lửa còn cháy tiếp.',
           ],
           highlights: [
             hl(dl.c, dl.r, 'source', 'Rồng vừa phun lửa'),
@@ -2344,10 +2338,10 @@ function applySkill(state: GameState, action: SkillAction): GameState {
           branch,
           title: `THƯƠNG LONG ${SIDE_NAME[dl.side].toUpperCase()} DÂNG NƯỚC`,
           lines: [
-            `${legendRef(dl)} dâng nước quanh nhánh sông {branch}; ${cellKeys.size} ô đất thành nước thuộc vùng diệt cho tới khi nó rời bàn.`,
+            `${legendRef(dl)} dâng nước nhánh {branch}: ${cellKeys.size} ô đất thành nước (vùng diệt).`,
             ...outcome.lines,
             ...(extinguished > 0
-              ? [`Nước dâng dập tắt ${extinguished} ô đang cháy.`]
+              ? [`Dập tắt ${extinguished} ô cháy.`]
               : []),
           ],
           highlights: [
@@ -2396,7 +2390,7 @@ function applySkill(state: GameState, action: SkillAction): GameState {
           branch,
           title: `MA MÚT BĂNG ${SIDE_NAME[dl.side].toUpperCase()} ĐÓNG BĂNG SÔNG`,
           lines: [
-            `${legendRef(dl)} đóng băng nhánh sông {branch}; nhánh này thành băng cho tới khi Ma Mút rời bàn hoặc bị lửa phá.`,
+            `${legendRef(dl)} đóng băng nhánh {branch}.`,
             ...outcome.lines,
           ],
           highlights: [
@@ -2443,11 +2437,7 @@ function applySkill(state: GameState, action: SkillAction): GameState {
         legendId: dl.id,
         title: `CHIM LẠC VIỆT ${SIDE_NAME[dl.side].toUpperCase()} DỊCH CHUYỂN QUÂN`,
         lines: [
-          `${legendRef(dl)} dịch chuyển ${pieceRef(passengerBefore)} tới (${dest.c},${dest.r}).`,
-          passengerAlive
-            ? 'Quân được chở đáp xuống an toàn và có thể hành động bình thường ở lượt sau của phe mình.'
-            : 'Quân được chở đáp vào ô đang cháy và bị thiêu ngay.',
-          'Dùng kỹ năng xong Chim Lạc Việt biến mất khỏi bàn.',
+          `${legendRef(dl)} đưa ${pieceRef(passengerBefore)} tới (${dest.c},${dest.r}) — ${passengerAlive ? 'sống' : 'bị thiêu ở ô cháy'}. Chim Lạc biến mất.`,
         ],
         highlights: [
           hl(birdAt.c, birdAt.r, 'source', 'Chim Lạc Việt trước khi biến mất'),
@@ -2493,13 +2483,13 @@ function applySkill(state: GameState, action: SkillAction): GameState {
           legendId: dl.id,
           title: `HỒ LY ${SIDE_NAME[dl.side].toUpperCase()} HOÁN ĐỔI VỊ TRÍ`,
           lines: [
-            `${legendRef(foxBefore)} hoán đổi với ${pieceRef(targetBefore)}.`,
-            foxNow
-              ? `Hồ Ly hiện ở (${foxNow.c},${foxNow.r})${foxNow.c !== targetBefore.c || foxNow.r !== targetBefore.r ? ' sau khi cắt đuôi thoát khỏi ô cháy' : ''}; còn ${foxNow.tailsLeft ?? 3} đuôi thế mạng.`
-              : 'Hồ Ly đáp vào ô cháy và đã chết thật, không thoát được.',
-            targetNow
-              ? `${enginePieceName(targetBefore.slug)} ${SIDE_NAME[targetBefore.side]} hiện ở (${targetNow.c},${targetNow.r}).`
-              : `${enginePieceName(targetBefore.slug)} ${SIDE_NAME[targetBefore.side]} đáp vào ô cháy và bị thiêu.`,
+            `${legendRef(foxBefore)} ↔ ${pieceRef(targetBefore)}.`,
+            (foxNow
+              ? `Hồ Ly ở (${foxNow.c},${foxNow.r})${foxNow.c !== targetBefore.c || foxNow.r !== targetBefore.r ? ' (cắt đuôi thoát ô cháy)' : ''}, còn ${foxNow.tailsLeft ?? 3} đuôi; `
+              : 'Hồ Ly chết ở ô cháy; ') +
+              (targetNow
+                ? `${enginePieceName(targetBefore.slug)} ${SIDE_NAME[targetBefore.side]} ở (${targetNow.c},${targetNow.r}).`
+                : `${enginePieceName(targetBefore.slug)} ${SIDE_NAME[targetBefore.side]} bị thiêu ở ô cháy.`),
           ],
           highlights: [
             hl(foxBefore.c, foxBefore.r, 'source', 'Ô Hồ Ly rời đi'),
@@ -2539,10 +2529,9 @@ function applySkill(state: GameState, action: SkillAction): GameState {
         legendId: dl.id,
         title: `ĐỊA LONG ${SIDE_NAME[dl.side].toUpperCase()} ĐÀO HANG`,
         lines: [
-          `${legendRef(dl)} đào cặp miệng hang A (${dl.c},${dl.r}) ↔ B (${mouthB.c},${mouthB.r}).`,
-          'Quân thường/quân biến hình của cả hai phe kết thúc nước đi trên một miệng sẽ chui ra miệng kia nếu miệng ra trống và không bị nước phủ.',
+          `${legendRef(dl)} đào hang A (${dl.c},${dl.r}) ↔ B (${mouthB.c},${mouthB.r}).`,
           ...(oldPair
-            ? [`Cặp hang cũ (${oldPair.a.c},${oldPair.a.r}) ↔ (${oldPair.b.c},${oldPair.b.r}) đã sập.`]
+            ? [`Hang cũ (${oldPair.a.c},${oldPair.a.r}) ↔ (${oldPair.b.c},${oldPair.b.r}) sập.`]
             : []),
         ],
         highlights: [

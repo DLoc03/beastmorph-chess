@@ -246,10 +246,25 @@ export interface BoardView {
        * quân còn trong thời gian biến hình/kiệt sức.
        */
       form?: string;
-      /** v0.2: quân đang có BẢO HỘ PHƯỢNG (khiên vàng trên token — v0.3: khiên TO + vòng sáng). */
+      /**
+       * v0.2: quân đang có BẢO HỘ PHƯỢNG. v0.10.6: quầng lửa vàng/cam +
+       * 3 khiên lông vũ xoay quỹ đạo ellipse quanh token (ra sau nhỏ/mờ,
+       * ra trước lớn/rõ) thay khiên tĩnh cũ.
+       */
       guarded?: boolean;
-      /** v0.3: quân đang trong HÀO QUANG RÙA phe mình (vòng sáng dưới token). */
+      /**
+       * v0.3: quân đang trong HÀO QUANG RÙA phe mình. v0.10.6: khiên đá
+       * TĨNH + vòng sáng tông đất đá bám đất (phân biệt với khiên xoay
+       * của Phượng và huy hiệu +1 xanh của rừng).
+       */
       auraProtected?: boolean;
+      /**
+       * v0.10.6: quân thường đang nhận +1 cấp từ rừng (rừng tạo của phe
+       * mình / kề Ngưu Lộc đồng minh / rừng tự nhiên; bẫy địch thắng rừng
+       * thì game.ts không truyền) — huy hiệu '+1' xanh phát sáng + quầng
+       * xanh quanh token, KHÔNG icon thú.
+       */
+      forestBuff?: boolean;
       /** v0.9.0: số đuôi thế mạng còn lại của Hồ Ly (huy hiệu vàng trên token). */
       tailsLeft?: number;
     }[],
@@ -274,7 +289,33 @@ export interface BoardView {
       a: { c: number; r: number };
       b: { c: number; r: number };
     }[];
+    /**
+     * v0.10.6: vị trí các RÙA CỔ ĐẠI đang trên bàn — board vẽ VÒM MAI ĐÁ
+     * hologram phủ vùng 3×3 quanh mỗi Rùa (viền arc + vòng thành đất đá)
+     * đè lên lớp auraov nhẹ bên dưới.
+     */
+    turtles?: readonly { c: number; r: number; side: Side }[];
   }) => void;
+  /**
+   * v0.10.6: phun lửa Rồng mẫu B trên canvas phủ bàn — cụm nhiều lưỡi
+   * lửa nhỏ quanh lõi + than hồng chân ô, bùng THEO HÀNG quét vùng
+   * (dải dọc: lan xa dần từ hàng Rồng; dải ngang: từ cột Rồng; xung
+   * quanh: 3 hàng trên→giữa→dưới theo góc nhìn), nạn nhân tan thành
+   * hạt sáng khi hàng lửa tới, vết sáng mờ sau khi lửa tàn. Ô cháy kéo
+   * dài cũng vẽ lửa nhỏ âm ỉ trên cùng canvas (syncFieldEffects nuôi
+   * danh sách). Reduced-motion: một khung tĩnh, không lan.
+   */
+  playDragonFire: (
+    cells: readonly { c: number; r: number }[],
+    source: { c: number; r: number },
+    victims: readonly { c: number; r: number; side: Side }[],
+  ) => void;
+  /**
+   * v0.10.6: quên dấu vết hiệu ứng mặt đất (rừng đã thấy + đợt phun lửa
+   * đang chạy) — gọi khi ván mới / nạp state / reconnect / hoàn tác để
+   * lần sync kế không phát lại mọc rừng hay lửa.
+   */
+  resetFieldEffectTracking: () => void;
   /**
    * v0.9.0: hiệu ứng ĐUÔI THẾ MẠNG của Hồ Ly — vòng sáng bung ra tại ô nó
    * vừa thoát tới (~0,85s, tôn trọng prefers-reduced-motion).
@@ -480,6 +521,40 @@ export function isMobileViewport(): boolean {
   }
 }
 
+/**
+ * v0.10.6: pha animation XÁC ĐỊNH theo tọa độ ô (0..1) — token/overlay
+ * dựng lại mỗi lần sync nên delay âm theo pha này giữ chuyển động liền
+ * mạch, không nhảy loạn sau mỗi nước đi.
+ */
+function fxPhase(c: number, r: number): number {
+  return (((c * 7 + r * 13) % 10) + 10) % 10 / 10;
+}
+
+/**
+ * v0.10.6: khiên lông vũ của Phượng — mặt khiên là lông vũ vàng/cam
+ * (sống lông giữa + các sợi lông chéo), viền vàng kim phát sáng.
+ */
+const FEATHER_SHIELD_SVG =
+  '<svg viewBox="0 0 24 28" aria-hidden="true">' +
+  '<path d="M12 1.5 21 4.5v8c0 6.5-3.8 11-9 13.5C6.8 23.5 3 19 3 12.5v-8Z" fill="rgba(90,40,0,.88)" stroke="#ffd76a" stroke-width="1.7" stroke-linejoin="round"/>' +
+  '<path d="M12 4.5c2.8 2.6 4 6 3.4 9.6-.5 3.2-1.9 6-3.4 8.4-1.5-2.4-2.9-5.2-3.4-8.4C8 10.5 9.2 7.1 12 4.5Z" fill="#ff9a2e"/>' +
+  '<path d="M12 6v15" stroke="#ffe9ad" stroke-width="1.5" stroke-linecap="round"/>' +
+  '<path d="M12 9.5 8.6 7.6M12 13l-3.6-1.9M12 16.5l-3.2-1.7M12 9.5l3.4-1.9M12 13l3.6-1.9M12 16.5l3.2-1.7" stroke="#ffd76a" stroke-width="1.3" stroke-linecap="round"/>' +
+  '</svg>';
+
+/**
+ * v0.10.6: khiên đá của Rùa — phiến đá xám nâu tĩnh, vết nứt + vệt rêu,
+ * không xoay (đối lập khiên lông vũ xoay của Phượng).
+ */
+const STONE_SHIELD_SVG =
+  '<svg viewBox="0 0 24 28" aria-hidden="true">' +
+  '<path d="M12 1.5 21 4.5v8c0 6.5-3.8 11-9 13.5C6.8 23.5 3 19 3 12.5v-8Z" fill="#6d6257" stroke="#c9a86a" stroke-width="1.7" stroke-linejoin="round"/>' +
+  '<path d="M12 4.6 18 6.4v6.1c0 4.7-2.5 8.1-6 10-3.5-1.9-6-5.3-6-10V6.4Z" fill="#8a7c6b"/>' +
+  '<path d="M8.5 7.5 11 12l-2 3.4M15.8 8.6 13.6 13l2.2 3.8M9.8 19.6l2.4-2.2" fill="none" stroke="#554a3e" stroke-width="1.3" stroke-linecap="round"/>' +
+  '<circle cx="16.4" cy="18.6" r="1.7" fill="#7fae5a" opacity=".85"/>' +
+  '<circle cx="7.6" cy="10.2" r="1.2" fill="#7fae5a" opacity=".7"/>' +
+  '</svg>';
+
 let activeView: BoardView | null = null;
 
 /**
@@ -601,6 +676,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       rooted?: boolean;
       guarded?: boolean;
       auraProtected?: boolean;
+      forestBuff?: boolean;
       form?: string;
       tailsLeft?: number;
     }[],
@@ -672,23 +748,67 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
           img.setAttribute('src', art);
         }
       }
+      if (p.forestBuff) {
+        // v0.10.6: +1 cấp từ rừng — quầng xanh + vòng sáng xanh bám đất +
+        // huy hiệu '+1' TO rõ ở mép phải token (không che tên quân ở tâm,
+        // không icon thú). Pha bob/pulse xác định theo tọa độ ô.
+        tok.classList.add('forest-buff');
+        const glow = document.createElement('span');
+        glow.className = 'forestglow';
+        glow.setAttribute('aria-hidden', 'true');
+        glow.style.setProperty('--ph', String(fxPhase(p.c, p.r)));
+        tok.appendChild(glow);
+        const badge = document.createElement('span');
+        badge.className = 'forestbadge';
+        badge.textContent = '+1';
+        badge.style.setProperty('--ph', String(fxPhase(p.c, p.r)));
+        badge.title =
+          'Đang được rừng cộng +1 cấp hiệu dụng (rừng tạo của phe mình, kề Ngưu Lộc đồng minh, hoặc rừng tự nhiên)';
+        tok.appendChild(badge);
+      }
       if (p.auraProtected) {
-        // v0.3: vòng sáng dưới token — quân đang được HÀO QUANG RÙA bảo vệ tuyệt đối
+        // v0.3: vòng sáng dưới token — quân đang được HÀO QUANG RÙA bảo vệ
+        // tuyệt đối. v0.10.6: vòng tông đất đá/vàng trầm + khiên đá TĨNH
+        // nhỏ ở góc dưới-phải (không xoay — khác khiên Phượng).
         tok.classList.add('aura-prot');
         const ring = document.createElement('span');
         ring.className = 'auraring';
         ring.title = 'Đang được Rùa cổ đại bảo vệ — không thể bị tiêu diệt';
         tok.appendChild(ring);
+        const stone = document.createElement('span');
+        stone.className = 'stoneshield';
+        stone.innerHTML = STONE_SHIELD_SVG;
+        stone.title = 'Đang được Rùa cổ đại bảo vệ — không thể bị tiêu diệt';
+        tok.appendChild(stone);
       }
       if (p.guarded) {
-        // v0.2: khiên vàng — quân đang có BẢO HỘ PHƯỢNG (bất khả xâm phạm);
-        // v0.3: khiên TO và nổi hơn hẳn (class 'guarded' + svg lớn) để nhận ra từ xa.
+        // v0.2: BẢO HỘ PHƯỢNG (bất khả xâm phạm). v0.10.6: thay khiên tĩnh
+        // bằng quầng lửa vàng/cam + vòng lửa + 3 khiên lông vũ xoay quỹ đạo
+        // ellipse nghiêng quanh token — CSS keyframes lo scale/opacity/
+        // translateZ theo pha (ra sau nhỏ/mờ/bị che, ra trước lớn/rõ);
+        // --ph xác định theo tọa độ ô nên token dựng lại mỗi sync không
+        // làm pha nhảy loạn. Reduced-motion: khiên + quầng đứng tĩnh (CSS).
         tok.classList.add('guarded');
         const g = document.createElement('span');
         g.className = 'grd';
-        g.innerHTML =
-          '<svg viewBox="0 0 24 24" width="17" height="17" fill="rgba(255,215,106,.28)" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>';
+        g.style.setProperty('--ph', String(fxPhase(p.c, p.r)));
         g.title = 'Đang có bảo hộ Phượng — không thể bị tiêu diệt chừng nào Phượng còn trên bàn';
+        const aura = document.createElement('span');
+        aura.className = 'grd-aura';
+        aura.setAttribute('aria-hidden', 'true');
+        g.appendChild(aura);
+        const ring = document.createElement('span');
+        ring.className = 'grd-ring';
+        ring.setAttribute('aria-hidden', 'true');
+        g.appendChild(ring);
+        for (let i = 0; i < 3; i++) {
+          const sh = document.createElement('span');
+          sh.className = `grd-shield s${i}`;
+          sh.style.setProperty('--i', String(i));
+          sh.setAttribute('aria-hidden', 'true');
+          sh.innerHTML = FEATHER_SHIELD_SVG;
+          g.appendChild(sh);
+        }
         tok.appendChild(g);
       }
       if (p.exhausted) {
@@ -772,6 +892,419 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     if (burningKeys.has(posKey(c, r))) cell.classList.add('burnwarn');
   }
 
+  // ===== v0.10.6: hiệu ứng mặt đất mới (rừng mọc / vòm Rùa / lửa Rồng) =====
+  // Rừng tạo: nhớ tập ô của lần sync trước để ô MỚI mọc lên từ tâm cụm;
+  // null = chưa sync lần nào (hoặc vừa reset ván/nạp state/reconnect) →
+  // không phát hiệu ứng mọc. forestGrowAt giữ mốc bắt đầu để overlay dựng
+  // lại giữa chừng vẫn tiếp nối đúng pha (delay âm bù phần đã trôi).
+  let prevForestKeys: Set<string> | null = null;
+  const forestGrowAt = new Map<string, { t0: number; delay: number }>();
+
+  // Lửa Rồng mẫu B + lửa âm ỉ ô cháy: MỘT canvas phủ toàn bàn (trong
+  // #board nên theo phối cảnh nghiêng), pointer-events none, một rAF
+  // dùng chung — chỉ chạy khi đang phun lửa hoặc còn ô cháy kéo dài.
+  interface FireBurstCell {
+    c: number;
+    r: number;
+    delay: number;
+    seed: number;
+  }
+  interface FireVictim {
+    c: number;
+    r: number;
+    side: Side;
+    delay: number;
+    seed: number;
+  }
+  let fireCanvas: HTMLCanvasElement | null = null;
+  let fireCtx: CanvasRenderingContext2D | null = null;
+  let fireRaf = 0;
+  let fireLastFrame = 0;
+  let burstCells: FireBurstCell[] = [];
+  let burstVictims: FireVictim[] = [];
+  let burstTongues = 9;
+  let burstStart = 0;
+  let burstEnd = 0;
+  let burningFx: { c: number; r: number; weak: boolean }[] = [];
+  let fireStaticTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Số giả ngẫu nhiên xác định theo seed — hạt/lưỡi lửa ổn định giữa các khung. */
+  function fxRand(seed: number, i: number): number {
+    const x = Math.sin(seed * 127.1 + i * 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  function ensureFireCanvas(): CanvasRenderingContext2D | null {
+    if (!fireCanvas) {
+      fireCanvas = document.createElement('canvas');
+      fireCanvas.className = 'firefx';
+      fireCanvas.setAttribute('aria-hidden', 'true');
+      board.appendChild(fireCanvas);
+      try {
+        fireCtx = fireCanvas.getContext('2d');
+      } catch {
+        fireCtx = null; // môi trường không có canvas 2d (test) — bỏ qua vẽ
+      }
+      // Đổi cỡ cửa sổ: vòng rAF tự vẽ lại theo cỡ mới; khung tĩnh
+      // reduced-motion thì vẽ lại một lần cho khớp layout.
+      window.addEventListener('resize', () => {
+        if (prefersReduced() && (burningFx.length > 0 || burstCells.length > 0)) {
+          drawFireFrame(
+            performance.now(),
+            burstCells.length > 0 ? 380 : null,
+          );
+        }
+      });
+    }
+    return fireCtx;
+  }
+
+  /** Cỡ canvas theo layout bàn hiện tại; DPR chặn 1.75 cho nhẹ máy yếu. */
+  function sizeFireCanvas(): { w: number; h: number } | null {
+    if (!fireCanvas || !fireCtx) return null;
+    const w = board.clientWidth;
+    const h = board.clientHeight;
+    if (w <= 0 || h <= 0) return null;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    const pw = Math.round(w * dpr);
+    const ph = Math.round(h * dpr);
+    if (fireCanvas.width !== pw || fireCanvas.height !== ph) {
+      fireCanvas.width = pw;
+      fireCanvas.height = ph;
+    }
+    fireCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { w, h };
+  }
+
+  /** Hình học một ô trong tọa độ layout của #board (offsetLeft/Top). */
+  function cellGeom(
+    c: number,
+    r: number,
+  ): { x: number; y: number; w: number; h: number } | null {
+    const cell = cells[r]?.[c];
+    if (!cell) return null;
+    return {
+      x: cell.offsetLeft,
+      y: cell.offsetTop,
+      w: cell.offsetWidth,
+      h: cell.offsetHeight,
+    };
+  }
+
+  /**
+   * Một cụm lửa mẫu B tại chân ô: than hồng ellipse + nhiều lưỡi lửa nhỏ
+   * hình giọt nước (bezier) quanh lõi, mỗi lưỡi lập lòe lệch pha, 3 lớp
+   * màu trắng-vàng → cam → đỏ trong suốt chồng composite 'lighter', hạt
+   * sáng bay lên. intensity 0..1 điều khiển độ cao/đậm.
+   */
+  function drawFlameCluster(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    baseY: number,
+    cellW: number,
+    intensity: number,
+    t: number,
+    seed: number,
+    tongues: number,
+    heightScale: number,
+  ): void {
+    if (intensity <= 0.01) return;
+    ctx.globalCompositeOperation = 'lighter';
+    // Than hồng chân ô: hai ellipse chồng nhau.
+    ctx.fillStyle = `rgba(255,84,16,${0.34 * intensity})`;
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY, cellW * 0.44, cellW * 0.14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(255,176,64,${0.5 * intensity})`;
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY, cellW * 0.3, cellW * 0.09, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const layers: [number, string, number][] = [
+      [1, '255,64,0', 0.42],
+      [0.68, '255,140,20', 0.52],
+      [0.4, '255,222,130', 0.8],
+    ];
+    for (let i = 0; i < tongues; i++) {
+      const f = tongues === 1 ? 0.5 : i / (tongues - 1);
+      const off =
+        (f - 0.5) * cellW * 0.8 + (fxRand(seed, i) - 0.5) * cellW * 0.09;
+      const centerBoost = 1 - Math.abs(f - 0.5) * 1.1;
+      const flick =
+        0.84 +
+        0.24 * Math.sin(t * 0.017 + seed * 3.1 + i * 1.93) +
+        0.1 * Math.sin(t * 0.031 + i * 4.7);
+      const hgt =
+        cellW *
+        heightScale *
+        (0.5 + 0.62 * centerBoost) *
+        (0.78 + 0.44 * fxRand(seed, i + 40)) *
+        flick *
+        (0.35 + 0.65 * intensity);
+      const hw = cellW * (0.1 + 0.055 * fxRand(seed, i + 80));
+      const sway = Math.sin(t * 0.011 + seed * 2.3 + i * 2.31) * cellW * 0.055;
+      const x = cx + off;
+      for (const [ls, rgb, alpha] of layers) {
+        const w2 = hw * ls;
+        const h2 = hgt * Math.pow(ls, 0.65);
+        ctx.fillStyle = `rgba(${rgb},${alpha * intensity})`;
+        ctx.beginPath();
+        ctx.moveTo(x - w2, baseY);
+        ctx.bezierCurveTo(
+          x - w2,
+          baseY - h2 * 0.45,
+          x - w2 * 0.3 + sway * 0.45,
+          baseY - h2 * 0.78,
+          x + sway,
+          baseY - h2,
+        );
+        ctx.bezierCurveTo(
+          x + w2 * 0.3 + sway * 0.45,
+          baseY - h2 * 0.78,
+          x + w2,
+          baseY - h2 * 0.45,
+          x + w2,
+          baseY,
+        );
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    // Hạt sáng bay lên (chỉ cụm đủ chi tiết).
+    if (tongues >= 5) {
+      for (let i = 0; i < 6; i++) {
+        const speed = 0.00045 + fxRand(seed, i + 120) * 0.0004;
+        const age = (t * speed + fxRand(seed, i + 160)) % 1;
+        const px =
+          cx +
+          (fxRand(seed, i + 200) - 0.5) * cellW * 0.7 +
+          Math.sin(t * 0.01 + i * 2.7) * cellW * 0.04 * age;
+        const py = baseY - age * cellW * heightScale * 1.35;
+        ctx.fillStyle = `rgba(255,${190 + Math.floor(fxRand(seed, i + 240) * 50)},110,${(1 - age) * 0.85 * intensity})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 1.2 + fxRand(seed, i + 280) * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /** Nạn nhân tan thành hạt sáng theo màu phe khi hàng lửa quét tới. */
+  function drawVictimDissolve(
+    ctx: CanvasRenderingContext2D,
+    v: FireVictim,
+    age: number,
+  ): void {
+    if (age < 0 || age > 720) return;
+    const g = cellGeom(v.c, v.r);
+    if (!g) return;
+    const cx = g.x + g.w / 2;
+    const baseY = g.y + g.h * 0.78;
+    const p = age / 720;
+    const rgb = v.side === 'm' ? '140,225,255' : '255,150,130';
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 34; i++) {
+      const a = fxRand(v.seed, i) * Math.PI * 2;
+      const r0 = fxRand(v.seed, i + 30) * g.w * 0.3;
+      const vx = Math.cos(a) * g.w * (0.12 + fxRand(v.seed, i + 60) * 0.3);
+      const vy = -(0.5 + fxRand(v.seed, i + 90) * 0.9) * g.w;
+      const px = cx + Math.cos(a) * r0 + vx * p;
+      const py =
+        baseY - fxRand(v.seed, i + 120) * g.h * 0.55 + vy * p + g.w * 0.55 * p * p;
+      const alpha = (1 - p) * (0.55 + fxRand(v.seed, i + 150) * 0.45);
+      ctx.fillStyle =
+        i % 4 === 0
+          ? `rgba(255,246,220,${alpha})`
+          : `rgba(${rgb},${alpha})`;
+      ctx.beginPath();
+      ctx.arc(px, py, (1 - p * 0.6) * (1.8 + fxRand(v.seed, i + 180) * 2.8), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /**
+   * Vẽ một khung lửa. staticAge khác null = khung tĩnh reduced-motion:
+   * mọi ô lửa cùng một tuổi (không lan theo hàng).
+   */
+  function drawFireFrame(now: number, staticAge: number | null = null): void {
+    const ctx = ensureFireCanvas();
+    if (!ctx) return;
+    const size = sizeFireCanvas();
+    if (!size) return;
+    ctx.clearRect(0, 0, size.w, size.h);
+    // Lửa âm ỉ của ô cháy kéo dài (vẽ dưới đợt phun).
+    for (const b of burningFx) {
+      const g = cellGeom(b.c, b.r);
+      if (!g) continue;
+      drawFlameCluster(
+        ctx,
+        g.x + g.w / 2,
+        g.y + g.h * 0.84,
+        g.w,
+        b.weak ? 0.38 : 0.62,
+        now,
+        b.c * 31 + b.r * 17 + 5,
+        5,
+        b.weak ? 0.44 : 0.66,
+      );
+    }
+    // Đợt phun: bùng ~700ms rồi tàn thành vết sáng mờ ~600ms.
+    for (const cell of burstCells) {
+      const age = staticAge ?? now - burstStart - cell.delay;
+      if (age < 0 || age > 1350) continue;
+      const g = cellGeom(cell.c, cell.r);
+      if (!g) continue;
+      const cx = g.x + g.w / 2;
+      const baseY = g.y + g.h * 0.84;
+      const flameEnv =
+        age < 100
+          ? 1 - Math.pow(1 - age / 100, 2)
+          : age < 700
+            ? 1
+            : Math.max(0, 1 - (age - 700) / 350);
+      const glowEnv =
+        age < 700 ? 0.85 : Math.max(0, 0.85 * (1 - (age - 700) / 600));
+      if (glowEnv > 0.01) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = `rgba(255,110,30,${0.3 * glowEnv})`;
+        ctx.beginPath();
+        ctx.ellipse(cx, baseY, g.w * 0.5, g.h * 0.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255,190,90,${0.32 * glowEnv})`;
+        ctx.beginPath();
+        ctx.ellipse(cx, baseY, g.w * 0.34, g.h * 0.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      const overshoot = 1 + 0.22 * Math.sin(Math.PI * Math.min(age / 170, 1));
+      drawFlameCluster(
+        ctx,
+        cx,
+        baseY,
+        g.w,
+        flameEnv,
+        now,
+        cell.seed,
+        burstTongues,
+        1.08 * overshoot,
+      );
+    }
+    for (const v of burstVictims) {
+      drawVictimDissolve(ctx, v, staticAge ?? now - burstStart - v.delay);
+    }
+  }
+
+  function fireLoop(now: number): void {
+    fireRaf = 0;
+    if (burstCells.length > 0 && now >= burstEnd) {
+      burstCells = [];
+      burstVictims = [];
+    }
+    // Chỉ còn lửa âm ỉ: ~30fps là đủ, đỡ tốn pin.
+    if (burstCells.length === 0 && burningFx.length > 0 && now - fireLastFrame < 33) {
+      fireRaf = requestAnimationFrame(fireLoop);
+      return;
+    }
+    fireLastFrame = now;
+    drawFireFrame(now);
+    if (burstCells.length > 0 || burningFx.length > 0) ensureFireLoop();
+  }
+
+  function ensureFireLoop(): void {
+    if (fireRaf || prefersReduced()) return;
+    if (typeof requestAnimationFrame !== 'function') {
+      drawFireFrame(performance.now());
+      return;
+    }
+    fireRaf = requestAnimationFrame(fireLoop);
+  }
+
+  /** Đồng bộ danh sách ô cháy âm ỉ lên canvas (gọi từ syncFieldEffects). */
+  function syncBurningFx(list: { c: number; r: number; weak: boolean }[]): void {
+    burningFx = list;
+    if (list.length > 0) ensureFireCanvas(); // tạo canvas ngay, không chờ khung rAF đầu
+    if (list.length === 0 && burstCells.length === 0) {
+      if (fireCanvas && fireCtx) {
+        const size = sizeFireCanvas();
+        if (size) fireCtx.clearRect(0, 0, size.w, size.h);
+      }
+      return;
+    }
+    if (prefersReduced()) {
+      drawFireFrame(performance.now(), burstCells.length > 0 ? 380 : null);
+    } else {
+      ensureFireLoop();
+    }
+  }
+
+  function playDragonFireImpl(
+    cellsIn: readonly { c: number; r: number }[],
+    source: { c: number; r: number },
+    victims: readonly { c: number; r: number; side: Side }[],
+  ): void {
+    if (cellsIn.length === 0) return;
+    if (!ensureFireCanvas()) return;
+    // Thứ tự bùng THEO HÀNG quét vùng: xung quanh (8 ô kề) theo hàng hiển
+    // thị trên→giữa→dưới; dải dọc lan xa dần từ hàng Rồng; dải ngang lan
+    // xa dần từ cột Rồng. Mỗi hàng/cột cách nhau ~95–110ms.
+    const maxDc = Math.max(...cellsIn.map((p) => Math.abs(p.c - source.c)));
+    const maxDr = Math.max(...cellsIn.map((p) => Math.abs(p.r - source.r)));
+    const surround = maxDc <= 1 && maxDr <= 1;
+    const delayOf = (p: { c: number; r: number }): number => {
+      if (surround) {
+        const dispRow = viewSide === 'o' ? ROWS - 1 - p.r : p.r;
+        const dispSrc = viewSide === 'o' ? ROWS - 1 - source.r : source.r;
+        return (dispRow - (dispSrc - 1)) * 110;
+      }
+      return (maxDr >= maxDc
+        ? Math.abs(p.r - source.r)
+        : Math.abs(p.c - source.c)) * 95;
+    };
+    burstCells = cellsIn.map((p) => ({
+      c: p.c,
+      r: p.r,
+      delay: delayOf(p),
+      seed: p.c * 31 + p.r * 17 + 11,
+    }));
+    const delayByKey = new Map(burstCells.map((p) => [posKey(p.c, p.r), p.delay]));
+    burstVictims = victims.map((v) => ({
+      c: v.c,
+      r: v.r,
+      side: v.side,
+      delay: delayByKey.get(posKey(v.c, v.r)) ?? 0,
+      seed: v.c * 41 + v.r * 23 + 7,
+    }));
+    // Giảm chi tiết theo số ô để giữ khung hình mượt trên mobile.
+    burstTongues = cellsIn.length <= 12 ? 9 : cellsIn.length <= 20 ? 7 : 5;
+    burstStart = performance.now();
+    burstEnd =
+      burstStart + Math.max(...burstCells.map((p) => p.delay)) + 1400;
+    if (prefersReduced()) {
+      // Một khung tĩnh đầy lửa, không lan; ~1s sau dọn về lửa âm ỉ (nếu có).
+      drawFireFrame(burstStart, 380);
+      if (fireStaticTimer) clearTimeout(fireStaticTimer);
+      fireStaticTimer = setTimeout(() => {
+        burstCells = [];
+        burstVictims = [];
+        drawFireFrame(performance.now());
+      }, 1000);
+    } else {
+      ensureFireLoop();
+    }
+  }
+
+  function resetFieldEffectTrackingImpl(): void {
+    prevForestKeys = null;
+    forestGrowAt.clear();
+    burstCells = [];
+    burstVictims = [];
+    if (fireStaticTimer) clearTimeout(fireStaticTimer);
+    if (fireCanvas && fireCtx) {
+      const size = sizeFireCanvas();
+      if (size) fireCtx.clearRect(0, 0, size.w, size.h);
+    }
+  }
+
   // Đồng bộ hiệu ứng mặt đất (GĐ3): ô cháy + ô nước dâng từ state engine;
   // v0.3: ô cháy có biểu tượng lửa + lớp 'weak' khi sắp tắt, thêm quầng sáng Rùa.
   function syncFieldEffectsImpl(effects: {
@@ -784,8 +1317,41 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       a: { c: number; r: number };
       b: { c: number; r: number };
     }[];
+    turtles?: readonly { c: number; r: number; side: Side }[];
   }): void {
-    board.querySelectorAll('.fireov,.floodov,.auraov,.forestov,.burrowov').forEach((el) => el.remove());
+    board
+      .querySelectorAll('.fireov,.floodov,.auraov,.forestov,.burrowov,.turtledome')
+      .forEach((el) => el.remove());
+    // v0.10.6: phát hiện ô RỪNG TẠO mới xuất hiện so với lần sync trước
+    // (lần sync đầu / sau reset thì prevForestKeys null → không mọc).
+    // Ô mới mọc từng ô từ tâm cụm mới, delay theo khoảng cách Chebyshev.
+    const forestNow = performance.now();
+    const forestList = effects.createdForest ?? [];
+    const forestKeyOf = (f: { c: number; r: number; side: Side }): string =>
+      `${f.side}:${f.c},${f.r}`;
+    const curForestKeys = new Set(forestList.map(forestKeyOf));
+    if (prevForestKeys !== null && !prefersReduced()) {
+      const fresh = forestList.filter((f) => !prevForestKeys!.has(forestKeyOf(f)));
+      if (fresh.length > 0) {
+        const centerC = Math.round(
+          fresh.reduce((s, f) => s + f.c, 0) / fresh.length,
+        );
+        const centerR = Math.round(
+          fresh.reduce((s, f) => s + f.r, 0) / fresh.length,
+        );
+        for (const f of fresh) {
+          const dist = Math.max(Math.abs(f.c - centerC), Math.abs(f.r - centerR));
+          forestGrowAt.set(forestKeyOf(f), {
+            t0: forestNow,
+            delay: dist * 115,
+          });
+        }
+      }
+    }
+    for (const key of [...forestGrowAt.keys()]) {
+      if (!curForestKeys.has(key)) forestGrowAt.delete(key);
+    }
+    prevForestKeys = curForestKeys;
     // v0.9.0: lớp MIỆNG HANG của Địa Long — miệng A vòng đặc nhãn "HANG·A",
     // miệng B vòng đứt nhãn "HANG·B", viền nhuộm theo phe chủ hang để hai
     // miệng cùng cặp nhận ra nhau (cả hai phe đều chui được).
@@ -813,11 +1379,23 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     burningKeys = new Set(effects.burning.map((b) => posKey(b.c, b.r)));
     // v0.8.0: lớp RỪNG TẠO của Ngưu Lộc — tranh rừng nhuộm theo phe chủ
     // rừng + nhãn RỪNG; khác rừng tự nhiên (địa hình tĩnh, không nhuộm phe).
-    for (const f of effects.createdForest ?? []) {
+    // v0.10.6: ô mới mọc lên (class 'grow', delay --gd đã bù phần thời
+    // gian trôi qua nếu overlay bị dựng lại giữa lúc mọc).
+    for (const f of forestList) {
       const cell = cells[f.r]?.[f.c];
       if (!cell) continue;
       const ov = document.createElement('div');
       ov.className = `forestov ${f.side}`;
+      const grow = forestGrowAt.get(forestKeyOf(f));
+      if (grow) {
+        const elapsed = forestNow - grow.t0;
+        if (elapsed < grow.delay + 700) {
+          ov.classList.add('grow');
+          ov.style.setProperty('--gd', `${Math.round(grow.delay - elapsed)}ms`);
+        } else {
+          forestGrowAt.delete(forestKeyOf(f));
+        }
+      }
       ov.title =
         'Rừng của Ngưu Lộc — đồng minh của chủ rừng đứng đây được +1 cấp, quân biến hình không vào/ăn được; lửa Rồng đốt mất rừng này';
       const i = document.createElement('i');
@@ -837,22 +1415,49 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       ov.title = 'Hào quang Rùa cổ đại — quân đồng minh trong vùng được bảo vệ tuyệt đối';
       cell.appendChild(ov);
     }
+    // v0.10.6: VÒM MAI ĐÁ của Rùa — phủ 3×3 quanh ô tâm (định vị theo ô
+    // Rùa, kích thước 300% ô), quầng đất đá + vòng thành đá đứt đoạn +
+    // viền arc, pulse chậm với pha xác định theo tọa độ. Lớp auraov nhẹ
+    // bên dưới vẫn giữ để đọc rõ từng ô được bảo vệ.
+    for (const t of effects.turtles ?? []) {
+      const cell = cells[t.r]?.[t.c];
+      if (!cell) continue;
+      const dome = document.createElement('div');
+      dome.className = `turtledome ${t.side}`;
+      dome.style.setProperty('--ph', String(fxPhase(t.c, t.r)));
+      dome.title =
+        'Vòm mai đá của Rùa cổ đại — quân đồng minh trong vùng 3×3 được bảo vệ tuyệt đối';
+      for (const cls of ['dome-fill', 'dome-wall', 'dome-rim']) {
+        const layer = document.createElement('i');
+        layer.className = cls;
+        layer.setAttribute('aria-hidden', 'true');
+        dome.appendChild(layer);
+      }
+      cell.appendChild(dome);
+    }
+    // v0.10.6: ô cháy kéo dài — bỏ emoji 🔥, lửa nhỏ âm ỉ vẽ trên canvas
+    // dùng chung (syncBurningFx bên dưới); overlay chỉ còn phủ cam + số
+    // lượt còn cháy. weak (sắp tắt) lửa nhỏ/mờ hơn trên canvas.
     for (const b of effects.burning) {
       const cell = cells[b.r]?.[b.c];
       if (!cell) continue;
       const ov = document.createElement('div');
       ov.className = 'fireov' + (b.turnsLeft <= 1 ? ' weak' : '');
-      const fl = document.createElement('span');
-      fl.className = 'flame';
-      fl.textContent = '🔥';
-      fl.title = 'Ô đang cháy — quân bước vào sẽ bị tiêu diệt ngay';
-      ov.appendChild(fl);
+      ov.title = 'Ô đang cháy — quân bước vào sẽ bị tiêu diệt ngay';
       const n = document.createElement('span');
+      n.className = 'fireturns';
       n.textContent = String(b.turnsLeft);
       n.title = 'Số lượt lửa còn cháy';
       ov.appendChild(n);
       cell.appendChild(ov);
     }
+    syncBurningFx(
+      effects.burning.map((b) => ({
+        c: b.c,
+        r: b.r,
+        weak: b.turnsLeft <= 1,
+      })),
+    );
     for (const f of effects.flooded) {
       const cell = cells[f.r]?.[f.c];
       if (!cell) continue;
@@ -1762,6 +2367,8 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     drawer,
     syncPieces: syncPiecesInternal,
     syncFieldEffects: syncFieldEffectsImpl,
+    playDragonFire: playDragonFireImpl,
+    resetFieldEffectTracking: resetFieldEffectTrackingImpl,
     highlightCells: highlightCellsImpl,
     clearHighlights: clearHighlightsImpl,
     previewFireCells: previewFireCellsImpl,
@@ -1819,6 +2426,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       COLS = profile.board.cols;
       board.classList.toggle('mythic', next === 'than-thoai');
       clearSel();
+      resetFieldEffectTrackingImpl(); // đổi hồ sơ bàn = ngữ cảnh ván mới
       buildGrid();
       board.appendChild(mid); // giữ .mid sau cùng như lúc dựng ban đầu (top 50% giữ nguyên)
       // Trạng thái sông đóng băng về mặc định; game.ts đồng bộ lại ngay sau.

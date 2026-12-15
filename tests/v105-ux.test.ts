@@ -141,7 +141,7 @@ describe('v0.10.5 — Hồ Ly cắt đuôi / chết thật', () => {
     const after = applyAction(s, { type: 'move', from: { c: 4, r: 6 }, to: { c: 4, r: 5 } });
     const ev = eventOf(after, 'tail-death');
     expect(ev.title).toContain('ĐÃ CHẾT — KHÔNG THOÁT ĐƯỢC');
-    expect(ev.lines.join(' ')).toContain('đã hết đuôi thế mạng');
+    expect(ev.lines.join(' ')).toContain('hết đuôi');
     expect(after.pieces.some((p) => p.slug === 'ho-ly')).toBe(false);
   });
 
@@ -157,8 +157,8 @@ describe('v0.10.5 — Hồ Ly cắt đuôi / chết thật', () => {
     );
     const after = applyAction(s, { type: 'move', from: { c: 4, r: 6 }, to: { c: 4, r: 5 } });
     const ev = eventOf(after, 'tail-death');
-    expect(ev.lines.join(' ')).toContain('không còn ô trống kề hợp lệ');
-    expect(ev.lines.join(' ')).toContain('còn 3 đuôi nhưng không còn ô trống kề');
+    expect(ev.lines.join(' ')).toContain('không có ô thoát kề');
+    expect(ev.lines.join(' ')).toContain('còn 3 đuôi nhưng không có ô thoát kề');
   });
 });
 
@@ -416,7 +416,7 @@ describe('v0.10.5 — chỉ dẫn từng bước trong UI', () => {
     const stage = document.getElementById('chaosStage')!;
     expect(stage.hidden).toBe(false);
     expect(document.getElementById('chaosStageTitle')!.textContent).toContain('MẶT NGỬA · KHO TRỜI');
-    expect(document.getElementById('chaosStageBody')!.textContent).toContain('Kho trời sắp mở');
+    expect(document.getElementById('chaosStageBody')!.textContent).toContain('Kho trời mở cho phe Xanh');
     (document.getElementById('chaosStageNext') as HTMLButtonElement).click();
     await tick();
     expect(stage.classList.contains('executing')).toBe(true);

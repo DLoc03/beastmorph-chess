@@ -93,41 +93,41 @@ export function chaosPreparationNotice(
   const foe: Side = owner === 'm' ? 'o' : 'm';
   const target = ev.detail.targetSide ?? (ev.face === 'heads' ? owner : foe);
   let line = '';
-  let detail = 'Hãy nhìn các ô sắp được tô sáng trên bàn để thấy hiệu ứng chạm tới đâu.';
+  let detail = 'Theo dõi các ô sắp được tô sáng trên bàn.';
 
   switch (ev.effect) {
     case 'kho-troi':
-      line = `Kho trời sắp mở cho ${sideName(target)} — linh khí của phe này sắp tăng.`;
-      detail = 'Nếu thanh linh khí đã chạm trần, phần vượt trần sẽ tan vào hư vô.';
+      line = `Kho trời mở cho ${sideName(target)} — 🔮 sắp tăng.`;
+      detail = 'Chạm trần thì phần 🔮 thừa tan vào hư vô.';
       break;
     case 'nang-luong-dai-loan':
       line =
         ev.face === 'heads'
-          ? `Năng lượng của ${sideName(owner)} sắp được nạp đầy cho toàn quân.`
-          : `Năng lượng của ${sideName(owner)} sắp bị rút sạch khỏi toàn quân.`;
-      detail = 'Thanh ⚡ của phe chủ Đế Giang sẽ thay đổi ngay trong giai đoạn thực hiện.';
+          ? `⚡ của ${sideName(owner)} sắp đầy.`
+          : `⚡ của ${sideName(owner)} sắp về 0.`;
+      detail = 'Thanh ⚡ của phe chủ Đế Giang sắp thay đổi.';
       break;
     case 'nuot-ke-manh':
-      line = `Đế Giang sắp nuốt các quân thường cấp 5 trở lên của ${sideName(target)}.`;
-      detail = 'Quân được bảo vệ tuyệt đối vẫn sống sót và sẽ được tô sáng màu vàng.';
+      line = `Đế Giang sắp nuốt quân cấp ≥5 của ${sideName(target)}.`;
+      detail = 'Quân được bảo vệ tuyệt đối sẽ sống sót.';
       break;
     case 'sinh-tu':
       line =
         ev.face === 'heads'
-          ? 'Đế Giang sắp nhận thêm lượt tồn tại.'
-          : 'Đế Giang sắp tan biến vào hỗn mang.';
+          ? 'Đế Giang sắp được +lượt tồn tại.'
+          : 'Đế Giang sắp tan biến.';
       detail =
         ev.face === 'heads'
-          ? 'Số lượt còn lại của nó sẽ tăng ngay trên bàn.'
-          : 'Chỉ bảo vệ tuyệt đối mới có thể giữ nó lại; nếu không, nó sẽ rời bàn ngay.';
+          ? 'Số lượt tồn tại còn lại sắp tăng lên.'
+          : 'Chỉ bảo vệ tuyệt đối mới giữ được nó lại.';
       break;
     case 'nem-ke-manh-nhat':
-      line = `Quân thường mạnh nhất của ${sideName(target)} sắp bị ném tới một ô trống ngẫu nhiên.`;
-      detail = 'Quân bị ném có thể đáp xuống sông, ô cháy hoặc ngay cạnh Đế Giang — hãy theo dõi đường bay.';
+      line = `Quân mạnh nhất của ${sideName(target)} sắp bị ném ngẫu nhiên.`;
+      detail = 'Ô đáp có thể là sông, ô cháy hoặc cạnh Đế Giang.';
       break;
     case 'hoi-sinh-dai-loan':
-      line = `Hai quân thường đã mất mạnh nhất của ${sideName(target)} sắp hồi sinh cạnh hang nhà.`;
-      detail = 'Nếu thiếu quân đã mất hoặc thiếu ô trống hợp lệ, số quân hồi sinh có thể ít hơn hai.';
+      line = `2 quân đã mất mạnh nhất của ${sideName(target)} sắp hồi sinh cạnh hang.`;
+      detail = 'Thiếu quân đã mất/ô trống thì hồi sinh ít hơn 2.';
       break;
   }
 
@@ -145,7 +145,7 @@ function landingText(kind: ChaosLandingKind | undefined, owner?: Side): string {
     case 'river':
       return 'ô sông';
     case 'flooded-land':
-      return 'ô đất đang bị nước dâng phủ';
+      return 'ô nước dâng';
     case 'frozen-river':
       return 'ô sông đóng băng';
     case 'forest':
@@ -170,7 +170,7 @@ export function chaosEventNotice(ev: ChaosEvent): ChaosNoticeContent {
     return {
       title: 'ĐẾ GIANG NUỐT CHỬNG QUÂN KỀ BÊN',
       lines: [
-        `${victim} đứng tiếp giáp Đế Giang tại ${at(ev.at)} nên bị nuốt chửng ngay lập tức.`,
+        `${victim} kề Đế Giang tại ${at(ev.at)} — bị nuốt chửng.`,
       ],
       highlights: [
         ...sourceHighlight(ev),
@@ -199,7 +199,7 @@ export function chaosEventNotice(ev: ChaosEvent): ChaosNoticeContent {
       if (amount <= 0) {
         titleSuffix = ' — TAN VÀO HƯ VÔ';
         lines.push(
-          `Linh khí của ${sideName(target)} đã đầy trần (${before}🔮), nên không nhận thêm được nữa — hiệu ứng tan vào hư vô.`,
+          `🔮 ${sideName(target)} đã đầy trần (${before}🔮) — tan vào hư vô.`,
         );
       } else if (amount < requested) {
         lines.push(
@@ -219,16 +219,16 @@ export function chaosEventNotice(ev: ChaosEvent): ChaosNoticeContent {
         titleSuffix = ' — TAN VÀO HƯ VÔ';
         lines.push(
           after > 0
-            ? `Thanh năng lượng của ${sideName(target)} vốn đã đầy ${after}⚡, nên không có gì thay đổi — hiệu ứng tan vào hư vô.`
-            : `Thanh năng lượng của ${sideName(target)} vốn đã ở 0⚡, nên không có gì thay đổi — hiệu ứng tan vào hư vô.`,
+            ? `⚡ ${sideName(target)} vốn đã đầy ${after}⚡ — không đổi.`
+            : `⚡ ${sideName(target)} vốn đã 0⚡ — không đổi.`,
         );
       } else if (after > before) {
         lines.push(
-          `Toàn quân ${sideName(target)} được nạp đầy năng lượng: thanh ⚡ tăng ${before} → ${after}⚡.`,
+          `⚡ ${sideName(target)} đầy: ${before} → ${after}⚡.`,
         );
       } else {
         lines.push(
-          `Toàn quân ${sideName(target)} mất sạch năng lượng: thanh ⚡ giảm ${before} → ${after}⚡.`,
+          `⚡ ${sideName(target)} về 0: ${before} → ${after}⚡.`,
         );
       }
       break;
@@ -239,7 +239,7 @@ export function chaosEventNotice(ev: ChaosEvent): ChaosNoticeContent {
       const protectedPieces = d.protectedPieces ?? [];
       if (destroyed.length > 0) {
         lines.push(
-          `${pieceList(destroyed)} của ${sideName(target)} bị Đế Giang nuốt chửng và rời bàn.`,
+          `${pieceList(destroyed)} của ${sideName(target)} bị nuốt chửng.`,
         );
         for (const p of destroyed) {
           highlights.push({
@@ -252,7 +252,7 @@ export function chaosEventNotice(ev: ChaosEvent): ChaosNoticeContent {
       }
       if (protectedPieces.length > 0) {
         lines.push(
-          `${pieceList(protectedPieces)} của ${sideName(target)} được bảo vệ tuyệt đối nên sống sót.`,
+          `${pieceList(protectedPieces)} của ${sideName(target)} được bảo vệ tuyệt đối — sống sót.`,
         );
         for (const p of protectedPieces) {
           highlights.push({
@@ -266,16 +266,16 @@ export function chaosEventNotice(ev: ChaosEvent): ChaosNoticeContent {
       if (destroyed.length === 0 && protectedPieces.length === 0) {
         titleSuffix = ' — TAN VÀO HƯ VÔ';
         lines.push(
-          `${SideName(target)} không còn quân thường cấp 5 trở lên trên bàn, nên không quân nào bị nuốt — hiệu ứng tan vào hư vô.`,
+          `${SideName(target)} không có quân cấp ≥5 — tan vào hư vô.`,
         );
       } else if (destroyed.length === 0) {
-        lines.push('Không quân nào bị diệt trong lần phân giải này.');
+        lines.push('Không quân nào bị diệt.');
       }
       break;
     }
     case 'sinh-tu': {
       if (d.vanished) {
-        lines.push('Đế Giang tan biến vào hỗn mang và rời bàn ngay lập tức.');
+        lines.push('Đế Giang tan biến, rời bàn.');
         if (ev.legendAt) {
           highlights.push({
             ...ev.legendAt,
@@ -285,7 +285,7 @@ export function chaosEventNotice(ev: ChaosEvent): ChaosNoticeContent {
         }
       } else if (ev.fizzled) {
         lines.push(
-          `Đế Giang đang được bảo vệ tuyệt đối nên không tan biến; nó vẫn còn ${d.lifetimeAfter ?? d.lifetimeBefore ?? 0} lượt tồn tại.`,
+          `Được bảo vệ tuyệt đối — Đế Giang không tan biến, còn ${d.lifetimeAfter ?? d.lifetimeBefore ?? 0} lượt.`,
         );
         if (ev.legendAt) {
           highlights.push({
@@ -296,7 +296,7 @@ export function chaosEventNotice(ev: ChaosEvent): ChaosNoticeContent {
         }
       } else {
         lines.push(
-          `Đế Giang được +${d.amount ?? 3} lượt tồn tại (${d.lifetimeBefore ?? 0} → còn ${d.lifetimeAfter ?? 0} lượt).`,
+          `Đế Giang +${d.amount ?? 3} lượt tồn tại (${d.lifetimeBefore ?? 0} → ${d.lifetimeAfter ?? 0}).`,
         );
         if (ev.legendAt) {
           highlights.push({
@@ -313,7 +313,7 @@ export function chaosEventNotice(ev: ChaosEvent): ChaosNoticeContent {
       if (!d.thrown) {
         titleSuffix = ' — TAN VÀO HƯ VÔ';
         lines.push(
-          `${SideName(target)} không có quân thường nào có thể bị ném, nên hiệu ứng tan vào hư vô.`,
+          `${SideName(target)} không có quân thường để ném — tan vào hư vô.`,
         );
         break;
       }
@@ -322,16 +322,16 @@ export function chaosEventNotice(ev: ChaosEvent): ChaosNoticeContent {
       const landing = landingText(thrown.landing, thrown.landingOwner);
       let outcome: string;
       if (thrown.died && thrown.cause === 'drown') {
-        outcome = 'và chết đuối';
+        outcome = 'chết đuối';
       } else if (thrown.died && thrown.cause === 'burn') {
-        outcome = 'và bị thiêu chết trên ô cháy';
+        outcome = 'bị thiêu';
       } else if (thrown.died && thrown.cause === 'swallow') {
-        outcome = 'ngay cạnh Đế Giang nên bị nuốt chửng';
+        outcome = 'kề Đế Giang, bị nuốt chửng';
       } else {
-        outcome = 'và vẫn sống';
+        outcome = 'sống';
       }
       lines.push(
-        `${victim} bị ném từ ${at(thrown.from)} tới ${landing} ${at(thrown.to)} ${outcome}.`,
+        `${victim} bị ném ${at(thrown.from)} → ${landing} ${at(thrown.to)}: ${outcome}.`,
       );
       highlights.push(
         {
@@ -354,7 +354,7 @@ export function chaosEventNotice(ev: ChaosEvent): ChaosNoticeContent {
       const lostAvailable = d.reviveLostAvailable;
       if (revived.length > 0) {
         lines.push(
-          `${pieceList(revived)} của ${sideName(target)} hồi sinh cạnh hang nhà tại ${revived
+          `${pieceList(revived)} của ${sideName(target)} hồi sinh tại ${revived
             .map((p) => at(p))
             .join(', ')}.`,
         );
@@ -371,14 +371,14 @@ export function chaosEventNotice(ev: ChaosEvent): ChaosNoticeContent {
         if (lostAvailable !== undefined && lostAvailable < requested) {
           lines.push(
             revived.length === 0
-              ? `${SideName(target)} chưa mất quân thường nào để hồi sinh — hiệu ứng tan vào hư vô.`
-              : `Chỉ hồi sinh được ${revived.length}/${requested} quân vì ${sideName(target)} chỉ có ${lostAvailable} quân thường đã mất.`,
+              ? `${SideName(target)} chưa mất quân nào — tan vào hư vô.`
+              : `Chỉ hồi sinh ${revived.length}/${requested}: ${sideName(target)} chỉ có ${lostAvailable} quân đã mất.`,
           );
         } else {
           lines.push(
             revived.length === 0
-              ? `Không còn ô trống hợp lệ cạnh hang của ${sideName(target)} để đặt quân hồi sinh — hiệu ứng tan vào hư vô.`
-              : `Chỉ hồi sinh được ${revived.length}/${requested} quân vì không đủ ô trống hợp lệ cạnh hang.`,
+              ? `Không có ô trống cạnh hang ${sideName(target)} — tan vào hư vô.`
+              : `Chỉ hồi sinh ${revived.length}/${requested}: thiếu ô trống cạnh hang.`,
           );
         }
         if (revived.length === 0) titleSuffix = ' — TAN VÀO HƯ VÔ';

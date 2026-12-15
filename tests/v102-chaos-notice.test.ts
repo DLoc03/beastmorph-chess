@@ -120,14 +120,14 @@ describe('v0.10.2 — nội dung thông báo từng hiệu ứng', () => {
       energy: { m: 3, o: 5 },
     })));
     expect(full.notice.lines).toEqual([
-      'Toàn quân phe Xanh được nạp đầy năng lượng: thanh ⚡ tăng 3 → 12⚡.',
+      '⚡ phe Xanh đầy: 3 → 12⚡.',
     ]);
     const empty = flipNotice(resolveFlip(flipState('tails', 'nang-luong-dai-loan', [], {
       energy: { m: 12, o: 5 },
     })));
     expect(empty.notice.title).toContain('MẶT ÚP');
     expect(empty.notice.lines).toEqual([
-      'Toàn quân phe Xanh mất sạch năng lượng: thanh ⚡ giảm 12 → 0⚡.',
+      '⚡ phe Xanh về 0: 12 → 0⚡.',
     ]);
     const fizzle = flipNotice(resolveFlip(flipState('heads', 'nang-luong-dai-loan', [], {
       energy: { m: 12, o: 5 },
@@ -145,8 +145,8 @@ describe('v0.10.2 — nội dung thông báo từng hiệu ứng', () => {
     ]));
     const { ev, notice } = flipNotice(after);
     expect(ev.kind === 'flip' && ev.detail.protectedPieces?.map((p) => p.slug)).toEqual(['voi']);
-    expect(notice.lines).toContain('Báo và Hổ của phe Đỏ bị Đế Giang nuốt chửng và rời bàn.');
-    expect(notice.lines).toContain('Voi của phe Đỏ được bảo vệ tuyệt đối nên sống sót.');
+    expect(notice.lines).toContain('Báo và Hổ của phe Đỏ bị nuốt chửng.');
+    expect(notice.lines).toContain('Voi của phe Đỏ được bảo vệ tuyệt đối — sống sót.');
     expect(notice.highlights).toEqual(expect.arrayContaining([
       expect.objectContaining({ c: 8, r: 2, kind: 'harm' }),
       expect.objectContaining({ c: 8, r: 3, kind: 'harm' }),
@@ -155,19 +155,19 @@ describe('v0.10.2 — nội dung thông báo từng hiệu ứng', () => {
     ]));
 
     const none = flipNotice(resolveFlip(flipState('heads', 'nuot-ke-manh')));
-    expect(none.notice.lines[0]).toContain('không còn quân thường cấp 5 trở lên');
+    expect(none.notice.lines[0]).toContain('không có quân cấp ≥5');
     expect(none.notice.title).toContain('TAN VÀO HƯ VÔ');
   });
 
   it('Sinh tử ghi +lượt còn lại, tan biến, hoặc bảo vệ tuyệt đối chặn', () => {
     const plus = flipNotice(resolveFlip(flipState('heads', 'sinh-tu')));
-    expect(plus.notice.lines).toEqual(['Đế Giang được +3 lượt tồn tại (7 → còn 10 lượt).']);
+    expect(plus.notice.lines).toEqual(['Đế Giang +3 lượt tồn tại (7 → 10).']);
     expect(plus.notice.highlights).toContainEqual(
       expect.objectContaining({ c: 4, r: 7, kind: 'benefit' }),
     );
 
     const vanish = flipNotice(resolveFlip(flipState('tails', 'sinh-tu')));
-    expect(vanish.notice.lines).toEqual(['Đế Giang tan biến vào hỗn mang và rời bàn ngay lập tức.']);
+    expect(vanish.notice.lines).toEqual(['Đế Giang tan biến, rời bàn.']);
     expect(vanish.notice.highlights).toContainEqual(
       expect.objectContaining({ c: 4, r: 7, kind: 'harm' }),
     );
@@ -178,8 +178,8 @@ describe('v0.10.2 — nội dung thông báo từng hiệu ứng', () => {
       { rngState: seedFor('tails', 'sinh-tu') },
     );
     const guarded = flipNotice(resolveFlip(guardedState));
-    expect(guarded.notice.lines[0]).toContain('được bảo vệ tuyệt đối nên không tan biến');
-    expect(guarded.notice.lines[0]).toContain('còn 7 lượt tồn tại');
+    expect(guarded.notice.lines[0]).toContain('Được bảo vệ tuyệt đối — Đế Giang không tan biến');
+    expect(guarded.notice.lines[0]).toContain('còn 7 lượt');
     expect(guarded.notice.title).not.toContain('TAN VÀO HƯ VÔ');
   });
 
@@ -198,7 +198,7 @@ describe('v0.10.2 — nội dung thông báo từng hiệu ứng', () => {
     };
     const notice = chaosEventNotice(ev);
     expect(notice.lines).toEqual([
-      'Voi của phe Đỏ bị ném từ (0,0) tới ô sông (2,5) và chết đuối.',
+      'Voi của phe Đỏ bị ném (0,0) → ô sông (2,5): chết đuối.',
     ]);
     expect(notice.highlights).toEqual(expect.arrayContaining([
       expect.objectContaining({ c: 0, r: 0, kind: 'neutral' }),
@@ -216,7 +216,7 @@ describe('v0.10.2 — nội dung thông báo từng hiệu ứng', () => {
         },
       },
     };
-    expect(chaosEventNotice(alive).lines[0]).toContain('tới ô rừng (3,6) và vẫn sống');
+    expect(chaosEventNotice(alive).lines[0]).toContain('ô rừng (3,6): sống');
 
     const phoenix = L('phuong-hoang', 'o', 0, 1, 5);
     const none = flipNotice(resolveFlip(bm(
@@ -228,25 +228,25 @@ describe('v0.10.2 — nội dung thông báo từng hiệu ứng', () => {
       ],
       { rngState: seedFor('heads', 'nem-ke-manh-nhat') },
     )));
-    expect(none.notice.lines[0]).toContain('không có quân thường nào có thể bị ném');
+    expect(none.notice.lines[0]).toContain('không có quân thường để ném');
   });
 
   it('Hồi sinh đại loạn nêu quân, phe, ô hồi sinh và lý do hồi sinh một phần', () => {
     const full = flipNotice(resolveFlip(flipState('tails', 'hoi-sinh-dai-loan', [], {
       lostPieces: { m: [], o: ['soi', 'su-tu', 'bao'] },
     })));
-    expect(full.notice.lines[0]).toContain('Sư tử và Báo của phe Đỏ hồi sinh cạnh hang nhà');
+    expect(full.notice.lines[0]).toContain('Sư tử và Báo của phe Đỏ hồi sinh tại');
     expect(full.notice.highlights.filter((h) => h.kind === 'benefit')).toHaveLength(2);
 
     const partial = flipNotice(resolveFlip(flipState('heads', 'hoi-sinh-dai-loan', [], {
       lostPieces: { m: ['ho'], o: [] },
     })));
     expect(partial.notice.lines).toContain(
-      'Chỉ hồi sinh được 1/2 quân vì phe Xanh chỉ có 1 quân thường đã mất.',
+      'Chỉ hồi sinh 1/2: phe Xanh chỉ có 1 quân đã mất.',
     );
 
     const none = flipNotice(resolveFlip(flipState('heads', 'hoi-sinh-dai-loan')));
-    expect(none.notice.lines[0]).toContain('chưa mất quân thường nào để hồi sinh');
+    expect(none.notice.lines[0]).toContain('chưa mất quân nào');
     expect(none.notice.title).toContain('TAN VÀO HƯ VÔ');
   });
 
@@ -262,7 +262,7 @@ describe('v0.10.2 — nội dung thông báo từng hiệu ứng', () => {
     const notice = chaosEventNotice(ev);
     expect(notice.title).toBe('ĐẾ GIANG NUỐT CHỬNG QUÂN KỀ BÊN');
     expect(notice.lines).toEqual([
-      'Hổ của phe Đỏ đứng tiếp giáp Đế Giang tại (4,8) nên bị nuốt chửng ngay lập tức.',
+      'Hổ của phe Đỏ kề Đế Giang tại (4,8) — bị nuốt chửng.',
     ]);
     expect(notice.highlights).toEqual(expect.arrayContaining([
       expect.objectContaining({ c: 4, r: 7, kind: 'source' }),
@@ -336,15 +336,15 @@ describe('v0.10.2 — thẻ thông báo + highlight trong game', () => {
     expect(notice.hidden).toBe(false);
     expect(document.getElementById('chaosTitle')!.textContent).toContain('MẶT NGỬA · NUỐT KẺ MẠNH');
     expect(document.getElementById('chaosBody')!.textContent).toContain(
-      'Báo và Hổ của phe Đỏ bị Đế Giang nuốt chửng',
+      'Báo và Hổ của phe Đỏ bị nuốt chửng',
     );
     expect(document.getElementById('chaosBody')!.textContent).toContain(
-      'Voi của phe Đỏ được bảo vệ tuyệt đối nên sống sót',
+      'Voi của phe Đỏ được bảo vệ tuyệt đối — sống sót',
     );
     expect(view.cells[2]![8]!.classList.contains('chaos-harm')).toBe(true);
     expect(view.cells[1]![2]!.classList.contains('chaos-protected')).toBe(true);
     expect(document.getElementById('movelog')!.textContent).toContain(
-      'Báo và Hổ của phe Đỏ bị Đế Giang nuốt chửng',
+      'Báo và Hổ của phe Đỏ bị nuốt chửng',
     );
 
     (document.getElementById('chaosClose') as HTMLButtonElement).click();

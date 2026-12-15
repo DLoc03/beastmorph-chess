@@ -214,7 +214,11 @@ describe('thanh kỹ năng + hiến tế + đổi (GĐ3)', () => {
     expect(s.burning).toHaveLength(8);
     expect(s.burning.every((b) => b.turnsLeft === 2)).toBe(true);
     expect(view.element.querySelector('.fireov')).not.toBeNull();
-    expect(view.element.querySelector('.fireov .flame')).not.toBeNull();
+    // v0.10.6: bỏ emoji 🔥 — lửa âm ỉ vẽ trên canvas .firefx phủ bàn,
+    // overlay chỉ còn số lượt cháy (.fireturns).
+    expect(view.element.querySelector('.fireov .flame')).toBeNull();
+    expect(view.element.querySelector('.fireov .fireturns')?.textContent).toBe('2');
+    expect(view.element.querySelector('canvas.firefx')).not.toBeNull();
     expect(s.turn).toBe('o');
     const log = document.getElementById('movelog')!.textContent;
     expect(log).toContain('Phun lửa');
