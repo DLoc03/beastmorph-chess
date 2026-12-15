@@ -2,6 +2,36 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.10.8] — 2026-12-15
+
+**Bot đánh giá thế cờ tốt hơn: biết tích linh khí gọi thần thú lớn, thủ
+hang, dùng buff/bảo hộ:**
+
+Đại tu hàm lượng giá của bot (độ sâu tìm kiếm, ngân sách nghĩ 1500ms và tỉ
+lệ ngẫu nhiên của 3 mức Dễ/Vừa/Khó giữ nguyên; không đổi luật/cân bằng):
+
+1. **Thần thú định giá theo loài** — thân + mỗi lượt sống còn lại + quyền
+   chọn kỹ năng chưa dùng (lửa Rồng, đóng băng Ma Mút, dâng nước Thương
+   Long, đuôi Hồ Ly...). Rồng/Đế Giang nay đáng giá hơn Voi rõ rệt; Đế
+   Giang được tính theo kỳ vọng hai mặt của Hỗn Mang, bot không còn nhìn
+   trộm kết quả tung xu sắp tới.
+2. **Linh khí có đường cong tích lũy** — 🔮 càng gần mốc thần thú đắt càng
+   giá trị, bot biết tích gọi Rồng/Chim Lạc/Đế Giang thay vì tiêu lẻ loài
+   rẻ; gọi một thần thú không còn làm mất toàn bộ giá trị quyền chọn các
+   loài chưa gọi. ⚡ cũng chấm theo mốc biến hình hữu ích.
+3. **Đe dọa hang phi tuyến + canh hang** — địch càng gần hang càng nguy
+   cấp tăng vọt, bot giữ quân canh hang và tiến gần hang địch có thưởng
+   tương xứng.
+4. **Buff/bảo hộ có giá thật** — bảo vệ tuyệt đối (hào quang Rùa/bảo hộ
+   Phượng), +1 rừng (rừng tạo/kề Ngưu Lộc/rừng tự nhiên), bẫy thắng rừng,
+   quân kiệt sức/aura băng và quân treo bị ăn ngay đều được tính vào
+   lượng giá.
+
+Kiểm chứng A/B (ngân sách thật 1500ms, đổi phe cân bằng): Khó mới thắng
+Khó cũ 14–2 ở Beastmorph (16 ván; Rồng được gọi 7 lần so với 0 của bot cũ,
+cả 11 loài đều xuất hiện) và 7–1 ở Thần Thoại (8 ván); Khó mới thắng Vừa
+12–0 (12 ván) — phân tầng độ khó giữ nguyên, trần sức mạnh của Khó nâng rõ.
+
 ## [0.10.7] — 2026-12-15
 
 **Hoạt ảnh thực thi khả năng Đế Giang + Thần Thoại chơi online:**

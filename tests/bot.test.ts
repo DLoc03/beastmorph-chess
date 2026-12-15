@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyAction,
+  chaosRandomStep,
   createInitialState,
   legalActions,
   type Action,
@@ -210,30 +211,31 @@ describe('bot gọi thần thú (v0.2 — bỏ khắc chế, chấm theo giá �
     expect(dragonScore).toBeGreaterThan(turtleScore);
   });
 
-  it('đổi ⚡ để đủ 🔮 rồi gọi thần thú (14🔮 + 6⚡ → đổi ×2 → loài 16🔮 rẻ nhất còn gọi được)', () => {
-    // Voi Xanh ở (4,2) sắp vào hang Đỏ; Rùa + Ma Mút đã dùng nên loài rẻ nhất
-    // còn lại giá 16🔮 (Thương Long / Ngưu Lộc từ v0.8.0) — phải đổi đúng ×2
-    // mới đủ; bot chọn loài nào trong hai loài cùng giá đều đúng ý test.
+  it('đổi ⚡ để đủ 🔮 rồi gọi thần thú khi cấp bách (Voi địch kề hang, gọi Rùa đẩy ra)', () => {
+    // v0.10.8: Voi Xanh ở (4,1) kề hang Đỏ (4,0) — nước tới vào hang thắng.
+    // Đỏ có 11🔮 + 2⚡: loài rẻ nhất Rùa giá 12🔮 nên phải đổi đúng ×1 mới
+    // gọi được; Rùa xuất hiện kề hang đẩy Voi ra xa. Không nước thường/
+    // biến hình nào của Đỏ cứu được hang trong 1 lượt.
     const state = bm(
       [
-        pc('voi', 'm', 4, 2), pc('chuot', 'm', 7, 8),
+        pc('voi', 'm', 4, 1), pc('chuot', 'm', 7, 8),
         pc('chuot', 'o', 1, 2), pc('meo', 'o', 7, 2),
       ],
       {
         turn: 'o',
-        spirit: { m: 0, o: 14 },
-        energy: { m: 0, o: 6 },
-        summonedSpecies: { m: [], o: ['rua-co-dai', 'ma-mut-bang'] },
+        spirit: { m: 0, o: 11 },
+        energy: { m: 0, o: 2 },
       },
     );
+    expect(legalActions(state).some((a) => a.type === 'summon')).toBe(false);
     const plan = chooseBotTurn(state, 'kho', { rng: lcg(7) });
-    expect(plan?.converts).toBe(2);
-    expect(plan?.action.type).toBe('summon');
-    expect(['thuong-long', 'nguu-loc']).toContain(
-      plan?.action.type === 'summon' ? plan.action.species : '',
-    );
+    expect(plan?.converts).toBe(1);
+    expect(plan?.action).toMatchObject({ type: 'summon', species: 'rua-co-dai' });
     const after = applyPlan(state, plan!);
     expect(after.pieces.some((p) => p.kind === 'legend' && p.side === 'o')).toBe(true);
+    // Voi địch không còn kề hang Đỏ sau cú đẩy của Rùa.
+    const voi = after.pieces.find((p) => p.slug === 'voi' && p.side === 'm')!;
+    expect(Math.abs(voi.c - 4) + Math.abs(voi.r - 0)).toBeGreaterThan(1);
   });
 
   it('không crash ở thế có Thương Long / Rùa (thần thú không có nước đi) và vẫn ra nước hợp lệ', () => {
@@ -270,5 +272,196 @@ describe('độ ngẫu nhiên và giới hạn thời gian', () => {
     const elapsed = Date.now() - t0;
     expect(plan).not.toBeNull();
     expect(elapsed).toBeLessThan(600); // < 2 × maxThinkMs đã nới cho test
+  });
+});
+
+describe('hàm lượng giá v0.10.8 (đại tu: thần thú theo loài, tiềm năng 🔮, đe dọa hang phi tuyến)', () => {
+  const basePair = [pc('chuot', 'm', 0, 10), pc('chuot', 'o', 8, 0)];
+
+  it('thần thú đắt tươi (Rồng/Đế Giang) chấm cao hơn Voi; loài rẻ bất động thấp hơn Voi', () => {
+    const withLegend = (slug: string, lifetime: number): number =>
+      evaluate(
+        bm([...basePair, lg(slug, 'o', 4, 5, { lifetimeLeft: lifetime, tailsLeft: 3 })], {
+          turn: 'm',
+          spirit: { m: 0, o: 0 },
+          summonedSpecies: { m: [], o: [slug] },
+        }),
+        'o',
+      );
+    const voi = evaluate(
+      bm([...basePair, pc('voi', 'o', 4, 5)], { turn: 'm', spirit: { m: 0, o: 0 } }),
+      'o',
+    );
+    expect(withLegend('rong', 5)).toBeGreaterThan(voi);
+    expect(withLegend('de-giang', 7)).toBeGreaterThan(voi);
+    expect(withLegend('t-rex', 5)).toBeGreaterThan(voi);
+    expect(withLegend('rua-co-dai', 8)).toBeLessThan(voi);
+    // Lửa Rồng chưa dùng là quyền chọn có giá: Rồng đã phun lửa chấm thấp hơn.
+    const dragonUsedFire = evaluate(
+      bm(
+        [...basePair, lg('rong', 'o', 4, 5, { lifetimeLeft: 5, skillsUsed: { 'phun-lua': 1 } })],
+        { turn: 'm', spirit: { m: 0, o: 0 }, summonedSpecies: { m: [], o: ['rong'] } },
+      ),
+      'o',
+    );
+    expect(withLegend('rong', 5) - dragonUsedFire).toBeGreaterThan(100);
+  });
+
+  it('tiềm năng 🔮: tích tới mốc Rồng (25) giá trị hơn hẳn mốc loài rẻ; gọi Rồng không còn vách quyền chọn', () => {
+    const atSpirit = (spirit: number): number =>
+      evaluate(bm(basePair, { turn: 'm', spirit: { m: 0, o: spirit } }), 'o');
+    expect(atSpirit(25) - atSpirit(12)).toBeGreaterThan(350);
+    expect(atSpirit(12)).toBeGreaterThan(atSpirit(0) + 300);
+    // Trước khi gọi (25🔮) so với sau khi gọi Rồng (0🔮, địch nhận +3🔮 phản
+    // ứng): tổng lượng giá không sụt kiểu vách quyền chọn của hàm cũ.
+    const before = evaluate(bm(basePair, { turn: 'o', spirit: { m: 0, o: 25 } }), 'o');
+    const after = evaluate(
+      bm([...basePair, lg('rong', 'o', 1, 1, { lifetimeLeft: 5 })], {
+        turn: 'm',
+        spirit: { m: 3, o: 0 },
+        summonedSpecies: { m: [], o: ['rong'] },
+      }),
+      'o',
+    );
+    expect(after).toBeGreaterThan(before - 60);
+  });
+
+  it('⚡ nhảy giá trị tại mốc biến hình hữu ích (5 và 12) hơn đoạn giữa', () => {
+    const atEnergy = (energy: number): number =>
+      evaluate(bm(basePair, { turn: 'm', energy: { m: 0, o: energy } }), 'o');
+    expect(atEnergy(5) - atEnergy(4)).toBeGreaterThan(atEnergy(4) - atEnergy(3));
+    expect(atEnergy(12) - atEnergy(11)).toBeGreaterThan(atEnergy(11) - atEnergy(10));
+  });
+
+  it('bảo vệ tuyệt đối, rừng +1, bẫy địch thắng rừng, kiệt sức đều có giá', () => {
+    const plain = evaluate(
+      bm([...basePair, pc('bao', 'o', 4, 4)], { turn: 'm', spirit: { m: 0, o: 0 } }),
+      'o',
+    );
+    // Báo kề Rùa phe mình: được bảo vệ tuyệt đối.
+    const protectedBao = evaluate(
+      bm(
+        [...basePair, pc('bao', 'o', 4, 4), lg('rua-co-dai', 'o', 4, 3, { lifetimeLeft: 8 })],
+        { turn: 'm', spirit: { m: 0, o: 0 }, summonedSpecies: { m: [], o: ['rua-co-dai'] } },
+      ),
+      'o',
+    );
+    const ruaAlone = evaluate(
+      bm([...basePair, lg('rua-co-dai', 'o', 4, 3, { lifetimeLeft: 8 })], {
+        turn: 'm',
+        spirit: { m: 0, o: 0 },
+        summonedSpecies: { m: [], o: ['rua-co-dai'] },
+      }),
+      'o',
+    );
+    expect(protectedBao - ruaAlone).toBeGreaterThan(plain + 60);
+    // Báo đứng trong rừng tạo phe mình: +1 cấp hiệu dụng có giá.
+    const inForest = evaluate(
+      bm([...basePair, pc('bao', 'o', 4, 4)], {
+        turn: 'm',
+        spirit: { m: 0, o: 0 },
+        legendForests: [{ legendId: 'nguu-o', side: 'o', cells: ['4,4', '3,4', '5,4'] }],
+      }),
+      'o',
+    );
+    expect(inForest).toBeGreaterThan(plain + 40);
+    // Báo đứng bẫy địch (4,9 là bẫy Xanh kề hang Xanh): cấp hiệu dụng 0 nên
+    // dù kề hang vẫn chấm thấp hơn ô thường cách hang 2 ô (4,8) — và rừng
+    // phủ lên bẫy không cứu được (bẫy thắng rừng).
+    const onTrap = evaluate(
+      bm([...basePair, pc('bao', 'o', 4, 9)], { turn: 'm', spirit: { m: 0, o: 0 } }),
+      'o',
+    );
+    const onTrapForest = evaluate(
+      bm([...basePair, pc('bao', 'o', 4, 9)], {
+        turn: 'm',
+        spirit: { m: 0, o: 0 },
+        legendForests: [{ legendId: 'nguu-o', side: 'o', cells: ['4,9'] }],
+      }),
+      'o',
+    );
+    const nearTrapPlain = evaluate(
+      bm([...basePair, pc('bao', 'o', 4, 8)], { turn: 'm', spirit: { m: 0, o: 0 } }),
+      'o',
+    );
+    expect(onTrap).toBeLessThan(nearTrapPlain);
+    expect(onTrapForest - onTrap).toBeLessThan(20);
+    // Quân kiệt sức (vừa biến hình) chấm thấp hơn quân sẵn sàng.
+    const exhausted = evaluate(
+      bm([...basePair, pc('bao', 'o', 4, 4)], {
+        turn: 'm',
+        spirit: { m: 0, o: 0 },
+        exhausted: ['bao-o-4-4'],
+      }),
+      'o',
+    );
+    expect(exhausted).toBeLessThan(plain);
+  });
+
+  it('đe dọa hang phi tuyến: địch từ cách hang 4 ô tiến tới 2 ô nguy cấp hơn hẳn từ 6 tới 4', () => {
+    const foeAt = (r: number): number =>
+      evaluate(
+        bm([pc('cho', 'm', 4, r), pc('chuot', 'o', 8, 0), pc('chuot', 'm', 0, 10)], {
+          turn: 'o',
+          spirit: { m: 0, o: 0 },
+        }),
+        'o',
+      );
+    // Hang Đỏ ở (4,0): Chó Xanh ở hàng 2/4/6 = cách hang 2/4/6 ô.
+    const drop42 = foeAt(4) - foeAt(2);
+    const drop64 = foeAt(6) - foeAt(4);
+    expect(drop42).toBeGreaterThan(drop64 * 1.8);
+  });
+
+  it('quân treo bị ăn ngay lượt tới bị chiết khấu', () => {
+    // Báo Đỏ kề Sư tử Xanh, Xanh tới lượt ăn được ngay.
+    const hanging = evaluate(
+      bm([pc('bao', 'o', 4, 4), pc('su-tu', 'm', 4, 5), pc('chuot', 'o', 8, 0)], {
+        turn: 'm',
+        spirit: { m: 0, o: 0 },
+      }),
+      'o',
+    );
+    const safe = evaluate(
+      bm([pc('bao', 'o', 4, 3), pc('su-tu', 'm', 4, 5), pc('chuot', 'o', 8, 0)], {
+        turn: 'm',
+        spirit: { m: 0, o: 0 },
+      }),
+      'o',
+    );
+    expect(hanging).toBeLessThan(safe - 150);
+  });
+
+  it('bot không nhìn trộm RNG Đế Giang: kế hoạch không đổi theo hạt giống phân giải sắp tới', () => {
+    // Dò hai hạt giống cho hai kết quả phân giải trái ngược (ngửa Kho trời
+    // vs úp Sinh tử) — bot lấy kỳ vọng nên kế hoạch phải giống hệt nhau.
+    const seedFor = (face: 'heads' | 'tails', effect: number): number => {
+      for (let seed = 0; seed < 100000; seed++) {
+        const first = chaosRandomStep(seed);
+        const second = chaosRandomStep(first.state);
+        if ((first.value < 0.5 ? 'heads' : 'tails') === face && Math.floor(second.value * 6) === effect) {
+          return seed;
+        }
+      }
+      throw new Error('không tìm thấy hạt giống');
+    };
+    const mkState = (rngState: number): GameState =>
+      bm(
+        [
+          lg('de-giang', 'o', 4, 5, { lifetimeLeft: 7 }),
+          pc('voi', 'o', 7, 2), pc('chuot', 'o', 1, 2),
+          pc('voi', 'm', 1, 8), pc('chuot', 'm', 7, 8),
+        ],
+        {
+          turn: 'o',
+          spirit: { m: 5, o: 5 },
+          summonedSpecies: { m: [], o: ['de-giang'] },
+          rngState,
+        },
+      );
+    const planHeads = chooseBotTurn(mkState(seedFor('heads', 0)), 'kho', { rng: lcg(3) });
+    const planTails = chooseBotTurn(mkState(seedFor('tails', 3)), 'kho', { rng: lcg(3) });
+    expect(planHeads?.action).toEqual(planTails?.action);
+    expect(planHeads?.value).toBeCloseTo(planTails!.value, 6);
   });
 });

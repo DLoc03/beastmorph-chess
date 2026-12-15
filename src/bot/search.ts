@@ -18,6 +18,7 @@
 import {
   applyAction,
   botMaxDepthFor,
+  chaosRandomStep,
   denCell,
   denOwnerAt,
   isAbsolutelyProtected,
@@ -40,19 +41,51 @@ import { evaluate } from './evaluate';
 export const WIN_SCORE = 1_000_000;
 
 /**
- * Điểm cộng "triệu hồi ngay" CHỈ ở nút gốc cho mọi nước summon (v0.2 tổng quát
- * hoá từ cơ chế đáp trả khắc chế của GĐ4): lượng giá tĩnh vẫn chấm "quyền chọn
- * triệu hồi" cho linh khí chưa tiêu, nên tìm kiếm sâu có xu hướng HOÃN triệu hồi
- * mãi (hoãn thì thần thú giữ nguyên tuổi thọ mà quân thường vẫn tiến thêm được)
- * tới khi quá muộn. Cộng điểm ở gốc phá vòng hoãn đó mà không méo tìm kiếm sâu.
+ * Điểm cộng "triệu hồi ngay" CHỈ ở nút gốc cho nước summon — phí nhịp (tempo)
+ * mà lượng giá tĩnh không thấy: thần thú gọi sớm hành động sớm hơn, gọi muộn
+ * giữ nguyên tuổi thọ nên tìm kiếm có xu hướng hoãn. v0.10.8 hàm lượng giá mới
+ * đã tự thúc gọi đúng lúc (phí triệu hồi ngay nằm trong tiềm năng 🔮), nên
+ * điểm cộng này giảm mạnh và chỉ còn theo giá loài: loài rẻ 0đ (không thúc
+ * tiêu lẻ), loài đắt tối đa 32đ (Đế Giang). Trước v0.10.8 là 30đ phẳng.
  */
-const SUMMON_URGENCY = 30;
+function defaultSummonUrgency(species: string): number {
+  const cost = legendDef(species)?.cost ?? 0;
+  return Math.max(0, (cost - 14) * 2);
+}
+
+/**
+ * v0.10.8 — Đế Giang tự phân giải bằng RNG nằm trong state; nếu tìm kiếm áp
+ * dụng thẳng hành động 'hon-mang', bot sẽ NHÌN TRỘM kết quả tung xu sắp tới
+ * (chỉ triệu hồi/đi nước khi mặt sắp ra có lợi). Thay vào đó bot lấy KỲ VỌNG:
+ * trung bình đều trên 12 kết quả (2 mặt × 6 hiệu ứng), mỗi kết quả mô phỏng
+ * bằng một rngState đại diện cho đúng cặp (mặt, hiệu ứng) đó. Các hạt giống
+ * đại diện được dò một lần lúc nạp module bằng chính chaosRandomStep của
+ * engine (mặt = lần rút 1, hiệu ứng = lần rút 2 — khớp apply.ts).
+ */
+const CHAOS_REPRESENTATIVE_SEEDS: readonly number[] = (() => {
+  const found = new Map<string, number>();
+  for (let seed = 0; seed < 1_000_000 && found.size < 12; seed++) {
+    const first = chaosRandomStep(seed);
+    const second = chaosRandomStep(first.state);
+    const face = first.value < 0.5 ? 'heads' : 'tails';
+    const effect = Math.floor(second.value * 6);
+    const key = `${face}:${effect}`;
+    if (!found.has(key)) found.set(key, seed);
+  }
+  return [...found.values()];
+})();
 
 const TIMEOUT = Symbol('bot-timeout');
 
 interface SearchCtx {
   deadline: number;
   nodes: number;
+  /** Hàm lượng giá dùng cho lần tìm kiếm này (mặc định evaluate của evaluate.ts). */
+  evalFn: (state: GameState, side: 'm' | 'o') => number;
+  /** Điểm cộng triệu hồi ngay ở nút gốc theo loài. */
+  summonUrgency: (species: string) => number;
+  /** true = lấy kỳ vọng 12 kết quả Hỗn Mang thay vì nhìn trộm RNG trong state. */
+  chaosExpectation: boolean;
 }
 
 export interface BotTurnOptions {
@@ -64,6 +97,15 @@ export interface BotTurnOptions {
   depth?: number;
   /** Ghi đè độ ngẫu nhiên (mặc định theo mức máy). */
   randomness?: number;
+  /**
+   * Ghi đè hàm lượng giá (chỉ phục vụ A/B đối chứng hàm cũ/mới trong
+   * selfplay — chơi thật luôn dùng evaluate mặc định).
+   */
+  evaluateFn?: (state: GameState, side: 'm' | 'o') => number;
+  /** Ghi đè điểm cộng triệu hồi ngay (A/B: hàm cũ dùng 30đ phẳng). */
+  summonUrgency?: number | ((species: string) => number);
+  /** Ghi đè kỳ vọng Hỗn Mang (A/B: bot cũ nhìn trộm RNG nên đặt false). */
+  chaosExpectation?: boolean;
 }
 
 /** Kế hoạch một lượt của bot: đổi ⚡ `converts` lần (thao tác miễn phí) rồi làm `action`. */
@@ -311,9 +353,9 @@ function negamax(
   ctx: SearchCtx,
 ): number {
   if (state.winner) return terminalScore(state);
-  if (depth <= 0) return evaluate(state, state.turn);
+  if (depth <= 0) return ctx.evalFn(state, state.turn);
   ctx.nodes += 1;
-  if ((ctx.nodes & 1023) === 0 && Date.now() > ctx.deadline) throw TIMEOUT;
+  if ((ctx.nodes & 255) === 0 && Date.now() > ctx.deadline) throw TIMEOUT;
   const actions = pruneWideActions(state, botActions(state));
   if (actions.length === 0) {
     // v0.3: bí nước KHÔNG còn là thua — phe đó BỎ QUA LƯỢT (pass), ván chạy
@@ -321,13 +363,44 @@ function negamax(
     return -negamax(applyAction(state, { type: 'pass' }), depth - 1, -beta, -alpha, ctx);
   }
   let best = -Infinity;
+  let checked = 0;
   for (const a of orderActions(state, actions)) {
-    const v = -negamax(applyAction(state, a), depth - 1, -beta, -alpha, ctx);
+    // Kiểm tra deadline ngay trong vòng hành động: một nút có thể có hàng
+    // trăm hành động (triệu hồi/biến hình), chờ tới nút kế tiếp mới kiểm tra
+    // sẽ vượt ngân sách nghĩ rất xa ở thế đông quân.
+    if ((checked++ & 15) === 0 && Date.now() > ctx.deadline) throw TIMEOUT;
+    const v = actionValue(state, a, depth, alpha, beta, ctx);
     if (v > best) best = v;
     if (best > alpha) alpha = best;
     if (alpha >= beta) break;
   }
   return best;
+}
+
+/**
+ * Giá trị một hành động từ góc nhìn phe đang đi. Riêng phân giải Hỗn Mang
+ * của Đế Giang: lấy trung bình 12 kết quả mặt×hiệu ứng (cửa sổ đầy cho từng
+ * kết quả để trung bình không méo bởi cắt tỉa alpha-beta) — bot không nhìn
+ * trộm RNG. Các hành động khác đi đường negamax thường.
+ */
+function actionValue(
+  state: GameState,
+  a: Action,
+  depth: number,
+  alpha: number,
+  beta: number,
+  ctx: SearchCtx,
+): number {
+  if (ctx.chaosExpectation && a.type === 'skill' && a.skill === 'hon-mang') {
+    let sum = 0;
+    for (const seed of CHAOS_REPRESENTATIVE_SEEDS) {
+      if (Date.now() > ctx.deadline) throw TIMEOUT;
+      const child = applyAction({ ...state, rngState: seed }, a);
+      sum += -negamax(child, depth - 1, -Infinity, Infinity, ctx);
+    }
+    return sum / CHAOS_REPRESENTATIVE_SEEDS.length;
+  }
+  return -negamax(applyAction(state, a), depth - 1, -beta, -alpha, ctx);
 }
 
 interface RootResult {
@@ -345,9 +418,9 @@ function rootOnce(state: GameState, actions: Action[], depth: number, ctx: Searc
   let bestAction: Action | null = null;
   let bestValue = -Infinity;
   for (const a of orderActions(state, actions)) {
-    const child = applyAction(state, a);
-    let v = -negamax(child, depth - 1, -Infinity, -alpha, ctx);
-    if (a.type === 'summon') v += SUMMON_URGENCY;
+    if (bestAction !== null && Date.now() > ctx.deadline) throw TIMEOUT;
+    let v = actionValue(state, a, depth, alpha, Infinity, ctx);
+    if (a.type === 'summon') v += ctx.summonUrgency(a.species);
     values.set(a, v);
     if (v > bestValue) {
       bestValue = v;
@@ -359,12 +432,22 @@ function rootOnce(state: GameState, actions: Action[], depth: number, ctx: Searc
 }
 
 /** Chấm tĩnh (độ sâu 0) khi ngay cả độ sâu 1 cũng không kịp xong trong ngân sách giờ. */
-function shallowRoot(state: GameState, actions: Action[]): RootResult {
+function shallowRoot(state: GameState, actions: Action[], ctx: SearchCtx): RootResult {
   const values = new Map<Action, number>();
   let bestAction: Action | null = null;
   let bestValue = -Infinity;
   for (const a of orderActions(state, actions)) {
-    const v = -evaluate(applyAction(state, a), state.turn);
+    let v: number;
+    if (ctx.chaosExpectation && a.type === 'skill' && a.skill === 'hon-mang') {
+      let sum = 0;
+      for (const seed of CHAOS_REPRESENTATIVE_SEEDS) {
+        sum += -ctx.evalFn(applyAction({ ...state, rngState: seed }, a), state.turn);
+      }
+      v = sum / CHAOS_REPRESENTATIVE_SEEDS.length;
+    } else {
+      v = -ctx.evalFn(applyAction(state, a), state.turn);
+    }
+    if (a.type === 'summon') v += ctx.summonUrgency(a.species);
     values.set(a, v);
     if (v > bestValue) {
       bestValue = v;
@@ -388,11 +471,11 @@ function rootSearch(state: GameState, maxDepth: number, ctx: SearchCtx): RootRes
       break; // hết giờ — dùng kết quả độ sâu trước
     }
   }
-  return completed ?? shallowRoot(state, actions);
+  return completed ?? shallowRoot(state, actions, ctx);
 }
 
 /** Các mức đổi ⚡ ứng viên ở nút gốc: 0 + mỗi k mà sau k lần đổi có THÊM loài gọi được. */
-function convertCandidates(state: GameState): number[] {
+function convertCandidates(state: GameState, deadline: number): number[] {
   if (!isFullMode(state.mode)) return [0];
   const summonSpeciesOf = (s: GameState): Set<string> =>
     new Set(
@@ -404,6 +487,7 @@ function convertCandidates(state: GameState): number[] {
   const ks: number[] = [0];
   let s = state;
   for (let k = 1; k <= 15; k++) {
+    if (Date.now() > deadline) break;
     if (s.energy[s.turn] < CONVERT_ENERGY_COST || s.spirit[s.turn] >= SPIRIT_MAX) break;
     s = applyAction(s, { type: 'convert' });
     const now = summonSpeciesOf(s);
@@ -460,9 +544,21 @@ export function chooseBotTurn(
     return { converts: 0, action: a, value: 0, depth: 0, nodes: 0 };
   }
 
-  const ctx: SearchCtx = { deadline: Date.now() + maxThinkMs, nodes: 0 };
+  const urgencyOpt = opts.summonUrgency;
+  const ctx: SearchCtx = {
+    deadline: Date.now() + maxThinkMs,
+    nodes: 0,
+    evalFn: opts.evaluateFn ?? evaluate,
+    summonUrgency:
+      typeof urgencyOpt === 'function'
+        ? urgencyOpt
+        : typeof urgencyOpt === 'number'
+          ? () => urgencyOpt
+          : defaultSummonUrgency,
+    chaosExpectation: opts.chaosExpectation ?? true,
+  };
   let best: (BotTurnPlan & { values: Map<Action, number> }) | null = null;
-  for (const k of convertCandidates(state)) {
+  for (const k of convertCandidates(state, ctx.deadline)) {
     const sk = applyConverts(state, k);
     const res = rootSearch(sk, maxDepth, ctx);
     const cand = {
