@@ -205,6 +205,51 @@ async function main(): Promise<void> {
 
   host.close();
   guest.close();
+
+  // 11) v0.10.7: phòng THẦN THOẠI online — mode đúng, bàn 11×13 (24 quân),
+  // hai ghế đi được, rematch giữ mode.
+  const mRes = await fetch(`${base}/rooms`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode: 'than-thoai' }),
+  });
+  const mCreated = (await mRes.json()) as { code?: string; token?: string };
+  check('POST /rooms tạo phòng Thần Thoại', mRes.ok && !!mCreated.code && !!mCreated.token, `code=${mCreated.code}`);
+  if (!mCreated.code || !mCreated.token) throw new Error('Không tạo được phòng Thần Thoại.');
+  const mHost = await TestClient.connect(mCreated.code, mCreated.token, 'Chủ Thần Thoại');
+  await mHost.waitFor((c) => c.states.length > 0, 'snapshot đầu phòng Thần Thoại');
+  const mGuest = await TestClient.connect(mCreated.code, '', 'Khách Thần Thoại');
+  await mGuest.waitFor((c) => c.states.length > 0, 'snapshot khách Thần Thoại');
+  await mHost.waitFor((c) => c.lastState.presence.o === true, 'phòng Thần Thoại đủ 2 ghế');
+  check(
+    'Snapshot Thần Thoại: mode than-thoai, 24 quân, chưa điểm chuyển',
+    mHost.lastState.state.mode === 'than-thoai' &&
+      mHost.lastState.state.pieces.length === 24 &&
+      mHost.lastState.state.escalated === false &&
+      mGuest.lastState.state.mode === 'than-thoai',
+  );
+  mHost.sendAction(firstLegalMove(mHost.lastState.state));
+  await mGuest.waitFor((c) => c.lastState.state.ply === 1, 'Thần Thoại: chủ đi nước đầu');
+  mGuest.sendAction(firstLegalMove(mGuest.lastState.state));
+  await mHost.waitFor((c) => c.lastState.state.ply === 2, 'Thần Thoại: khách đi tiếp');
+  check('Thần Thoại online: hai ghế đi được, lượt về Xanh', mHost.lastState.state.turn === 'm');
+  mGuest.send({ type: 'resign' });
+  await mHost.waitFor((c) => c.lastState.result !== null, 'Thần Thoại: đầu hàng');
+  mHost.send({ type: 'rematch' });
+  await mGuest.waitFor((c) => c.lastState.rematchOffer.m === true, 'Thần Thoại: mời đánh lại');
+  mGuest.send({ type: 'rematch' });
+  await mHost.waitFor(
+    (c) => c.lastState.reset === true && c.lastState.state.ply === 0,
+    'Thần Thoại: rematch reset',
+  );
+  check(
+    'Thần Thoại rematch giữ mode + đội hình 24 quân',
+    mHost.lastState.state.mode === 'than-thoai' &&
+      mHost.lastState.state.pieces.length === 24,
+  );
+  mHost.close();
+  mGuest.close();
+
   console.log(failures === 0 ? 'E2E PASS toàn bộ' : `E2E FAIL: ${failures} mục`);
   process.exit(failures === 0 ? 0 : 1);
 }

@@ -330,10 +330,12 @@ function modesPane(): string {
   </div>
   <div class="bk-sec">
     <div class="bk-sec-t">CHƠI ONLINE</div>
-    <p class="bk-note">Tạo phòng để nhận mã/link mời; chủ phòng cầm Xanh, khách cầm Đỏ.
-    Bàn luôn hiển thị từ phía của bạn, quân nhà ở dưới. Nếu mất kết nối, mở lại cùng phòng trên cùng trình duyệt
-    để trở về đúng ghế; thông báo kỹ năng cũ không phát lại khi kết nối lại.
-    Trong phòng có nút đầu hàng và mời đánh lại sau khi ván kết thúc.</p>
+    <p class="bk-note">Chủ phòng chọn chế độ (Cổ điển, Beastmorph hoặc Thần Thoại) rồi tạo phòng để nhận mã/link mời;
+    chủ phòng cầm Xanh, khách cầm Đỏ và thấy rõ chế độ của phòng. Bàn luôn hiển thị từ phía của bạn, quân nhà ở dưới —
+    phòng Thần Thoại dùng bàn 11×13, điểm chuyển và Cổ Thần hoạt động như chơi cùng máy.
+    Nếu mất kết nối, mở lại cùng phòng trên cùng trình duyệt để trở về đúng ghế;
+    thông báo kỹ năng cũ không phát lại khi kết nối lại.
+    Trong phòng có nút đầu hàng và mời đánh lại sau khi ván kết thúc (đánh lại giữ nguyên chế độ phòng).</p>
   </div>`;
 }
 

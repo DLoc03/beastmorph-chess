@@ -71,7 +71,9 @@ import { createBook, type BookModal } from './book';
 import {
   chaosEventLogText,
   chaosEventsNotice,
+  chaosExecutionPlan,
   chaosPreparationNotice,
+  type ChaosFxPlan,
   type ChaosNoticeContent,
   type ChaosPreparationContent,
 } from './chaosNotice';
@@ -304,6 +306,55 @@ export function createGame(view: BoardView): GameController {
         .querySelector(`[data-resource="${resource.kind}-${resource.side}"]`)
         ?.classList.add('chaos-resource-flash');
     }
+  }
+
+  /**
+   * v0.10.7: Kho trời — cột sáng hỗn mang đổ xuống thanh 🔮 của phe hưởng
+   * lợi + số thực nhận bay lên tại thanh (thanh dâng khi đồng bộ state ở
+   * khoảnh khắc va chạm). Năng lượng đại loạn: số ⚡ bay lên tại thanh ⚡.
+   */
+  function chaosResourceBeam(plan: ChaosFxPlan): void {
+    const kind =
+      plan.effect === 'kho-troi'
+        ? 'spirit'
+        : plan.effect === 'nang-luong-dai-loan'
+          ? 'energy'
+          : null;
+    if (!kind) return;
+    const row = document.querySelector(
+      `[data-resource="${kind}-${plan.targetSide}"]`,
+    ) as HTMLElement | null;
+    if (!row) return;
+    const rect = row.getBoundingClientRect();
+    if (rect.width === 0) return;
+    const cx = rect.left + rect.width / 2;
+    if (kind === 'spirit' && plan.amount > 0) {
+      const beam = document.createElement('div');
+      beam.className = `chaos-resource-beam${plan.face === 'tails' ? ' tails' : ''}`;
+      beam.setAttribute('aria-hidden', 'true');
+      beam.style.left = `${cx}px`;
+      beam.style.top = '0px';
+      beam.style.height = `${Math.max(0, rect.top + rect.height / 2)}px`;
+      document.body.appendChild(beam);
+      setTimeout(() => beam.remove(), 1000);
+    }
+    const label = document.createElement('div');
+    label.className = `chaos-resource-float${plan.face === 'tails' ? ' tails' : ''}`;
+    label.setAttribute('aria-hidden', 'true');
+    label.textContent =
+      kind === 'spirit'
+        ? plan.amount > 0
+          ? `+${plan.amount}🔮`
+          : '🔮 đầy trần'
+        : plan.resourceAfter > plan.resourceBefore
+          ? `⚡ ${plan.resourceBefore} → ${plan.resourceAfter}`
+          : plan.resourceAfter < plan.resourceBefore
+            ? `⚡ ${plan.resourceBefore} → 0`
+            : `⚡ ${plan.resourceAfter}`;
+    label.style.left = `${cx}px`;
+    label.style.top = `${Math.max(4, rect.top - 30)}px`;
+    document.body.appendChild(label);
+    setTimeout(() => label.remove(), 1250);
   }
 
   interface EventNoticeContent {
@@ -559,6 +610,7 @@ export function createGame(view: BoardView): GameController {
     fresh: readonly ChaosEvent[],
     syncAftermath: () => void,
     legendEvents: readonly LegendEvent[] = [],
+    ownerNormalPieces: readonly Pos[] = [],
   ): Promise<boolean> {
     const flip = fresh.find((e) => e.kind === 'flip');
     if (!flip) {
@@ -568,6 +620,7 @@ export function createGame(view: BoardView): GameController {
     }
     const prep = chaosPreparationNotice(flip);
     const notice = chaosEventsNotice(fresh);
+    const plan = chaosExecutionPlan(fresh, ownerNormalPieces);
     if (!prep || !notice) {
       syncAftermath();
       showChaosNotice(fresh, true, legendEvents);
@@ -593,6 +646,7 @@ export function createGame(view: BoardView): GameController {
       showChaosStage(2, prep);
       view.markChaosExecution(notice.highlights);
       flashChaosResources(notice);
+      if (plan) view.playChaosExecution(plan, 'charge');
       const charge = await waitChaosStage(reduced ? 260 : 540, gen);
       if (charge === 'cancel' || gen !== chaosStageGen) return false;
       skipAll = charge === 'skip';
@@ -603,10 +657,15 @@ export function createGame(view: BoardView): GameController {
         flip.kind === 'flip' ? flip.detail.thrown : undefined;
       if (thrown) {
         audio.play('capture');
+        if (plan) view.playChaosExecution(plan, 'impact');
         const thrownWait = waitChaosStage(reduced ? 300 : 780, gen);
         const thrownAction = await Promise.race([
           view
-            .animateChaosThrow(thrown.from, thrown.to, thrown.died)
+            .animateChaosThrow(thrown.from, thrown.to, thrown.died, {
+              source: plan?.legendAt,
+              face: plan?.face,
+              cause: thrown.cause,
+            })
             .then(() => 'timeout' as ChaosStageAction),
           thrownWait,
         ]);
@@ -619,6 +678,10 @@ export function createGame(view: BoardView): GameController {
         skipAll = thrownAction === 'skip';
         view.impactChaosExecution(notice.highlights);
       } else {
+        if (plan) {
+          view.playChaosExecution(plan, 'impact');
+          chaosResourceBeam(plan);
+        }
         view.impactChaosExecution(notice.highlights);
         audio.play(
           notice.highlights.some((h) => h.kind === 'harm')
@@ -633,11 +696,14 @@ export function createGame(view: BoardView): GameController {
 
     if (gen !== chaosStageGen) return false;
     syncAftermath();
-    view.clearChaosExecution();
+    view.clearChaosExecution(true);
     const arrivals = notice.highlights
       .filter((h) => h.kind === 'benefit')
       .map((h) => ({ c: h.c, r: h.r }));
     if (arrivals.length > 0) view.flashChaosArrivals(arrivals);
+    if (plan && plan.revived.length > 0) {
+      view.playChaosExecution(plan, 'arrive');
+    }
 
     if (!skipAll) {
       const settle = await waitChaosStage(reduced ? 180 : 430, gen);
@@ -1978,6 +2044,9 @@ export function createGame(view: BoardView): GameController {
   }
 
   function syncBoard(): void {
+    // v0.10.7: hồ sơ bàn luôn khớp mode của state — snapshot online Thần
+    // Thoại (11×13) tự đổi bàn, rematch/reconnect giữ đúng mode phòng.
+    view.setBoardMode(state.mode);
     // v0.7.0 — ĐIỂM CHUYỂN (chỉ Thần Thoại): syncBoard là điểm đồng bộ chung
     // của mọi đường hành động (đi/ăn/biến hình/triệu hồi/kỹ năng/hiến tế…)
     // nên phát hiện cờ lật ở đây đảm bảo không sót đường nào; thông báo đúng
@@ -2075,6 +2144,20 @@ export function createGame(view: BoardView): GameController {
       turtles: state.pieces
         .filter((p) => p.kind === 'legend' && p.slug === 'rua-co-dai')
         .map((p) => ({ c: p.c, r: p.r, side: p.side })),
+      // v0.10.7: vòng cảnh báo Đế Giang — alert khi quân địch trong bán
+      // kính 2 ô (sắp bước vào vùng nuốt chửng kề bên).
+      chaosGuards: state.pieces
+        .filter((p) => p.kind === 'legend' && p.slug === 'de-giang')
+        .map((p) => ({
+          c: p.c,
+          r: p.r,
+          side: p.side,
+          alert: state.pieces.some(
+            (q) =>
+              q.side !== p.side &&
+              Math.max(Math.abs(q.c - p.c), Math.abs(q.r - p.r)) <= 2,
+          ),
+        })),
     });
   }
 
@@ -2644,6 +2727,11 @@ export function createGame(view: BoardView): GameController {
         }
       }
     }
+    // v0.10.7: nuốt chửng kề bên ngoài lần phân giải — vòi khói kéo nạn
+    // nhân vào Đế Giang (cả hai ghế online qua noteActionEvents).
+    for (const ev of chaos) {
+      if (ev.kind === 'swallow') view.playChaosSwallow(ev.at, ev.legendAt);
+    }
     showChaosNotice(chaos, false, legend);
   }
 
@@ -2935,6 +3023,9 @@ export function createGame(view: BoardView): GameController {
           renderLog();
         },
         legendFresh,
+        before.pieces
+          .filter((p) => p.side === side && p.kind === 'normal')
+          .map((p) => ({ c: p.c, r: p.r })),
       );
       if (!completed) return;
     } else {
@@ -3431,6 +3522,11 @@ export function createGame(view: BoardView): GameController {
       netSeq = msg.seq;
       netActionSeq = msg.actionSeq;
       state = msg.state;
+      // Reconnect vào ván Thần Thoại đã qua điểm chuyển: không phát lại banner.
+      seenEscalated = state.escalated ?? false;
+      setOnlineStatus(
+        `Phòng ${roomCode} · chế độ ${MODE_LABEL[state.mode]} — bạn cầm ${mySide === 'o' ? 'Đỏ' : 'Xanh (đi trước)'}.`,
+      );
       animating = false;
       resetInteraction();
       syncBoard();
@@ -3449,6 +3545,7 @@ export function createGame(view: BoardView): GameController {
     if (msg.reset && msg.seq !== prevSeq) {
       netActionSeq = msg.actionSeq;
       state = msg.state;
+      seenEscalated = false;
       history = [];
       logs = [];
       logMarks = [];
@@ -3531,7 +3628,9 @@ export function createGame(view: BoardView): GameController {
     const foe = mySide === 'm' ? 'o' : 'm';
     const over = !!onlineResult || !!state.winner;
     const roomEl = $('obRoom');
-    if (roomEl) roomEl.textContent = `Phòng ${roomCode}`;
+    if (roomEl) {
+      roomEl.textContent = `Phòng ${roomCode} · ${MODE_LABEL[state.mode]}`;
+    }
     const meEl = $('obMe');
     if (meEl) {
       meEl.textContent =
@@ -3744,11 +3843,22 @@ export function createGame(view: BoardView): GameController {
     savePlayerName(name);
     return name;
   };
+  // v0.10.7: chủ phòng chọn chế độ online (Cổ điển/Beastmorph/Thần Thoại)
+  // bằng cùng nhóm radio chế độ; khách thấy chế độ ở thanh phòng + trạng thái.
+  const MODE_LABEL: Record<GameMode, string> = {
+    classic: 'Cổ điển',
+    beastmorph: 'Beastmorph',
+    'than-thoai': 'Thần Thoại',
+  };
   const readOnlineMode = (): GameMode => {
     const checked = document.querySelector(
       'input[name="ng-mode"]:checked',
     ) as HTMLInputElement | null;
-    return checked?.value === 'classic' ? 'classic' : 'beastmorph';
+    return checked?.value === 'classic'
+      ? 'classic'
+      : checked?.value === 'than-thoai'
+        ? 'than-thoai'
+        : 'beastmorph';
   };
   $('ngCreateRoom')?.addEventListener('click', () => {
     void (async () => {
@@ -3823,8 +3933,8 @@ export function createGame(view: BoardView): GameController {
     const checked = document.querySelector(
       'input[name="ng-mode"]:checked',
     ) as HTMLInputElement | null;
-    // v0.7.0: radio 'than-thoai' mở chế độ Thần Thoại (chỉ offline — đường
-    // online đọc cùng nhóm radio qua readOnlineMode và luôn ép về Beastmorph).
+    // v0.7.0: radio 'than-thoai' mở chế độ Thần Thoại; v0.10.7 online đọc
+    // cùng nhóm radio qua readOnlineMode (chủ phòng chọn chế độ phòng).
     const mode: GameMode =
       checked?.value === 'than-thoai'
         ? 'than-thoai'

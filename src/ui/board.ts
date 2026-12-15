@@ -33,6 +33,7 @@ import {
   TRANSFORM_SHORT_NAMES,
   formArtSrc,
 } from './pieceInfo';
+import type { ChaosFxPlan } from './chaosNotice';
 
 /** Huy hiệu hình biến hình trên token: ký hiệu + nhãn ngắn của hình đích. */
 export function formBadge(form: string): { glyph: string; label: string } {
@@ -295,7 +296,34 @@ export interface BoardView {
      * đè lên lớp auraov nhẹ bên dưới.
      */
     turtles?: readonly { c: number; r: number; side: Side }[];
+    /**
+     * v0.10.7: vị trí các ĐẾ GIANG đang trên bàn — board vẽ VÒNG CẢNH BÁO
+     * mờ phủ vùng 3×3 quanh nó (ô kề = vùng nuốt chửng). `alert` khi có
+     * quân địch trong bán kính 2 ô: vòng chuyển đỏ, nhịp nhanh hơn.
+     */
+    chaosGuards?: readonly {
+      c: number;
+      r: number;
+      side: Side;
+      alert: boolean;
+    }[];
   }) => void;
+  /**
+   * v0.10.7: hoạt ảnh THỰC THI khả năng Đế Giang trên canvas hỗn mang
+   * (khói đen/tím sâu/đỏ máu/glitch/bảy điểm sáng; mặt ngửa vàng ấm,
+   * mặt úp đỏ lạnh; không hình đồng xu). phase 'charge' = tụ hỗn mang
+   * quanh Đế Giang; 'impact' = hiệu ứng bùng theo từng khả năng;
+   * 'arrive' = quân hồi sinh trồi lên từ vũng khói sau khi đồng bộ.
+   */
+  playChaosExecution: (
+    plan: ChaosFxPlan,
+    phase: 'charge' | 'impact' | 'arrive',
+  ) => void;
+  /** v0.10.7: bị động nuốt chửng kề bên — vòi khói kéo nạn nhân vào Đế Giang. */
+  playChaosSwallow: (
+    at: { c: number; r: number },
+    legendAt?: { c: number; r: number },
+  ) => void;
   /**
    * v0.10.6: phun lửa Rồng mẫu B trên canvas phủ bàn — cụm nhiều lưỡi
    * lửa nhỏ quanh lõi + than hồng chân ô, bùng THEO HÀNG quét vùng
@@ -356,16 +384,29 @@ export interface BoardView {
       label: string;
     }[],
   ) => void;
-  /** v0.10.5: quân bị ném bay từ ô xuất phát tới ô đáp (ghost cố định theo viewport). */
+  /**
+   * v0.10.5: quân bị ném bay từ ô xuất phát tới ô đáp (ghost cố định theo
+   * viewport). v0.10.7: kèm VÒI KHÓI từ Đế Giang quấn quân quăng đi và
+   * hiệu ứng đáp đúng nguyên nhân (sông/cháy/kề Đế Giang/sống).
+   */
   animateChaosThrow: (
     from: { c: number; r: number },
     to: { c: number; r: number },
     died: boolean,
+    opts?: {
+      source?: { c: number; r: number };
+      face?: 'heads' | 'tails';
+      cause?: 'swallow' | 'drown' | 'burn';
+    },
   ) => Promise<void>;
   /** v0.10.5: quân hồi sinh/quân đáp sống sót hiện lên sau khi đồng bộ state mới. */
   flashChaosArrivals: (cells: readonly { c: number; r: number }[]) => void;
-  /** v0.10.5: dọn class/ghost trình diễn thực hiện (highlight hậu quả vẫn giữ). */
-  clearChaosExecution: () => void;
+  /**
+   * v0.10.5: dọn class/ghost trình diễn thực hiện (highlight hậu quả vẫn
+   * giữ). v0.10.7: keepFx=true khi đồng bộ state giữa giai đoạn 2 để
+   * canvas hỗn mang chạy nốt đuôi hiệu ứng + quân hồi sinh trồi lên.
+   */
+  clearChaosExecution: (keepFx?: boolean) => void;
   /**
    * v0.8.0: xem trước khu rừng 3×3 sẽ tạo khi rê chuột/focus lên một ô tâm
    * rừng ứng viên lúc triệu hồi Ngưu Lộc (class 'forestprev' — xanh lá).
@@ -1293,12 +1334,742 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     }
   }
 
+  // ===== v0.10.7: canvas HỖN MANG — thực thi khả năng Đế Giang =====
+  // Một canvas phủ bàn riêng (trên canvas lửa), một rAF dùng chung, chỉ
+  // chạy trong lúc trình diễn. Ngôn ngữ hình ảnh cùng họ Giáng Lâm Hỗn
+  // Mang: khói đen, tím sâu, đỏ máu, glitch xé hình, bảy điểm sáng chớp
+  // tắt. Mặt ngửa nhuộm vàng ấm, mặt úp đỏ lạnh. Không hình đồng xu.
+  interface ChaosFxRun {
+    plan: ChaosFxPlan | null;
+    phase: 'charge' | 'impact' | 'arrive' | 'swallow' | 'landing';
+    start: number;
+    dur: number;
+    swallowAt?: { c: number; r: number };
+    swallowLegend?: { c: number; r: number };
+    landing?: {
+      at: { c: number; r: number };
+      died: boolean;
+      cause?: 'swallow' | 'drown' | 'burn';
+      face: 'heads' | 'tails';
+    };
+  }
+  let chaosCanvas: HTMLCanvasElement | null = null;
+  let chaosCtx: CanvasRenderingContext2D | null = null;
+  let chaosRaf = 0;
+  let chaosRun: ChaosFxRun | null = null;
+  let chaosTentacle: {
+    from: { c: number; r: number };
+    to: { c: number; r: number };
+    source: { c: number; r: number };
+    face: 'heads' | 'tails';
+    start: number;
+    dur: number;
+  } | null = null;
+  let chaosStaticTimer: ReturnType<typeof setTimeout> | undefined;
+
+  interface ChaosPalette {
+    core: string;
+    mid: string;
+    smoke: string;
+    glow: string;
+  }
+  function chaosPalette(face: 'heads' | 'tails'): ChaosPalette {
+    return face === 'heads'
+      ? {
+          core: '255,222,150',
+          mid: '255,150,60',
+          smoke: '86,52,110',
+          glow: '255,190,90',
+        }
+      : {
+          core: '255,140,140',
+          mid: '205,45,65',
+          smoke: '52,22,66',
+          glow: '255,80,95',
+        };
+  }
+
+  function ensureChaosCanvas(): CanvasRenderingContext2D | null {
+    if (!chaosCanvas) {
+      chaosCanvas = document.createElement('canvas');
+      chaosCanvas.className = 'chaosfx';
+      chaosCanvas.setAttribute('aria-hidden', 'true');
+      board.appendChild(chaosCanvas);
+      try {
+        chaosCtx = chaosCanvas.getContext('2d');
+      } catch {
+        chaosCtx = null; // môi trường không có canvas 2d (test)
+      }
+    }
+    return chaosCtx;
+  }
+
+  function sizeChaosCanvas(): { w: number; h: number } | null {
+    if (!chaosCanvas || !chaosCtx) return null;
+    const w = board.clientWidth;
+    const h = board.clientHeight;
+    if (w <= 0 || h <= 0) return null;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    const pw = Math.round(w * dpr);
+    const ph = Math.round(h * dpr);
+    if (chaosCanvas.width !== pw || chaosCanvas.height !== ph) {
+      chaosCanvas.width = pw;
+      chaosCanvas.height = ph;
+    }
+    chaosCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { w, h };
+  }
+
+  function cellCenter(
+    c: number,
+    r: number,
+  ): { x: number; y: number; baseY: number; w: number; h: number } | null {
+    const g = cellGeom(c, r);
+    if (!g) return null;
+    return {
+      x: g.x + g.w / 2,
+      y: g.y + g.h * 0.46,
+      baseY: g.y + g.h * 0.84,
+      w: g.w,
+      h: g.h,
+    };
+  }
+
+  /** Khói đen trào lên từ chân ô: các bóng radial chồng nhau, uốn theo gió loạn. */
+  function drawChaosSmoke(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    baseY: number,
+    cellW: number,
+    intensity: number,
+    t: number,
+    seed: number,
+    pal: ChaosPalette,
+    rise = 1.15,
+  ): void {
+    if (intensity <= 0.01) return;
+    for (let i = 0; i < 9; i++) {
+      const speed = 0.00035 + fxRand(seed, i + 10) * 0.0004;
+      const age = (t * speed + fxRand(seed, i + 30)) % 1;
+      const sway =
+        Math.sin(t * 0.006 + seed + i * 2.4) * cellW * 0.16 * age +
+        (fxRand(seed, i + 50) - 0.5) * cellW * 0.55;
+      const px = cx + sway;
+      const py = baseY - age * cellW * rise;
+      const rad = cellW * (0.2 + age * 0.34) * (0.7 + fxRand(seed, i + 70) * 0.6);
+      const alpha = Math.sin(Math.PI * age) * 0.5 * intensity;
+      const grad = ctx.createRadialGradient(px, py, 0, px, py, rad);
+      grad.addColorStop(0, `rgba(12,6,22,${alpha})`);
+      grad.addColorStop(0.55, `rgba(${pal.smoke},${alpha * 0.75})`);
+      grad.addColorStop(1, `rgba(${pal.smoke},0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(px, py, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Lõi sáng hỗn mang ở chân khói.
+    ctx.globalCompositeOperation = 'lighter';
+    const core = ctx.createRadialGradient(cx, baseY, 0, cx, baseY, cellW * 0.5);
+    core.addColorStop(0, `rgba(${pal.mid},${0.4 * intensity})`);
+    core.addColorStop(1, `rgba(${pal.mid},0)`);
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY, cellW * 0.5, cellW * 0.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /** Bảy điểm sáng (bảy khiếu) quanh thân Đế Giang. */
+  function drawSevenLights(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    cellW: number,
+    t: number,
+    pal: ChaosPalette,
+    mode: 'flicker' | 'bright' | 'extinguish',
+    age: number,
+  ): void {
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 7; i++) {
+      const f = i / 6;
+      const ang = Math.PI * (0.12 + f * 0.76);
+      const px = cx + Math.cos(ang) * cellW * 0.52;
+      const py = cy - Math.sin(ang) * cellW * 0.62 + cellW * 0.08;
+      let alpha: number;
+      if (mode === 'bright') {
+        alpha = 0.75 + 0.25 * Math.sin(t * 0.02 + i * 1.7);
+      } else if (mode === 'extinguish') {
+        alpha = age < i * 95 ? 0.85 : Math.max(0, 0.85 - (age - i * 95) / 160);
+      } else {
+        const flick = Math.sin(t * 0.013 + i * 2.63) * Math.sin(t * 0.0047 + i);
+        alpha = flick > 0.25 ? 0.85 : 0.14;
+      }
+      if (alpha <= 0.02) continue;
+      const rad = cellW * (mode === 'bright' ? 0.085 : 0.065);
+      const grad = ctx.createRadialGradient(px, py, 0, px, py, rad * 2.6);
+      grad.addColorStop(0, `rgba(${pal.core},${alpha})`);
+      grad.addColorStop(0.4, `rgba(${pal.glow},${alpha * 0.55})`);
+      grad.addColorStop(1, `rgba(${pal.glow},0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(px, py, rad * 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(255,250,235,${alpha})`;
+      ctx.beginPath();
+      ctx.arc(px, py, rad * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /** Glitch xé hình: lát ngang lệch đỏ/tím quanh Đế Giang, chớp theo nhịp loạn. */
+  function drawChaosGlitch(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    cellW: number,
+    t: number,
+    seed: number,
+  ): void {
+    const slot = Math.floor(t / 110);
+    if (fxRand(seed, slot % 997) < 0.45) return;
+    for (let i = 0; i < 4; i++) {
+      const y = cy - cellW * 0.75 + fxRand(seed + slot, i) * cellW * 1.3;
+      const w = cellW * (0.7 + fxRand(seed + slot, i + 20) * 0.9);
+      const off = (fxRand(seed + slot, i + 40) - 0.5) * cellW * 0.34;
+      const h = 2 + fxRand(seed + slot, i + 60) * 5;
+      ctx.fillStyle = `rgba(255,60,90,${0.32})`;
+      ctx.fillRect(cx - w / 2 + off, y, w, h);
+      ctx.fillStyle = `rgba(150,90,255,${0.3})`;
+      ctx.fillRect(cx - w / 2 - off, y + h + 1, w * 0.82, h * 0.7);
+    }
+  }
+
+  function drawChaosRing(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    baseY: number,
+    cellW: number,
+    p: number,
+    rgb: string,
+    maxScale = 1.7,
+  ): void {
+    if (p < 0 || p > 1) return;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = `rgba(${rgb},${(1 - p) * 0.9})`;
+    ctx.lineWidth = 2.5 + (1 - p) * 2;
+    ctx.beginPath();
+    ctx.ellipse(
+      cx,
+      baseY,
+      cellW * (0.3 + p * maxScale * 0.5),
+      cellW * (0.12 + p * maxScale * 0.2),
+      0,
+      0,
+      Math.PI * 2,
+    );
+    ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /** Cột sáng hỗn mang đổ từ trên xuống một ô + hạt rơi. */
+  function drawChaosBeam(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    baseY: number,
+    cellW: number,
+    intensity: number,
+    t: number,
+    seed: number,
+    pal: ChaosPalette,
+  ): void {
+    if (intensity <= 0.01) return;
+    const topY = baseY - cellW * 3.4;
+    ctx.globalCompositeOperation = 'lighter';
+    const grad = ctx.createLinearGradient(0, topY, 0, baseY);
+    grad.addColorStop(0, `rgba(${pal.glow},0)`);
+    grad.addColorStop(0.55, `rgba(${pal.mid},${0.34 * intensity})`);
+    grad.addColorStop(1, `rgba(${pal.core},${0.62 * intensity})`);
+    ctx.fillStyle = grad;
+    const halfW = cellW * 0.34;
+    ctx.beginPath();
+    ctx.moveTo(cx - halfW * 0.55, topY);
+    ctx.lineTo(cx + halfW * 0.55, topY);
+    ctx.lineTo(cx + halfW, baseY);
+    ctx.lineTo(cx - halfW, baseY);
+    ctx.closePath();
+    ctx.fill();
+    for (let i = 0; i < 16; i++) {
+      const speed = 0.0011 + fxRand(seed, i + 5) * 0.0012;
+      const age = (t * speed + fxRand(seed, i + 25)) % 1;
+      const px = cx + (fxRand(seed, i + 45) - 0.5) * cellW * 0.55;
+      const py = topY + age * (baseY - topY);
+      ctx.fillStyle = `rgba(${pal.core},${(1 - age * 0.4) * 0.9 * intensity})`;
+      ctx.beginPath();
+      ctx.arc(px, py, 1.4 + fxRand(seed, i + 65) * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function drawChaosFloatText(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    y: number,
+    cellW: number,
+    text: string,
+    p: number,
+    rgb: string,
+  ): void {
+    if (p < 0 || p > 1) return;
+    const alpha = p < 0.15 ? p / 0.15 : p > 0.75 ? (1 - p) / 0.25 : 1;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.font = `900 ${Math.round(cellW * 0.52)}px Montserrat, system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.shadowColor = `rgba(${rgb},0.95)`;
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = `rgba(255,246,224,${alpha})`;
+    ctx.fillText(text, cx, y - p * cellW * 0.85);
+    ctx.restore();
+  }
+
+  /** Vòi khói từ Đế Giang quấn tới điểm đích (quân bị ném / nạn nhân nuốt). */
+  function drawChaosTentacle(
+    ctx: CanvasRenderingContext2D,
+    sx: number,
+    sy: number,
+    tx: number,
+    ty: number,
+    lift: number,
+    cellW: number,
+    t: number,
+    pal: ChaosPalette,
+    alpha = 1,
+  ): void {
+    const mx = (sx + tx) / 2;
+    const my = Math.min(sy, ty) - lift;
+    for (const [width, style] of [
+      [cellW * 0.38, `rgba(16,8,28,${0.62 * alpha})`],
+      [cellW * 0.22, `rgba(${pal.smoke},${0.88 * alpha})`],
+      [cellW * 0.1, `rgba(${pal.mid},${0.95 * alpha})`],
+    ] as [number, string][]) {
+      ctx.strokeStyle = style;
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(
+        mx + Math.sin(t * 0.01) * cellW * 0.12,
+        my,
+        tx,
+        ty,
+      );
+      ctx.stroke();
+    }
+    // Khói cuộn quanh đầu vòi.
+    drawChaosSmoke(ctx, tx, ty + cellW * 0.3, cellW * 0.8, 0.85 * alpha, t, 77, pal, 0.7);
+  }
+
+  function drawChaosFrame(now: number, staticAge: number | null = null): void {
+    const ctx = ensureChaosCanvas();
+    if (!ctx) return;
+    const size = sizeChaosCanvas();
+    if (!size) return;
+    ctx.clearRect(0, 0, size.w, size.h);
+    const run = chaosRun;
+    const age = run ? (staticAge ?? now - run.start) : 0;
+    const plan = run?.plan ?? null;
+    const face = plan?.face ?? run?.landing?.face ?? 'tails';
+    const pal = chaosPalette(face);
+    const legend = plan?.legendAt ? cellCenter(plan.legendAt.c, plan.legendAt.r) : null;
+
+    // Vòi khói ném quân chạy song song ghost (720ms).
+    if (chaosTentacle) {
+      const tt = chaosTentacle;
+      const p = Math.min(1, Math.max(0, (now - tt.start) / tt.dur));
+      const src = cellCenter(tt.source.c, tt.source.r);
+      const from = cellCenter(tt.from.c, tt.from.r);
+      const to = cellCenter(tt.to.c, tt.to.r);
+      if (src && from && to) {
+        // Điểm quân đang bay: nội suy cung giống ghost (đỉnh giữa chặng).
+        const gx = from.x + (to.x - from.x) * p;
+        const gy =
+          from.y + (to.y - from.y) * p - Math.sin(Math.PI * p) * from.w * 1.5;
+        drawChaosTentacle(
+          ctx,
+          src.x,
+          src.y,
+          gx,
+          gy,
+          from.w * 0.9,
+          from.w,
+          now,
+          chaosPalette(tt.face),
+          p > 0.9 ? (1 - p) / 0.1 : 1,
+        );
+        if (legend) drawSevenLights(ctx, src.x, src.y, src.w, now, pal, 'flicker', age);
+      }
+    }
+
+    if (!run || age < 0 || age > run.dur) return;
+    const p = age / run.dur;
+    const env = Math.sin(Math.PI * Math.min(1, p * 1.08));
+
+    if (run.phase === 'swallow' && run.swallowAt) {
+      const victim = cellCenter(run.swallowAt.c, run.swallowAt.r);
+      const src = run.swallowLegend
+        ? cellCenter(run.swallowLegend.c, run.swallowLegend.r)
+        : null;
+      if (victim) {
+        if (src) {
+          drawChaosTentacle(
+            ctx,
+            src.x,
+            src.y,
+            victim.x,
+            victim.y,
+            victim.w * 0.55,
+            victim.w,
+            now,
+            pal,
+            env,
+          );
+          drawSevenLights(ctx, src.x, src.y, src.w, now, pal, 'flicker', age);
+        }
+        drawChaosSmoke(ctx, victim.x, victim.baseY, victim.w, env, now, 31, pal, 1.3);
+        drawChaosRing(ctx, victim.x, victim.baseY, victim.w, p, pal.mid);
+      }
+      return;
+    }
+
+    if (run.phase === 'landing' && run.landing) {
+      const at = cellCenter(run.landing.at.c, run.landing.at.r);
+      if (!at) return;
+      drawChaosRing(ctx, at.x, at.baseY, at.w, p, pal.mid, 2);
+      if (run.landing.died && run.landing.cause === 'burn') {
+        drawFlameCluster(ctx, at.x, at.baseY, at.w, env, now, 53, 7, 1.05);
+      } else if (run.landing.died && run.landing.cause === 'drown') {
+        // Vòng nước sẫm lan ra + bọt khí chìm.
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 3; i++) {
+          const rp = (p + i / 3) % 1;
+          ctx.strokeStyle = `rgba(110,190,255,${(1 - rp) * 0.75})`;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.ellipse(at.x, at.baseY, at.w * (0.18 + rp * 0.5), at.w * (0.07 + rp * 0.2), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        drawChaosSmoke(ctx, at.x, at.baseY, at.w, env * 0.6, now, 59, pal, 0.6);
+      } else if (run.landing.died) {
+        drawChaosSmoke(ctx, at.x, at.baseY, at.w, env, now, 61, pal, 1.25);
+      } else {
+        drawChaosSmoke(ctx, at.x, at.baseY, at.w, env * 0.55, now, 67, pal, 0.7);
+      }
+      return;
+    }
+
+    if (!plan) return;
+
+    if (run.phase === 'charge') {
+      if (legend) {
+        drawChaosSmoke(ctx, legend.x, legend.baseY, legend.w, 0.35 + p * 0.75, now, 13, pal, 1.35);
+        drawSevenLights(ctx, legend.x, legend.y, legend.w, now, pal, 'flicker', age);
+        drawChaosGlitch(ctx, legend.x, legend.y, legend.w, now, 17);
+        drawChaosRing(ctx, legend.x, legend.baseY, legend.w, 1 - p, pal.glow, 1.5);
+      }
+      return;
+    }
+
+    if (run.phase === 'arrive') {
+      // Quân hồi sinh trồi lên từ vũng khói đen.
+      for (const [i, pos] of plan.revived.entries()) {
+        const cell = cellCenter(pos.c, pos.r);
+        if (!cell) continue;
+        const local = Math.max(0, Math.min(1, (age - i * 130) / (run.dur - i * 130)));
+        const lenv = Math.sin(Math.PI * Math.min(1, local * 1.05));
+        ctx.fillStyle = `rgba(10,5,20,${0.55 * lenv})`;
+        ctx.beginPath();
+        ctx.ellipse(cell.x, cell.baseY, cell.w * 0.46, cell.w * 0.17, 0, 0, Math.PI * 2);
+        ctx.fill();
+        drawChaosSmoke(ctx, cell.x, cell.baseY, cell.w, lenv, now, 41 + i * 7, pal, 1.25);
+        drawChaosRing(ctx, cell.x, cell.baseY, cell.w, local, pal.glow, 1.4);
+      }
+      if (legend) drawSevenLights(ctx, legend.x, legend.y, legend.w, now, pal, 'flicker', age);
+      return;
+    }
+
+    // phase 'impact' — bùng theo từng hiệu ứng.
+    if (legend) {
+      drawChaosGlitch(ctx, legend.x, legend.y, legend.w, now, 19);
+      if (plan.effect !== 'sinh-tu' || plan.fizzled) {
+        drawSevenLights(ctx, legend.x, legend.y, legend.w, now, pal, 'flicker', age);
+      }
+    }
+    switch (plan.effect) {
+      case 'kho-troi': {
+        if (legend) {
+          const beamEnv = plan.amount > 0 ? env : env * 0.35;
+          drawChaosBeam(ctx, legend.x, legend.baseY, legend.w, beamEnv, now, 23, pal);
+          drawChaosRing(ctx, legend.x, legend.baseY, legend.w, p, pal.glow, 2.1);
+          drawChaosFloatText(
+            ctx,
+            legend.x,
+            legend.y - legend.w * 0.9,
+            legend.w,
+            plan.amount > 0 ? `+${plan.amount}🔮` : '🔮 ĐẦY TRẦN',
+            p,
+            pal.glow,
+          );
+        }
+        break;
+      }
+      case 'nang-luong-dai-loan': {
+        if (legend) {
+          // Sóng điện loạn quét toàn bàn từ Đế Giang.
+          const maxR = Math.hypot(size.w, size.h);
+          const waveR = p * maxR;
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = `rgba(${pal.mid},${(1 - p) * 0.85})`;
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.ellipse(legend.x, legend.baseY, waveR, waveR * 0.42, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = `rgba(${pal.core},${(1 - p) * 0.5})`;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.ellipse(legend.x, legend.baseY, waveR * 0.92, waveR * 0.39, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalCompositeOperation = 'source-over';
+          drawChaosSmoke(ctx, legend.x, legend.baseY, legend.w, env * 0.8, now, 29, pal, 1.2);
+        }
+        for (const pos of plan.sweepPieces) {
+          const cell = cellCenter(pos.c, pos.r);
+          if (!cell || !legend) continue;
+          const dist = Math.hypot(cell.x - legend.x, (cell.baseY - legend.baseY) / 0.42);
+          const hitAt = (dist / Math.hypot(size.w, size.h)) * run.dur;
+          const local = (age - hitAt) / 420;
+          if (local < 0 || local > 1) continue;
+          const lenv = Math.sin(Math.PI * local);
+          if (plan.face === 'heads') {
+            ctx.globalCompositeOperation = 'lighter';
+            const grad = ctx.createRadialGradient(cell.x, cell.y, 0, cell.x, cell.y, cell.w * 0.62);
+            grad.addColorStop(0, `rgba(${pal.core},${0.55 * lenv})`);
+            grad.addColorStop(1, `rgba(${pal.mid},0)`);
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(cell.x, cell.y, cell.w * 0.62, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalCompositeOperation = 'source-over';
+          } else {
+            drawChaosSmoke(ctx, cell.x, cell.baseY, cell.w * 0.85, lenv * 0.9, now, pos.c * 13 + pos.r * 7, pal, 0.95);
+          }
+        }
+        break;
+      }
+      case 'nuot-ke-manh': {
+        for (const [i, pos] of plan.destroyed.entries()) {
+          const cell = cellCenter(pos.c, pos.r);
+          if (!cell) continue;
+          const local = Math.max(0, Math.min(1, (age - i * 95) / (run.dur - i * 95)));
+          const lenv = Math.sin(Math.PI * Math.min(1, local * 1.06));
+          drawChaosSmoke(ctx, cell.x, cell.baseY, cell.w, lenv, now, 37 + i * 11, pal, 1.45);
+          drawChaosRing(ctx, cell.x, cell.baseY, cell.w, local, pal.mid, 1.5);
+        }
+        for (const pos of plan.protectedPieces) {
+          const cell = cellCenter(pos.c, pos.r);
+          if (!cell) continue;
+          ctx.globalCompositeOperation = 'lighter';
+          const grad = ctx.createRadialGradient(cell.x, cell.y, 0, cell.x, cell.y, cell.w * 0.66);
+          grad.addColorStop(0, `rgba(255,226,150,${0.6 * env})`);
+          grad.addColorStop(1, 'rgba(255,200,60,0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(cell.x, cell.y, cell.w * 0.66, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalCompositeOperation = 'source-over';
+          drawChaosRing(ctx, cell.x, cell.baseY, cell.w, p, '255,215,106', 1.35);
+        }
+        if (plan.destroyed.length === 0 && plan.protectedPieces.length === 0 && legend) {
+          drawChaosSmoke(ctx, legend.x, legend.baseY, legend.w, env * 0.7, now, 43, pal, 0.9);
+        }
+        break;
+      }
+      case 'sinh-tu': {
+        if (!legend) break;
+        if (plan.vanished) {
+          drawSevenLights(ctx, legend.x, legend.y, legend.w, now, pal, 'extinguish', age);
+          drawChaosSmoke(ctx, legend.x, legend.baseY, legend.w * 1.25, env, now, 47, pal, 1.6);
+          drawChaosRing(ctx, legend.x, legend.baseY, legend.w, p, pal.mid, 2.2);
+        } else if (plan.fizzled) {
+          drawSevenLights(ctx, legend.x, legend.y, legend.w, now, pal, 'flicker', age);
+          drawChaosRing(ctx, legend.x, legend.baseY, legend.w, p, '255,215,106', 1.6);
+        } else {
+          drawSevenLights(ctx, legend.x, legend.y, legend.w, now, pal, 'bright', age);
+          drawChaosBeam(ctx, legend.x, legend.baseY, legend.w, env * 0.8, now, 51, pal);
+          drawChaosRing(ctx, legend.x, legend.baseY, legend.w, p, pal.glow, 2);
+          drawChaosFloatText(
+            ctx,
+            legend.x,
+            legend.y - legend.w * 0.95,
+            legend.w,
+            `+${plan.amount || 3} LƯỢT`,
+            p,
+            pal.glow,
+          );
+        }
+        break;
+      }
+      case 'hoi-sinh-dai-loan': {
+        for (const [i, pos] of plan.revived.entries()) {
+          const cell = cellCenter(pos.c, pos.r);
+          if (!cell) continue;
+          const local = Math.max(0, Math.min(1, (age - i * 130) / (run.dur - i * 130)));
+          const lenv = Math.sin(Math.PI * Math.min(1, local * 1.05));
+          ctx.fillStyle = `rgba(10,5,20,${0.6 * lenv})`;
+          ctx.beginPath();
+          ctx.ellipse(cell.x, cell.baseY, cell.w * (0.2 + local * 0.28), cell.w * 0.16, 0, 0, Math.PI * 2);
+          ctx.fill();
+          drawChaosSmoke(ctx, cell.x, cell.baseY, cell.w, lenv * 0.85, now, 41 + i * 7, pal, 1.1);
+        }
+        if (plan.revived.length === 0 && legend) {
+          drawChaosSmoke(ctx, legend.x, legend.baseY, legend.w, env * 0.7, now, 43, pal, 0.9);
+        }
+        break;
+      }
+      default:
+        if (legend) {
+          drawChaosSmoke(ctx, legend.x, legend.baseY, legend.w, env, now, 43, pal, 1.2);
+          drawChaosRing(ctx, legend.x, legend.baseY, legend.w, p, pal.mid, 1.8);
+        }
+    }
+    // Nuốt chửng phát sinh kèm hành động: khói trào tại ô nạn nhân.
+    for (const s of plan.swallows) {
+      const cell = cellCenter(s.at.c, s.at.r);
+      if (cell) drawChaosSmoke(ctx, cell.x, cell.baseY, cell.w, env, now, 71, pal, 1.3);
+    }
+  }
+
+  function chaosLoop(now: number): void {
+    chaosRaf = 0;
+    const runActive = chaosRun !== null && now - chaosRun.start <= chaosRun.dur;
+    const tentActive =
+      chaosTentacle !== null && now - chaosTentacle.start <= chaosTentacle.dur;
+    if (!runActive) chaosRun = null;
+    if (!tentActive) chaosTentacle = null;
+    drawChaosFrame(now);
+    if (chaosRun || chaosTentacle) ensureChaosLoop();
+  }
+
+  function ensureChaosLoop(): void {
+    if (chaosRaf || prefersReduced()) return;
+    if (typeof requestAnimationFrame !== 'function') {
+      drawChaosFrame(performance.now());
+      return;
+    }
+    chaosRaf = requestAnimationFrame(chaosLoop);
+  }
+
+  function startChaosRun(run: ChaosFxRun): void {
+    if (!ensureChaosCanvas()) return;
+    chaosRun = run;
+    if (prefersReduced()) {
+      // Khung tĩnh giữa hiệu ứng, không chuyển động; tự dọn sau ~1s.
+      drawChaosFrame(run.start, Math.round(run.dur * 0.55));
+      if (chaosStaticTimer) clearTimeout(chaosStaticTimer);
+      chaosStaticTimer = setTimeout(() => {
+        chaosRun = null;
+        drawChaosFrame(performance.now());
+      }, 1000);
+    } else {
+      ensureChaosLoop();
+    }
+  }
+
+  function playChaosExecutionImpl(
+    plan: ChaosFxPlan,
+    phase: 'charge' | 'impact' | 'arrive',
+  ): void {
+    // Token phe chủ sáng lên/tối sầm theo sóng năng lượng; Đế Giang phình
+    // sáng khi Sinh tử mặt ngửa. Class dọn ở clearChaosExecution.
+    if (phase === 'impact' && plan.effect === 'nang-luong-dai-loan') {
+      for (const pos of plan.sweepPieces) {
+        const tok = cells[pos.r]?.[pos.c]?.querySelector(
+          ':scope > .tok',
+        ) as HTMLElement | null;
+        tok?.classList.add(
+          plan.face === 'heads' ? 'chaos-charged' : 'chaos-drained',
+        );
+      }
+    }
+    if (
+      phase === 'impact' &&
+      plan.effect === 'sinh-tu' &&
+      !plan.vanished &&
+      !plan.fizzled &&
+      plan.legendAt
+    ) {
+      const tok = cells[plan.legendAt.r]?.[plan.legendAt.c]?.querySelector(
+        ':scope > .tok',
+      ) as HTMLElement | null;
+      tok?.classList.add('chaos-swell');
+    }
+    startChaosRun({
+      plan,
+      phase,
+      start: performance.now(),
+      dur: phase === 'charge' ? 620 : phase === 'arrive' ? 900 : 980,
+    });
+  }
+
+  function playChaosSwallowImpl(
+    at: { c: number; r: number },
+    legendAt?: { c: number; r: number },
+  ): void {
+    startChaosRun({
+      plan: null,
+      phase: 'swallow',
+      start: performance.now(),
+      dur: 950,
+      swallowAt: at,
+      swallowLegend: legendAt,
+    });
+  }
+
+  function playChaosLanding(
+    at: { c: number; r: number },
+    died: boolean,
+    cause: 'swallow' | 'drown' | 'burn' | undefined,
+    face: 'heads' | 'tails',
+  ): void {
+    startChaosRun({
+      plan: null,
+      phase: 'landing',
+      start: performance.now(),
+      dur: 900,
+      landing: { at, died, cause, face },
+    });
+  }
+
+  function stopChaosFx(): void {
+    chaosRun = null;
+    chaosTentacle = null;
+    if (chaosStaticTimer) clearTimeout(chaosStaticTimer);
+    if (chaosCanvas && chaosCtx) {
+      const size = sizeChaosCanvas();
+      if (size) chaosCtx.clearRect(0, 0, size.w, size.h);
+    }
+  }
+
   function resetFieldEffectTrackingImpl(): void {
     prevForestKeys = null;
     forestGrowAt.clear();
     burstCells = [];
     burstVictims = [];
     if (fireStaticTimer) clearTimeout(fireStaticTimer);
+    stopChaosFx();
     if (fireCanvas && fireCtx) {
       const size = sizeFireCanvas();
       if (size) fireCtx.clearRect(0, 0, size.w, size.h);
@@ -1318,9 +2089,15 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       b: { c: number; r: number };
     }[];
     turtles?: readonly { c: number; r: number; side: Side }[];
+    chaosGuards?: readonly {
+      c: number;
+      r: number;
+      side: Side;
+      alert: boolean;
+    }[];
   }): void {
     board
-      .querySelectorAll('.fireov,.floodov,.auraov,.forestov,.burrowov,.turtledome')
+      .querySelectorAll('.fireov,.floodov,.auraov,.forestov,.burrowov,.turtledome,.chaosguard')
       .forEach((el) => el.remove());
     // v0.10.6: phát hiện ô RỪNG TẠO mới xuất hiện so với lần sync trước
     // (lần sync đầu / sau reset thì prevForestKeys null → không mọc).
@@ -1434,6 +2211,24 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
         dome.appendChild(layer);
       }
       cell.appendChild(dome);
+    }
+    // v0.10.7: VÒNG CẢNH BÁO quanh Đế Giang — phủ 3×3 (vùng nuốt chửng
+    // kề bên), mờ tím khi yên, đỏ nhịp nhanh khi quân địch vào bán kính 2.
+    for (const g of effects.chaosGuards ?? []) {
+      const cell = cells[g.r]?.[g.c];
+      if (!cell) continue;
+      const ov = document.createElement('div');
+      ov.className = `chaosguard ${g.side}${g.alert ? ' alert' : ''}`;
+      ov.style.setProperty('--ph', String(fxPhase(g.c, g.r)));
+      ov.title =
+        'Vùng nuốt chửng của Đế Giang — quân đứng kề nó bị nuốt chửng ngay (trừ quân bảo vệ tuyệt đối)';
+      for (const cls of ['guard-fill', 'guard-ring']) {
+        const layer = document.createElement('i');
+        layer.className = cls;
+        layer.setAttribute('aria-hidden', 'true');
+        ov.appendChild(layer);
+      }
+      cell.appendChild(ov);
     }
     // v0.10.6: ô cháy kéo dài — bỏ emoji 🔥, lửa nhỏ âm ỉ vẽ trên canvas
     // dùng chung (syncBurningFx bên dưới); overlay chỉ còn phủ cam + số
@@ -2219,10 +3014,11 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     label: string;
   };
 
-  function clearChaosExecutionImpl(): void {
+  function clearChaosExecutionImpl(keepFx = false): void {
+    if (!keepFx) stopChaosFx();
     board
       .querySelectorAll(
-        '.tok.chaos-exec-source,.tok.chaos-exec-target,.tok.chaos-exec-protected,.tok.chaos-exec-dissolve,.tok.chaos-exec-arrive',
+        '.tok.chaos-exec-source,.tok.chaos-exec-target,.tok.chaos-exec-protected,.tok.chaos-exec-dissolve,.tok.chaos-exec-arrive,.tok.chaos-charged,.tok.chaos-drained,.tok.chaos-swell',
       )
       .forEach((tok) =>
         tok.classList.remove(
@@ -2231,6 +3027,9 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
           'chaos-exec-protected',
           'chaos-exec-dissolve',
           'chaos-exec-arrive',
+          'chaos-charged',
+          'chaos-drained',
+          'chaos-swell',
         ),
       );
     board.querySelectorAll('.chaos-exec-ring').forEach((el) => el.remove());
@@ -2284,6 +3083,11 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     from: { c: number; r: number },
     to: { c: number; r: number },
     died: boolean,
+    opts?: {
+      source?: { c: number; r: number };
+      face?: 'heads' | 'tails';
+      cause?: 'swallow' | 'drown' | 'burn';
+    },
   ): Promise<void> {
     const fromCell = cells[from.r]?.[from.c];
     const toCell = cells[to.r]?.[to.c];
@@ -2311,6 +3115,18 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     ghost.style.top = `${fromRect.top + fromRect.height / 2}px`;
     document.body.appendChild(ghost);
     tok.style.visibility = 'hidden';
+    // v0.10.7: vòi khói từ Đế Giang quấn quân trong lúc bay.
+    if (opts?.source && ensureChaosCanvas()) {
+      chaosTentacle = {
+        from,
+        to,
+        source: opts.source,
+        face: opts.face ?? 'tails',
+        start: performance.now(),
+        dur: 720,
+      };
+      ensureChaosLoop();
+    }
     const dx = toRect.left + toRect.width / 2 - (fromRect.left + fromRect.width / 2);
     const dy = toRect.top + toRect.height / 2 - (fromRect.top + fromRect.height / 2);
     try {
@@ -2339,6 +3155,9 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     } finally {
       ghost.remove();
       tok.style.visibility = '';
+      chaosTentacle = null;
+      // v0.10.7: sóng xung kích + hiệu ứng đáp đúng nguyên nhân.
+      playChaosLanding(to, died, opts?.cause, opts?.face ?? 'tails');
     }
   }
 
@@ -2383,6 +3202,8 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     clearChaosHighlights: clearChaosHighlightsImpl,
     markChaosExecution: markChaosExecutionImpl,
     impactChaosExecution: impactChaosExecutionImpl,
+    playChaosExecution: playChaosExecutionImpl,
+    playChaosSwallow: playChaosSwallowImpl,
     animateChaosThrow: animateChaosThrowImpl,
     flashChaosArrivals: flashChaosArrivalsImpl,
     clearChaosExecution: clearChaosExecutionImpl,

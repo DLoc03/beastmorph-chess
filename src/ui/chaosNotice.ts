@@ -429,3 +429,99 @@ export function chaosEventLogText(ev: ChaosEvent): string {
   const notice = chaosEventNotice(ev);
   return `${notice.title}: ${notice.lines.join(' ')}`;
 }
+
+/**
+ * v0.10.7 — KẾ HOẠCH TRÌNH DIỄN giai đoạn THỰC THI của một lần phân giải
+ * Đế Giang, suy thuần từ ChaosEvent (engine không đổi). board.ts vẽ theo
+ * kế hoạch này trên canvas hỗn mang; game.ts lo cột sáng xuống thanh tài
+ * nguyên. Mặt ngửa = vàng ấm, mặt úp = đỏ lạnh (board tự nhuộm theo
+ * `face`). Tuyệt đối không hình đồng xu ở bất kỳ đâu.
+ */
+export interface ChaosFxPlan {
+  effect: string;
+  face: 'heads' | 'tails';
+  /** Phe chủ Đế Giang. */
+  side: Side;
+  /** Phe hưởng lợi/chịu hại chính của hiệu ứng. */
+  targetSide: Side;
+  legendAt?: Pos;
+  fizzled: boolean;
+  /** Kho trời: số 🔮 thực nhận (0 khi chạm trần) + số dự định. */
+  amount: number;
+  requestedAmount: number;
+  /** Năng lượng đại loạn: ⚡ trước → sau của phe chủ. */
+  resourceBefore: number;
+  resourceAfter: number;
+  /** Nuốt kẻ mạnh: ô quân bị nuốt / ô quân bảo vệ tuyệt đối sống sót. */
+  destroyed: Pos[];
+  protectedPieces: Pos[];
+  /** Sinh tử: tan biến hay +lượt (amount = số lượt cộng). */
+  vanished: boolean;
+  /** Ném kẻ mạnh nhất. */
+  thrown: {
+    from: Pos;
+    to: Pos;
+    died: boolean;
+    cause?: 'swallow' | 'drown' | 'burn';
+  } | null;
+  /** Hồi sinh đại loạn: ô quân trồi lên. */
+  revived: Pos[];
+  /** Năng lượng đại loạn: vị trí quân thường phe chủ trước hành động (sóng quét). */
+  sweepPieces: Pos[];
+  /** Nuốt chửng kề bên phát sinh kèm cùng hành động. */
+  swallows: { at: Pos; legendAt?: Pos }[];
+}
+
+export function chaosExecutionPlan(
+  events: readonly ChaosEvent[],
+  ownerNormalPieces: readonly Pos[] = [],
+): ChaosFxPlan | null {
+  const flip = events.find((e) => e.kind === 'flip');
+  if (!flip || flip.kind !== 'flip') return null;
+  const d = flip.detail;
+  const foe: Side = flip.side === 'm' ? 'o' : 'm';
+  return {
+    effect: flip.effect,
+    face: flip.face,
+    side: flip.side,
+    targetSide:
+      d.targetSide ??
+      (flip.effect === 'nang-luong-dai-loan' || flip.effect === 'sinh-tu'
+        ? flip.side
+        : flip.face === 'heads'
+          ? flip.side
+          : foe),
+    legendAt: flip.legendAt,
+    fizzled: flip.fizzled,
+    amount: d.amount ?? 0,
+    requestedAmount: d.requestedAmount ?? 12,
+    resourceBefore: d.resourceBefore ?? 0,
+    resourceAfter: d.resourceAfter ?? d.resourceBefore ?? 0,
+    destroyed: (d.destroyed ?? []).map((p) => ({ c: p.c, r: p.r })),
+    protectedPieces: (d.protectedPieces ?? []).map((p) => ({
+      c: p.c,
+      r: p.r,
+    })),
+    vanished: d.vanished ?? false,
+    thrown: d.thrown
+      ? {
+          from: { ...d.thrown.from },
+          to: { ...d.thrown.to },
+          died: d.thrown.died,
+          cause: d.thrown.cause,
+        }
+      : null,
+    revived: (d.revived ?? []).map((p) => ({ c: p.c, r: p.r })),
+    sweepPieces:
+      flip.effect === 'nang-luong-dai-loan'
+        ? ownerNormalPieces.map((p) => ({ c: p.c, r: p.r }))
+        : [],
+    swallows: events
+      .filter((e) => e.kind === 'swallow')
+      .map((e) =>
+        e.kind === 'swallow'
+          ? { at: { ...e.at }, legendAt: e.legendAt }
+          : { at: { c: 0, r: 0 } },
+      ),
+  };
+}

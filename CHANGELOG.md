@@ -2,6 +2,25 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.10.7] — 2026-12-15
+
+**Hoạt ảnh thực thi khả năng Đế Giang + Thần Thoại chơi online:**
+
+1. **Đế Giang (Hỗn Độn):** giai đoạn thực thi nay có hoạt ảnh riêng cho
+   từng khả năng theo mẫu demo đã duyệt — khói đen, tím sâu, đỏ máu,
+   glitch xé hình và bảy điểm sáng chớp tắt; mặt ngửa thiên vàng ấm, mặt
+   úp thiên đỏ lạnh. Quân bị tác động, quân được bảo vệ tuyệt đối, thanh
+   tài nguyên và ô đáp đều hiện rõ chuyện gì vừa xảy ra. Vòng cảnh báo
+   mờ quanh Đế Giang cho thấy vùng nguy hiểm kề bên, chuyển đỏ khi quân
+   địch tiến gần.
+2. **Thần Thoại online 2 người:** chủ phòng chọn chế độ khi tạo phòng
+   (Cổ điển / Beastmorph / Thần Thoại), khách thấy rõ chế độ của phòng;
+   bàn 11×13, điểm chuyển và Cổ Thần hoạt động online như chơi cùng máy;
+   đánh lại giữ nguyên chế độ, reconnect về đúng ghế.
+
+Cả hai người chơi online đều thấy hiệu ứng; reconnect không phát lại;
+reduced-motion có trạng thái tĩnh. Không đổi luật/cân bằng.
+
 ## [0.10.6] — 2026-12-15
 
 **Cải thiện chất lượng hình ảnh hiệu ứng thần thú (theo mẫu demo Nguyen

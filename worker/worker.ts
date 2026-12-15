@@ -53,10 +53,11 @@ export default {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
     if (url.pathname === '/rooms' && req.method === 'POST') {
-      let mode: 'classic' | 'beastmorph' = 'beastmorph';
+      let mode: 'classic' | 'beastmorph' | 'than-thoai' = 'beastmorph';
       try {
         const body = (await req.json()) as { mode?: string };
         if (body?.mode === 'classic') mode = 'classic';
+        else if (body?.mode === 'than-thoai') mode = 'than-thoai';
       } catch {
         /* body trống/không phải JSON — dùng mode mặc định */
       }
@@ -130,10 +131,11 @@ export class Room {
 
     if (url.pathname === '/create' && req.method === 'POST') {
       if (this.core) return json({ error: 'Phòng đã tồn tại.' }, 409);
-      let mode: 'classic' | 'beastmorph' = 'beastmorph';
+      let mode: 'classic' | 'beastmorph' | 'than-thoai' = 'beastmorph';
       try {
         const body = (await req.json()) as { mode?: string };
         if (body?.mode === 'classic') mode = 'classic';
+        else if (body?.mode === 'than-thoai') mode = 'than-thoai';
       } catch {
         /* mặc định beastmorph */
       }

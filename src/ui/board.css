@@ -1415,3 +1415,72 @@ body.chaos-on #board{border-color:rgba(150,45,60,.8);
   #board .cell .forestov.grow i,#board .cell .forestov.grow .forestlbl{animation:none}
   #board .cell .forestov.grow::after{display:none}
 }
+
+/* ===== v0.10.7: hiệu ứng thực thi Đế Giang ===== */
+/* Canvas hỗn mang phủ bàn, trên canvas lửa Rồng. */
+#board .chaosfx{
+  position:absolute;inset:0;width:100%;height:100%;z-index:9;
+  pointer-events:none;transform:translateZ(calc(var(--cell)*.42));
+}
+/* Vòng cảnh báo vùng nuốt chửng 3×3 quanh Đế Giang: mờ tím khi yên,
+   đỏ nhịp nhanh khi quân địch trong bán kính 2 (alert). */
+#board .cell .chaosguard{
+  position:absolute;left:-100%;top:-100%;width:300%;height:300%;z-index:2;
+  pointer-events:none;transform:translateZ(1px);
+}
+#board .cell .chaosguard i{position:absolute;inset:0;border-radius:50%;pointer-events:none}
+#board .cell .chaosguard .guard-fill{
+  background:radial-gradient(ellipse at 50% 58%,rgba(120,60,190,.13),rgba(70,30,120,.07) 55%,rgba(50,20,90,0) 78%);
+  animation:chaosGuardPulse 2.6s ease-in-out infinite alternate;
+  animation-delay:calc(var(--ph,0)*-2.6s);
+}
+#board .cell .chaosguard .guard-ring{
+  inset:2.5%;border:2px dashed rgba(190,130,255,.42);
+  box-shadow:inset 0 0 22px rgba(140,80,230,.22);
+  animation:chaosGuardPulse 2.6s ease-in-out infinite alternate;
+  animation-delay:calc(var(--ph,0)*-2.6s - 1.3s);
+}
+#board .cell .chaosguard.alert .guard-fill{
+  background:radial-gradient(ellipse at 50% 58%,rgba(220,50,80,.20),rgba(150,25,55,.10) 55%,rgba(110,15,45,0) 78%);
+  animation-duration:.85s;
+}
+#board .cell .chaosguard.alert .guard-ring{
+  border-color:rgba(255,95,120,.85);
+  box-shadow:inset 0 0 26px rgba(230,50,85,.4),0 0 14px rgba(230,50,85,.35);
+  animation-duration:.85s;
+}
+@keyframes chaosGuardPulse{from{opacity:.55}to{opacity:1}}
+/* Quân phe chủ khi sóng năng lượng đại loạn quét qua. */
+#board .tok.chaos-charged{animation:chaosCharged .9s ease-in-out infinite alternate}
+#board .tok.chaos-drained{animation:chaosDrained .9s ease-in-out forwards}
+#board .tok.chaos-swell{animation:chaosSwell .95s cubic-bezier(.2,.9,.3,1.2) forwards;z-index:8}
+@keyframes chaosCharged{from{filter:brightness(1.15)}to{filter:brightness(1.75) drop-shadow(0 0 16px rgba(255,190,90,.95))}}
+@keyframes chaosDrained{from{filter:brightness(1)}to{filter:brightness(.42) saturate(.35)}}
+@keyframes chaosSwell{0%{transform:translateZ(var(--th)) scale(1)}45%{transform:translateZ(var(--th)) scale(1.24);filter:brightness(1.8) drop-shadow(0 0 22px rgba(255,190,90,.95))}100%{transform:translateZ(var(--th)) scale(1.1);filter:brightness(1.35)}}
+/* Cột sáng Kho trời đổ xuống thanh tài nguyên + số bay lên (game.ts). */
+.chaos-resource-beam{
+  position:fixed;z-index:47;pointer-events:none;width:34px;
+  transform:translateX(-50%);border-radius:0 0 18px 18px;
+  background:linear-gradient(to bottom,rgba(255,190,90,0),rgba(255,150,60,.34) 55%,rgba(255,222,150,.75));
+  filter:blur(1px);animation:chaosBeamIn .95s ease-out forwards;
+}
+.chaos-resource-beam.tails{
+  background:linear-gradient(to bottom,rgba(255,80,95,0),rgba(205,45,65,.36) 55%,rgba(255,140,140,.78));
+}
+@keyframes chaosBeamIn{0%{opacity:0}18%{opacity:1}72%{opacity:1}100%{opacity:0}}
+.chaos-resource-float{
+  position:fixed;z-index:48;pointer-events:none;transform:translate(-50%,0);
+  font-weight:900;font-size:24px;color:#fff6e0;white-space:nowrap;
+  text-shadow:0 0 14px rgba(255,190,90,.95),0 2px 6px rgba(0,0,0,.7);
+  animation:chaosFloatUp 1.15s ease-out forwards;
+}
+.chaos-resource-float.tails{text-shadow:0 0 14px rgba(255,80,95,.95),0 2px 6px rgba(0,0,0,.7)}
+@keyframes chaosFloatUp{0%{opacity:0;transform:translate(-50%,8px)}16%{opacity:1}72%{opacity:1}100%{opacity:0;transform:translate(-50%,-44px)}}
+@media(prefers-reduced-motion:reduce){
+  #board .cell .chaosguard .guard-fill,#board .cell .chaosguard .guard-ring,
+  #board .tok.chaos-charged,#board .tok.chaos-drained,#board .tok.chaos-swell{
+    animation:none;
+  }
+  .chaos-resource-beam{display:none}
+  .chaos-resource-float{animation:none;opacity:1}
+}
