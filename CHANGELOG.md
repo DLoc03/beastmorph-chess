@@ -2,6 +2,40 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.11.0] — 2026-12-15
+
+**Thêm mức máy Cao thủ, máy tìm kiếm sâu hơn:**
+
+1. **Bốn mức máy Dễ / Vừa / Khó / Cao thủ** (trước ba mức): Dễ nhìn
+   trước 1 lớp và sai lầm có kiểm soát (chọn trong nhóm nước khá thay vì
+   đi ngẫu nhiên thuần); Vừa sâu 2; Khó sâu 4, ngân sách nghĩ ~2,5 giây;
+   **Cao thủ** sâu 5, ngân sách ~4 giây. Thần Thoại: Khó sâu 3, Cao thủ
+   sâu 4. Lựa chọn mức máy được nhớ cho lần mở trang sau.
+2. **Tìm kiếm sâu hơn ở cùng thời gian nghĩ:** bảng ghi nhớ thế cờ
+   (transposition), sắp xếp nước killer/history, xét cửa sổ hẹp (PVS),
+   giảm độ sâu nước yên tĩnh xếp sau (LMR) và tìm kiếm yên tĩnh cho chuỗi
+   ăn quân ở mức Khó/Cao thủ — máy hết mù chân trời kiểu ăn quân ở nước
+   cuối rồi bị ăn lại ngay.
+3. **Sinh nước nhanh hơn:** chỉ mục dẫn xuất theo thế cờ (bản đồ quân,
+   tập ô nước dâng/rừng, nguồn hào quang), lưới địa hình/hang/tế đàn
+   tính sẵn, cắt tỉa biến hình yên tĩnh và triệu hồi kèm hồi sinh trong
+   không gian tìm kiếm của bot.
+4. Ngân sách nghĩ cứng theo từng mức, kiểm tra hạn chót ở mọi vòng lặp —
+   máy không treo quá ngân sách.
+
+**Bản vá cân bằng Địa Long + Hồ Ly (Nguyen chốt):**
+
+5. **Địa Long đào hang chọn cả hai miệng:** khi đào, người chơi chọn cả
+   miệng vào lẫn miệng đích — mỗi miệng ở bất kỳ ô đất nào trừ bẫy, hang
+   chính, sông/nước dâng và ô Địa Long đang đứng. **Địa Long không tự
+   chui qua hang của mình** nữa; chỉ quân thường/biến hình hai phe chui
+   được. Các luật chui hang còn lại giữ nguyên (chờ một lượt, ăn quân
+   chặn bằng/thấp hơn cấp, địch chui nhờ, hai chiều đối xứng).
+6. **Hồ Ly Hoán Đổi chỉ với đồng minh** — không còn bốc quân địch (bỏ trò
+   bốc quân canh hang); giá 20🔮, sống 6, đuôi thế mạng giữ nguyên. Bù
+   lại phía khắc chế: **quân biến hình mọi hình ăn được Hồ Ly** khi đáp
+   xuống ô nó, đuôi thế mạng vẫn kích hoạt như luật cũ.
+
 ## [0.10.9] — 2026-12-15
 
 **Địa Long thiết kế lại + Ma Mút Băng sống lâu hơn:**

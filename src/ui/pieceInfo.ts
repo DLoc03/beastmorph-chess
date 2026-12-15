@@ -68,8 +68,8 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
   ],
   'ho-ly': [
     'Di chuyển: thẳng/ngang tối đa 2 ô, chéo 1 ô, ĐƯỢC ĐI XUYÊN quân khác ở ô giữa; chỉ đáp ô đất, không xuống sông, không vào hang. Không có cấp — ăn được bất kỳ quân nào trong tầm.',
-    'NGOẠI LỆ ĂN QUÂN: Hồ Ly là thần thú DUY NHẤT bị quân thường ăn được — chỉ quân cấp ≥4 (Chó/Báo/Hổ/Sư tử/Voi); cấp 1–3 không ăn được nó, quân biến hình cũng không. Thần thú khác ăn nó bằng cách đáp lên ô như thường.',
-    'HOÁN ĐỔI (kỹ năng, tốn lượt, không giới hạn số lần): đổi vị trí với BẤT KỲ quân nào trên toàn bàn — kể cả đồng minh và thần thú khác — miễn là cùng môi trường (đất↔đất) và quân đích không đứng trong hang. Hoán đổi tác động được cả quân đang BẢO VỆ TUYỆT ĐỐI (đổi chỗ không phải tác động ngoại lực). Bắt cóc quân chủ lực địch, kéo quân canh hang ra xa, hoặc thế chỗ cứu đồng minh đều được.',
+    'NGOẠI LỆ ĂN QUÂN: Hồ Ly là thần thú DUY NHẤT bị quân thường ăn được — chỉ quân cấp ≥4 (Chó/Báo/Hổ/Sư tử/Voi); cấp 1–3 không ăn được nó. Quân BIẾN HÌNH mọi hình cũng ăn được nó khi đáp xuống ô nó (v0.11.0). Thần thú khác ăn nó bằng cách đáp lên ô như thường. Đuôi thế mạng vẫn kích hoạt trước mọi đòn ăn này.',
+    'HOÁN ĐỔI (kỹ năng, tốn lượt, không giới hạn số lần): đổi vị trí với một quân ĐỒNG MINH trên toàn bàn — kể cả thần thú khác cùng phe, KHÔNG đổi được quân địch (v0.11.0) — miễn là cùng môi trường (đất↔đất) và quân đích không đứng trong hang. Hoán đổi tác động được cả đồng minh đang BẢO VỆ TUYỆT ĐỐI (đổi chỗ không phải tác động ngoại lực). Thế chỗ cứu đồng minh bị vây, đưa quân chủ lực nhà tới vị trí của Hồ Ly, hoặc rút Hồ Ly về chỗ an toàn đều được.',
     'ĐUÔI THẾ MẠNG (bị động): khi sắp bị tiêu diệt — bị ăn trực tiếp hay trúng hiệu ứng diện như lửa Rồng — Hồ Ly tự cắt 1 đuôi thoát sang ô trống kề, tối đa 3 lần mỗi lần triệu hồi; kẻ tấn công đáp xuống ô cũ của nó và không ăn được gì. Không còn ô trống kề hợp lệ hoặc hết đuôi thì nó chết như thường. Số đuôi còn lại hiện trên quân và thanh đếm ngược.',
   ],
   'de-giang': [
@@ -78,8 +78,8 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
   ],
   'dia-long': [
     'Di chuyển: tối đa 3 ô thẳng hoặc chéo (8 hướng), XUYÊN qua mọi quân cờ, ăn quân bằng đáp xuống ô đích như thần thú thường. Không băng qua ô sông/nước dâng (sông bất khả xâm phạm), không vào hang chính; các ô trung gian trên đường đi cũng phải là đất.',
-    'ĐÀO HANG (kỹ năng, tốn lượt của Địa Long): mỗi lượt nó ĐƯỢC CHỌN đào cặp hang mới hoặc giữ cặp cũ để làm việc khác. Miệng vào tại ô Địa Long đang đứng; miệng đích ở BẤT KỲ ô đất nào trên bàn, trừ ô bẫy, hang chính và sông/nước dâng. Đào cặp mới thì cặp cũ sập; Địa Long chết hoặc hết hạn thì hang sập theo — quân đang chờ ở nguyên ô và mất trạng thái chờ.',
-    'LUẬT CHUI HANG: quân thường và quân biến hình (kể cả đang kiệt sức) đi vào một miệng hang thì ĐỨNG CHỜ tại miệng đó, lượt kết thúc và quân chờ BỊ ĂN ĐƯỢC như thường. Lượt sau của chủ quân, quân chờ ĐƯỢC CHỌN chui sang miệng kia (hết lượt quân đó) hoặc đi bình thường từ miệng vào. Hai chiều đối xứng — miệng đích cũng là miệng vào cho chiều ngược. CẢ HAI PHE đều chui được, địch chui nhờ được — đường hầm là hạ tầng hai lưỡi! Thần thú khác không chui lọt; chính Địa Long chui theo cùng luật chờ (đào xong nó chờ tại miệng vào).',
+    'ĐÀO HANG (kỹ năng, tốn lượt của Địa Long): mỗi lượt nó ĐƯỢC CHỌN đào cặp hang mới hoặc giữ cặp cũ để làm việc khác. Người chơi chọn CẢ miệng vào LẪN miệng đích — mỗi miệng ở BẤT KỲ ô đất nào trên bàn, trừ ô bẫy, hang chính, sông/nước dâng và ô Địa Long đang đứng (v0.11.0). Đào cặp mới thì cặp cũ sập; Địa Long chết hoặc hết hạn thì hang sập theo — quân đang chờ ở nguyên ô và mất trạng thái chờ.',
+    'LUẬT CHUI HANG: quân thường và quân biến hình (kể cả đang kiệt sức) đi vào một miệng hang thì ĐỨNG CHỜ tại miệng đó, lượt kết thúc và quân chờ BỊ ĂN ĐƯỢC như thường. Lượt sau của chủ quân, quân chờ ĐƯỢC CHỌN chui sang miệng kia (hết lượt quân đó) hoặc đi bình thường từ miệng vào. Hai chiều đối xứng — miệng đích cũng là miệng vào cho chiều ngược. CẢ HAI PHE đều chui được, địch chui nhờ được — đường hầm là hạ tầng hai lưỡi! Thần thú không chui lọt — kể cả chính Địa Long qua hang của mình (v0.11.0); chỉ quân thường/biến hình hai phe.',
     'CHẶN MIỆNG ĐÍCH: quân địch đứng tại miệng đích cấp hiệu dụng CAO HƠN quân chờ thì không chui qua được; bằng hoặc thấp hơn thì chui sang và ĂN luôn quân chặn (so cấp hiệu dụng tại ô đích, rừng +1 tính; quân chờ vào hang bằng biến hình dùng cấp gốc của loài). Thần thú đứng chặn, quân địch được bảo vệ tuyệt đối chặn, hoặc quân đồng minh đứng miệng đích đều không chui qua được. Miệng hang bị nước dâng của Thương Long phủ thì tạm không dùng được.',
   ],
 };
@@ -139,7 +139,7 @@ export const TRANSFORM_MOVES: Record<string, string> = {
 
 /** Ghi chú chung cho mọi nước biến hình, theo luật v0.2 + v0.5. */
 export const TRANSFORM_NOTES: string[] = [
-  'Nước biến hình bỏ qua cấp: ăn được mọi quân thường địch, nhưng không ăn được thần thú và không được vào hang địch.',
+  'Nước biến hình bỏ qua cấp: ăn được mọi quân thường địch, nhưng không ăn được thần thú — trừ Hồ Ly Chín Đuôi khi đáp xuống ô nó (v0.11.0, đuôi thế mạng vẫn kích hoạt) — và không được vào hang địch.',
   'Rào cản sông: ô đích phải cùng môi trường (nước/đất) với ô xuất phát, đường trượt của Tượng/Xe/Hương Xa không băng qua ô khác môi trường — NGOẠI LỆ DUY NHẤT là Pháo, bay được qua sông.',
   'BẪY CHẶN QUÂN TRƯỢT (v0.5): các hình trượt không giới hạn (Xe, Tượng vua, Hương Xa, và Pháo khi đi thường) KHÔNG được đáp vào hay trượt qua BẪY CỦA ĐỐI PHƯƠNG — đường trượt dừng ngay trước ô bẫy. Bẫy phe mình không ảnh hưởng; đường ĂN của Pháo (nhảy qua ngòi) không đổi.',
   'Sau khi biến hình, quân bị kiệt sức: lượt kế tiếp của chủ quân, quân đó không được đi (vẫn có thể bị ăn).',
@@ -147,11 +147,11 @@ export const TRANSFORM_NOTES: string[] = [
 
 /** Ghi chú chung cho mọi thần thú, theo luật v0.2 (+ ngoại lệ v0.9.0). */
 export const LEGEND_NOTES: string[] = [
-  'Quân thường (kể cả khi biến hình) tuyệt đối không ăn được thần thú — NGOẠI LỆ DUY NHẤT: quân thường cấp ≥4 ăn được Hồ Ly Chín Đuôi (nhưng nó có đuôi thế mạng thoát chết tối đa 3 lần).',
+  'Quân thường tuyệt đối không ăn được thần thú — NGOẠI LỆ DUY NHẤT là Hồ Ly Chín Đuôi: quân thường cấp ≥4 ăn được nó, và quân biến hình mọi hình cũng ăn được nó khi đáp xuống ô nó (v0.11.0); nhưng nó có đuôi thế mạng thoát chết tối đa 3 lần.',
   'Thần thú ăn quân thường bất kể cấp, và ăn lẫn nhau bằng cách đáp lên ô đối thủ. Hệ của thần thú chỉ là nhãn hiển thị — sức mạnh nằm ở năng lực riêng của từng loài.',
   'Thần thú không vào hang; bước vào bẫy của địch thì bị trói 1 lượt (không đi, không dùng kỹ năng). Lượt tồn tại chỉ trừ vào cuối mỗi lượt của chủ, không trừ khi ăn.',
   'Ngoại lệ ăn quân: Chim Lạc Việt không ăn được quân nào (chỉ bay đáp ô trống); Ngưu Lộc không di chuyển nên cũng không ăn quân.',
-  'Miệng hang của Địa Long là hạ tầng dùng chung hai chiều: cả hai phe đều chui được (địch chui nhờ), kể cả quân biến hình — quân vào miệng hang phải chờ một lượt và bị ăn được khi chờ, nên hãy canh miệng hang phía nhà mình và chặn miệng đích bằng quân cấp cao hơn!',
+  'Miệng hang của Địa Long là hạ tầng dùng chung hai chiều: quân thường/biến hình cả hai phe đều chui được (địch chui nhờ), nhưng thần thú thì không — kể cả chính Địa Long. Quân vào miệng hang phải chờ một lượt và bị ăn được khi chờ, nên hãy canh miệng hang phía nhà mình và chặn miệng đích bằng quân cấp cao hơn!',
 ];
 
 export interface CaptureEntry {

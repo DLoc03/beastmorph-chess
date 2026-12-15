@@ -30,6 +30,7 @@ import {
   otherSide,
   pieceAt,
   posKey,
+  stateIndex,
   type Action,
   type GameState,
   type PieceState,
@@ -52,8 +53,7 @@ export function isWaterCell(state: GameState, c: number, r: number): boolean {
 
 /** Ô (c, r) có đang là ô NƯỚC DÂNG của Thương long không (GDD §6.5). */
 export function isFloodedCell(state: GameState, c: number, r: number): boolean {
-  const key = posKey(c, r);
-  return state.floods.some((f) => f.cells.includes(key));
+  return stateIndex(state).flooded.has(posKey(c, r));
 }
 
 /**
@@ -64,11 +64,9 @@ export function isFloodedCell(state: GameState, c: number, r: number): boolean {
  * bàn là mất bảo vệ ngay.
  */
 export function isProtectedByAura(state: GameState, piece: PieceState): boolean {
-  return state.pieces.some(
+  return stateIndex(state).auraSources['rua-co-dai'].some(
     (p) =>
       p.id !== piece.id &&
-      p.kind === 'legend' &&
-      p.slug === 'rua-co-dai' &&
       p.side === piece.side &&
       Math.max(Math.abs(p.c - piece.c), Math.abs(p.r - piece.r)) <= 1,
   );
@@ -83,7 +81,7 @@ export function isProtectedByAura(state: GameState, piece: PieceState): boolean 
  */
 export function isPhoenixGuarded(state: GameState, piece: PieceState): boolean {
   if (piece.guardedById === undefined) return false;
-  return state.pieces.some((p) => p.id === piece.guardedById);
+  return stateIndex(state).byId.has(piece.guardedById);
 }
 
 /**
@@ -105,10 +103,8 @@ export function isAbsolutelyProtected(state: GameState, piece: PieceState): bool
  */
 export function isAuraFrozen(state: GameState, piece: PieceState): boolean {
   if (isAbsolutelyProtected(state, piece)) return false;
-  return state.pieces.some(
+  return stateIndex(state).auraSources['ma-mut-bang'].some(
     (p) =>
-      p.kind === 'legend' &&
-      p.slug === 'ma-mut-bang' &&
       p.side !== piece.side &&
       Math.max(Math.abs(p.c - piece.c), Math.abs(p.r - piece.r)) <= 1,
   );
@@ -127,10 +123,8 @@ export function hasNguuLocBonus(state: GameState, piece: PieceState): boolean {
     (f) => f.side === piece.side && f.cells.includes(key),
   );
   if (inOwnForest) return true;
-  return state.pieces.some(
+  return stateIndex(state).auraSources['nguu-loc'].some(
     (p) =>
-      p.kind === 'legend' &&
-      p.slug === 'nguu-loc' &&
       p.side === piece.side &&
       Math.max(Math.abs(p.c - piece.c), Math.abs(p.r - piece.r)) <= 1,
   );
@@ -256,7 +250,7 @@ export function movesForPiece(state: GameState, piece: PieceState): Pos[] {
 
 /** Quân này có đang kiệt sức không (GDD §4.2 — vừa biến hình ở lượt trước của chủ nó). */
 export function isExhausted(state: GameState, piece: PieceState): boolean {
-  return state.exhausted.includes(piece.id);
+  return stateIndex(state).exhausted.has(piece.id);
 }
 
 /**
@@ -266,9 +260,10 @@ export function isExhausted(state: GameState, piece: PieceState): boolean {
  * và AURA BĂNG của Ma Mút địch (v0.2 — theo vị trí hiện tại).
  */
 export function isImmobilized(state: GameState, piece: PieceState): boolean {
-  if (state.exhausted.includes(piece.id)) return true;
+  const index = stateIndex(state);
+  if (index.exhausted.has(piece.id)) return true;
   if ((state.frozenTurns[piece.id] ?? 0) > 0) return true;
-  if (piece.kind === 'legend' && state.rooted.includes(piece.id)) return true;
+  if (piece.kind === 'legend' && index.rooted.has(piece.id)) return true;
   if (isAuraFrozen(state, piece)) return true;
   return false;
 }
@@ -325,7 +320,10 @@ function transformLand(
   const occ = pieceAt(state, c, r);
   if (!occ) return 'empty';
   if (occ.side === piece.side) return null;
-  if (occ.kind !== 'normal') return null; // không ăn được thần thú
+  // v0.11.0 (Nguyen chốt cân bằng Hồ Ly): quân biến hình ăn được Hồ Ly
+  // Chín Đuôi (mọi hình, đáp xuống ô nó — đuôi thế mạng vẫn kích hoạt
+  // như luật cũ); thần thú khác vẫn không ăn được bằng biến hình.
+  if (occ.kind !== 'normal' && occ.slug !== 'ho-ly') return null;
   if (isAbsolutelyProtected(state, occ)) return null; // bảo vệ tuyệt đối chặn cả ăn bằng biến hình
   return 'capture';
 }
@@ -704,6 +702,9 @@ export function deGiangGatePiece(state: GameState): PieceState | undefined {
   );
 }
 
+/** Danh sách [hình, bậc] biến hình tính một lần (tránh Object.entries mỗi quân mỗi nút). */
+const TRANSFORM_TIER_ENTRIES = Object.entries(TRANSFORM_TIERS);
+
 export function legalActions(state: GameState): Action[] {
   if (state.winner || isTerminal(state)) return [];
   const gate = deGiangGatePiece(state);
@@ -732,7 +733,7 @@ export function legalActions(state: GameState): Action[] {
       out.push({ type: 'move', from: { c: p.c, r: p.r }, to });
     }
     if (isFullMode(state.mode) && p.kind === 'normal') {
-      for (const [form, tier] of Object.entries(TRANSFORM_TIERS)) {
+      for (const [form, tier] of TRANSFORM_TIER_ENTRIES) {
         if (state.energy[state.turn] < tier.cost) continue;
         for (const to of transformMovesForPiece(state, p, form)) {
           out.push({ type: 'transform', from: { c: p.c, r: p.r }, to, form });

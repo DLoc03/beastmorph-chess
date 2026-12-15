@@ -102,7 +102,7 @@ function overviewPane(): string {
     <div class="bk-sec-t">BIẾN HÌNH LÀ GÌ?</div>
     <p class="bk-note">Khi đủ ⚡, một quân thường có thể đi <b>một nước theo cách đi của quân cờ khác</b>
     (Tốt, Mã, Xe, Pháo…; giá ${minTf}–${maxTf}⚡). Nước biến hình bỏ qua cấp khi ăn quân thường,
-    nhưng không ăn thần thú, không vào hang địch và thường không qua sông. Dùng xong thanh ⚡ về 0
+    nhưng không ăn thần thú (trừ Hồ Ly Chín Đuôi — biến hình đáp xuống ô nó thì ăn được, đuôi thế mạng vẫn kích hoạt), không vào hang địch và thường không qua sông. Dùng xong thanh ⚡ về 0
     và quân đó kiệt sức ở lượt kế tiếp của chủ.</p>
   </div>
   <div class="bk-sec">
@@ -246,7 +246,7 @@ function resourcesPane(): string {
     <p class="bk-note"><b>Biến hình ra sao?</b> Khi đủ ⚡, bấm chọn một quân thường của mình, bấm nút
     <b>Biến hình</b> ở thanh tác vụ, chọn một hình trong danh sách (giá từ ${minCost}⚡ tới ${maxCost}⚡ — xem tab Biến hình),
     rồi bấm một ô đích sáng vàng kim trên bàn. Quân sẽ đi đúng một nước theo cách đi của hình đó:
-    bỏ qua cấp khi ăn quân thường, nhưng không ăn được thần thú và không vào hang địch.
+    bỏ qua cấp khi ăn quân thường, nhưng không ăn được thần thú (trừ Hồ Ly Chín Đuôi khi đáp xuống ô nó) và không vào hang địch.
     Sông là rào cản biến hình — ô đích phải cùng môi trường đất/nước, trừ Pháo bay qua được sông.</p>
     <p class="bk-note"><b>Giá phải trả:</b> dùng biến hình xong, toàn bộ thanh ⚡ của phe bạn về 0
     (không chỉ trừ đúng giá hình đã chọn) và quân vừa biến hình bị <b>kiệt sức</b>:

@@ -82,7 +82,32 @@ import {
 } from './chaosNotice';
 
 const SIDE_LABEL: Record<Side, string> = { m: 'Xanh', o: 'Đỏ' };
-const LEVEL_LABEL: Record<BotLevelKey, string> = { de: 'Dễ', vua: 'Vừa', kho: 'Khó' };
+const LEVEL_LABEL: Record<BotLevelKey, string> = {
+  de: 'Dễ',
+  vua: 'Vừa',
+  kho: 'Khó',
+  'cao-thu': 'Cao thủ',
+};
+
+/** Khóa localStorage lưu mức máy đã chọn (v0.11.0) — khôi phục khi mở lại trang. */
+const LEVEL_PREF_KEY = 'beastmorph.botLevel';
+
+function loadLevelPref(): BotLevelKey {
+  try {
+    const v = localStorage.getItem(LEVEL_PREF_KEY);
+    return v === 'de' || v === 'kho' || v === 'cao-thu' ? v : 'vua';
+  } catch {
+    return 'vua';
+  }
+}
+
+function saveLevelPref(level: BotLevelKey): void {
+  try {
+    localStorage.setItem(LEVEL_PREF_KEY, level);
+  } catch {
+    /* chặn localStorage — bỏ qua, lựa chọn chỉ có hiệu lực trong phiên */
+  }
+}
 
 /** Khóa localStorage lưu lựa chọn âm thanh (GĐ5) — khôi phục khi mở lại trang. */
 const SOUND_PREF_KEY = 'beastmorph.sound';
@@ -1581,9 +1606,9 @@ export function createGame(view: BoardView): GameController {
         return {
           step: 1,
           total: 2,
-          title: 'Bấm Hoán Đổi để chọn quân đổi chỗ',
+          title: 'Bấm Hoán Đổi để chọn quân đồng minh đổi chỗ',
           detail:
-            'Hoặc bấm ô sáng để Hồ Ly di chuyển/bắt quân. Đuôi thế mạng tự kích hoạt khi nó sắp bị diệt, tối đa 3 lần.',
+            'Hoán đổi chỉ với đồng minh, không đổi quân địch. Hoặc bấm ô sáng để Hồ Ly di chuyển/bắt quân. Đuôi thế mạng tự kích hoạt khi nó sắp bị diệt, tối đa 3 lần.',
         };
       case 'dia-long': {
         const waitGuide = burrowWaitGuide(p);
@@ -1591,13 +1616,13 @@ export function createGame(view: BoardView): GameController {
         const pair = (state.burrows ?? []).find((b) => b.legendId === p.id);
         return {
           step: 1,
-          total: 2,
+          total: 3,
           title: pair
             ? 'Giữ cặp hang cũ, đào cặp mới, hay di chuyển?'
-            : 'Bấm Đào hang để chọn miệng hang đích ở bất kỳ đâu',
+            : 'Bấm Đào hang để chọn miệng vào rồi miệng đích',
           detail: pair
-            ? `Cặp hang hiện tại (${pair.a.c},${pair.a.r}) ↔ (${pair.b.c},${pair.b.r}) vẫn dùng được hai chiều. Bấm Đào hang để đào cặp mới thay cặp cũ (quân đang chờ mất trạng thái chờ), hoặc bấm ô đất sáng để Địa Long đi tối đa 3 ô xuyên quân/bắt quân. Nó không băng sông.`
-            : 'Miệng vào là ô Địa Long đang đứng; miệng đích chọn ở bất kỳ ô đất nào trừ bẫy, hang chính và sông. Hoặc bấm ô đất sáng để nó đi tối đa 3 ô xuyên quân/bắt quân. Nó không băng sông.',
+            ? `Cặp hang hiện tại (${pair.a.c},${pair.a.r}) ↔ (${pair.b.c},${pair.b.r}) vẫn dùng được hai chiều cho quân thường/biến hình hai phe; Địa Long không tự chui. Bấm Đào hang để đào cặp mới thay cặp cũ (quân đang chờ mất trạng thái chờ), hoặc bấm ô đất sáng để Địa Long đi tối đa 3 ô xuyên quân/bắt quân. Nó không băng sông.`
+            : 'Bạn chọn cả miệng vào lẫn miệng đích ở bất kỳ ô đất nào trừ bẫy, hang chính, sông và ô Địa Long đang đứng; Địa Long không tự chui qua hang của mình. Hoặc bấm ô đất sáng để nó đi tối đa 3 ô xuyên quân/bắt quân. Nó không băng sông.',
         };
       }
       case 'de-giang':
@@ -1797,7 +1822,7 @@ export function createGame(view: BoardView): GameController {
           // (ô sáng vàng là mọi quân đổi chỗ được).
           const b = document.createElement('button');
           b.dataset.skill = skill;
-          b.textContent = `${label} (không giới hạn số lần)`;
+          b.textContent = `${label} (chỉ đồng minh, không giới hạn số lần)`;
           b.addEventListener('click', () => startSwapTargeting(p));
           skillbar.appendChild(b);
         } else if (skill === 'hon-mang') {
@@ -1807,11 +1832,11 @@ export function createGame(view: BoardView): GameController {
           b.addEventListener('click', () => void doSkill(list[0]!));
           skillbar.appendChild(b);
         } else if (skill === 'dao-hang') {
-          // v0.9.0: Địa Long — bấm nút mở luồng chọn ô miệng hang B
-          // (miệng A là ô nó đang đứng; đào mới thì cặp cũ sập).
+          // v0.11.0: Địa Long — bấm nút mở luồng chọn miệng vào rồi
+          // miệng đích (cả hai tự chọn; đào mới thì cặp cũ sập).
           const b = document.createElement('button');
           b.dataset.skill = skill;
-          b.textContent = `${label} (miệng vào tại ô đang đứng, đích bất kỳ đâu)`;
+          b.textContent = `${label} (chọn cả miệng vào lẫn miệng đích)`;
           b.addEventListener('click', () => startDigTargeting(p));
           skillbar.appendChild(b);
         } else {
@@ -1845,7 +1870,7 @@ export function createGame(view: BoardView): GameController {
         total: 3,
         title: `Chọn ô đích cho ${pieceName(p.slug)} biến hình thành ${tier?.name ?? tfForm}`,
         detail:
-          'Chỉ bấm ô sáng vàng; ô đích phải cùng môi trường đất/nước, không vào hang địch và không bắt thần thú. Sau nước này ⚡ về 0 và quân kiệt sức lượt kế.',
+          'Chỉ bấm ô sáng vàng; ô đích phải cùng môi trường đất/nước, không vào hang địch và không bắt thần thú — trừ Hồ Ly Chín Đuôi, biến hình đáp xuống ô nó thì ăn được (đuôi thế mạng vẫn kích hoạt). Sau nước này ⚡ về 0 và quân kiệt sức lượt kế.',
       });
       const cancel = document.createElement('button');
       cancel.textContent = 'Hủy biến hình';
@@ -2524,10 +2549,10 @@ export function createGame(view: BoardView): GameController {
   }
 
   /**
-   * v0.9.0: kỹ năng Hoán đổi của Hồ Ly — ô sáng vàng là MỌI quân đổi chỗ
-   * được trên toàn bàn (đồng minh, địch, thần thú khác; cùng môi trường,
-   * trừ quân trong hang; xuyên cả bảo vệ tuyệt đối). Bấm quân đích = đổi
-   * chỗ ngay, tốn lượt của Hồ Ly.
+   * v0.11.0: kỹ năng Hoán đổi của Hồ Ly — ô sáng vàng là quân ĐỒNG MINH
+   * đổi chỗ được trên toàn bàn (kể cả thần thú cùng phe; cùng môi trường,
+   * trừ quân trong hang; xuyên cả bảo vệ tuyệt đối; không đổi quân địch).
+   * Bấm quân đích = đổi chỗ ngay, tốn lượt của Hồ Ly.
    */
   function startSwapTargeting(legend: PieceState): void {
     if (animating || state.winner) return;
@@ -2545,17 +2570,19 @@ export function createGame(view: BoardView): GameController {
     targetingGuide = {
       step: 2,
       total: 2,
-      title: 'Chọn quân đổi chỗ với Hồ Ly',
+      title: 'Chọn quân ĐỒNG MINH đổi chỗ với Hồ Ly',
       detail:
-        'Bấm quân sáng vàng ở bất kỳ đâu trên bàn: phải cùng môi trường đất/nước với Hồ Ly và không ở trong hang. Hoán đổi xuyên bảo vệ tuyệt đối, tốn lượt và không giới hạn số lần.',
+        'Bấm quân nhà sáng vàng ở bất kỳ đâu trên bàn: phải cùng môi trường đất/nước với Hồ Ly và không ở trong hang; không đổi được quân địch. Hoán đổi xuyên bảo vệ tuyệt đối, tốn lượt và không giới hạn số lần.',
     };
     startCellTargeting(actions);
   }
 
   /**
-   * v0.10.9: kỹ năng Đào hang của Địa Long — ô sáng vàng là mọi ô miệng
-   * đích hợp lệ trên toàn bàn (miệng vào là ô Địa Long đang đứng).
-   * Bấm ô = đào ngay; cặp hang cũ của nó (nếu có) sập.
+   * v0.11.0: kỹ năng Đào hang của Địa Long — luồng 2 bước chọn: bước 2
+   * chọn MIỆNG VÀO, bước 3 chọn MIỆNG ĐÍCH (cả hai ở bất kỳ ô đất nào
+   * trừ bẫy/hang chính/sông-nước dâng và ô Địa Long đang đứng). Bấm ô
+   * đích = đào ngay; cặp hang cũ của nó (nếu có) sập. Địa Long không tự
+   * chui qua hang của mình.
    */
   function startDigTargeting(legend: PieceState): void {
     if (animating || state.winner) return;
@@ -2570,11 +2597,52 @@ export function createGame(view: BoardView): GameController {
       showToast('Không đào hang được ở vị trí này.');
       return;
     }
+    const entries = new Map<string, Pos>();
+    for (const a of actions) {
+      if (a.entry) entries.set(posKey(a.entry.c, a.entry.r), a.entry);
+    }
+    const map = new Map<string, Action | (() => void)>();
+    const cells: Pos[] = [];
+    for (const entry of entries.values()) {
+      map.set(posKey(entry.c, entry.r), () =>
+        pickDigEntry(legend, entry),
+      );
+      cells.push(entry);
+    }
+    targeting = { map };
     targetingGuide = {
       step: 2,
-      total: 2,
-      title: 'Chọn miệng hang đích ở bất kỳ đâu trên bàn',
-      detail: `Miệng vào là ô Địa Long đang đứng (${legend.c},${legend.r}). Bấm ô đất sáng vàng bất kỳ trừ bẫy, hang chính và sông/nước dâng — kể cả ô đang có quân đứng chặn. Cả hai phe đều chui được hai chiều; đào cặp mới thì cặp cũ sập, quân đang chờ mất trạng thái chờ và hết lượt của Địa Long.`,
+      total: 3,
+      title: 'Chọn miệng hang VÀO ở bất kỳ đâu trên bàn',
+      detail:
+        'Bấm ô đất sáng vàng bất kỳ trừ bẫy, hang chính, sông/nước dâng và ô Địa Long đang đứng. Quân thường/biến hình hai phe đi vào miệng này sẽ chờ một lượt rồi chui sang miệng đích; Địa Long không tự chui. Sau đó bạn sẽ chọn miệng đích.',
+    };
+    view.highlightCells(cells, true);
+    renderSkillbar();
+  }
+
+  /** v0.11.0: bước 3 đào hang — chọn miệng đích cho miệng vào đã chọn. */
+  function pickDigEntry(legend: PieceState, entry: Pos): void {
+    const actions = legalActions(state).filter(
+      (a): a is SkillAction =>
+        a.type === 'skill' &&
+        a.skill === 'dao-hang' &&
+        a.at.c === legend.c &&
+        a.at.r === legend.r &&
+        a.entry?.c === entry.c &&
+        a.entry?.r === entry.r,
+    );
+    if (actions.length === 0) {
+      cancelTargeting();
+      return;
+    }
+    view.clearHighlights();
+    targetingGuide = {
+      step: 3,
+      total: 3,
+      title: `Chọn miệng hang ĐÍCH (miệng vào (${entry.c},${entry.r}))`,
+      detail:
+        'Bấm ô đất sáng vàng bất kỳ trừ bẫy, hang chính, sông/nước dâng, ô Địa Long đang đứng và miệng vào — kể cả ô đang có quân đứng chặn. Cả hai phe đều chui được hai chiều; đào cặp mới thì cặp cũ sập, quân đang chờ mất trạng thái chờ và hết lượt của Địa Long.',
     };
     startCellTargeting(actions);
   }
@@ -3599,8 +3667,9 @@ export function createGame(view: BoardView): GameController {
         return;
       }
       if (target.kind === 'legend' && attacker.kind === 'normal') {
-        // v0.9.0: Hồ Ly là ngoại lệ duy nhất — quân cấp ≥4 ăn được nó,
-        // cấp 1–3 thì không; quân biến hình không ăn được thần thú nào.
+        // v0.11.0: Hồ Ly là ngoại lệ duy nhất — quân thường cấp ≥4 ăn
+        // được nó, cấp 1–3 thì không; quân biến hình ăn được nó khi đáp
+        // xuống ô nó (nước hợp lệ thì không vào nhánh toast này).
         if (target.slug === 'ho-ly' && !tfForm) {
           const minRank =
             legendDetailNumber(
@@ -3983,6 +4052,11 @@ export function createGame(view: BoardView): GameController {
     el.addEventListener('change', refreshOppFields);
   });
   refreshOppFields();
+  // v0.11.0: khôi phục mức máy đã chọn lần trước (Dễ/Vừa/Khó/Cao thủ).
+  const savedLevel = document.querySelector(
+    `input[name="ng-level"][value="${loadLevelPref()}"]`,
+  ) as HTMLInputElement | null;
+  if (savedLevel) savedLevel.checked = true;
 
   // ——— Chơi online (v0.4): tạo phòng / vào phòng từ màn hình mở đầu ———
   const ngName = $('ngName') as HTMLInputElement | null;
@@ -4098,7 +4172,10 @@ export function createGame(view: BoardView): GameController {
         'input[name="ng-level"]:checked',
       ) as HTMLInputElement | null;
       const lvl = lvlChecked?.value ?? 'vua';
-      start(mode, 'bot', lvl === 'de' || lvl === 'kho' ? lvl : 'vua');
+      const level: BotLevelKey =
+        lvl === 'de' || lvl === 'kho' || lvl === 'cao-thu' ? lvl : 'vua';
+      saveLevelPref(level);
+      start(mode, 'bot', level);
     } else {
       start(mode);
     }

@@ -206,25 +206,24 @@ describe('Địa Long — đào hang đích toàn bàn, giữ cặp cũ được
     expect(has(cells, 4, 2)).toBe(true);
   });
 
-  it('đào xong Địa Long chờ tại miệng vào; lượt sau chui sang miệng đích xa', () => {
+  it('v0.11.0: đào chọn cả hai miệng; Địa Long không chờ/không tự chui', () => {
     const worm = L('dia-long', 'm', 4, 8);
     const s = bm([worm, P('voi', 'm', 0, 10), P('voi', 'o', 0, 0)]);
-    const dig = digActions(s).find((a) => a.target?.c === 3 && a.target?.r === 1)!;
+    const dig = digActions(s).find(
+      (a) => a.entry?.c === 0 && a.entry?.r === 8 && a.target?.c === 3 && a.target?.r === 1,
+    )!;
     const after = applyAction(s, dig);
-    expect(after.burrows[0]).toMatchObject({ a: { c: 4, r: 8 }, b: { c: 3, r: 1 } });
-    expect(after.burrowWaiting).toHaveLength(1);
-    expect(after.burrowWaiting[0]!.pieceId).toBe(worm.id);
+    expect(after.burrows[0]).toMatchObject({ a: { c: 0, r: 8 }, b: { c: 3, r: 1 } });
+    expect(after.burrowWaiting).toHaveLength(0); // Địa Long không tự chờ chui
     expect(after.turn).toBe('o'); // đào tốn lượt
-    const ev = (after.legendEvents ?? []).find((e) => e.kind === 'burrow-wait' || e.kind === 'dia-long-dig');
+    const ev = (after.legendEvents ?? []).find((e) => e.kind === 'dia-long-dig');
     expect(ev).toBeDefined();
-
-    // Đỏ đi một nước, Xanh chui sang.
-    const s2 = applyAction(after, { type: 'move', from: { c: 0, r: 0 }, to: { c: 0, r: 1 } });
-    const burrow = burrowActions(s2).find((a) => a.from.c === 4 && a.from.r === 8)!;
-    expect(burrow.to).toEqual({ c: 3, r: 1 });
-    const after2 = applyAction(s2, burrow);
-    expect([find(after2, 'dia-long')!.c, find(after2, 'dia-long')!.r]).toEqual([3, 1]);
-    expect(after2.burrowWaiting).toHaveLength(0);
+    // Không miệng nào trùng ô Địa Long đứng, hai miệng khác nhau.
+    for (const a of digActions(s)) {
+      expect(a.entry).not.toEqual({ c: 4, r: 8 });
+      expect(a.target).not.toEqual({ c: 4, r: 8 });
+      expect(a.entry).not.toEqual(a.target);
+    }
   });
 
   it('giữ cặp cũ: Địa Long đi việc khác, cặp hang và quân chờ vẫn nguyên', () => {
@@ -250,13 +249,15 @@ describe('Địa Long — đào hang đích toàn bàn, giữ cặp cũ được
         { pieceId: meo.id, legendId: worm.id, entry: { c: 4, r: 7 }, exit: { c: 4, r: 2 } },
       ],
     });
-    const dig = digActions(s).find((a) => a.target?.c === 8 && a.target?.r === 2)!;
+    const dig = digActions(s).find(
+      (a) => a.entry?.c === 8 && a.entry?.r === 9 && a.target?.c === 8 && a.target?.r === 2,
+    )!;
     const after = applyAction(s, dig);
     expect(after.burrows).toHaveLength(1);
-    expect(after.burrows[0]).toMatchObject({ a: { c: 0, r: 9 }, b: { c: 8, r: 2 } });
-    // Mèo ở nguyên (4,7), không còn chờ; chỉ Địa Long chờ ở miệng mới.
+    expect(after.burrows[0]).toMatchObject({ a: { c: 8, r: 9 }, b: { c: 8, r: 2 } });
+    // Mèo ở nguyên (4,7), không còn chờ; Địa Long cũng không chờ.
     expect([find(after, 'meo', 'm')!.c, find(after, 'meo', 'm')!.r]).toEqual([4, 7]);
-    expect(after.burrowWaiting.map((w) => w.pieceId)).toEqual([worm.id]);
+    expect(after.burrowWaiting).toHaveLength(0);
     const ev = (after.legendEvents ?? []).find((e) => e.kind === 'dia-long-dig')!;
     expect(ev.lines.join(' ')).toContain('sập');
     expect(ev.lines.join(' ')).toContain('mất trạng thái chờ');
@@ -529,29 +530,38 @@ describe('v0.10.9 — UI đào hang / chờ / chui hang', () => {
     const tokAt = (r: number, c: number): HTMLElement =>
       view.cells[r]![c]!.querySelector('.tok') as HTMLElement;
 
-    // Địa Long Xanh (4,8) chưa đào: chỉ dẫn đích bất kỳ đâu.
+    // Địa Long Xanh (4,8) chưa đào: chỉ dẫn chọn cả hai miệng (v0.11.0).
     const worm = L('dia-long', 'm', 4, 8);
     game.loadState(bm([worm, P('voi', 'm', 0, 10), P('voi', 'o', 0, 0)]));
     await tick();
     tokAt(8, 4).click();
     const bar = document.getElementById('skillbar')!;
-    expect(bar.textContent).toContain('bất kỳ đâu');
+    expect(bar.textContent).toContain('chọn cả miệng vào lẫn miệng đích');
     const digBtn = bar.querySelector(
       'button[data-skill="dao-hang"]',
     ) as HTMLButtonElement;
     expect(digBtn).not.toBeNull();
     digBtn.click();
     await tick();
-    expect(bar.textContent).toContain('Chọn miệng hang đích ở bất kỳ đâu trên bàn');
-    expect(bar.textContent).toContain('Bước 2/2');
-    // Ô đích xa (3,1) sáng vàng; ô bẫy (4,9) không sáng.
-    expect(view.cells[1]![3]!.classList.contains('tgt')).toBe(true);
+    // Bước 2/3: chọn miệng VÀO — ô Địa Long đứng (4,8) và ô bẫy (4,9)
+    // không sáng; ô xa (0,8) sáng.
+    expect(bar.textContent).toContain('Chọn miệng hang VÀO');
+    expect(bar.textContent).toContain('Bước 2/3');
+    expect(view.cells[8]![0]!.classList.contains('tgt')).toBe(true);
+    expect(view.cells[8]![4]!.classList.contains('tgt')).toBe(false);
     expect(view.cells[9]![4]!.classList.contains('tgt')).toBe(false);
+    (view.cells[8]![0] as HTMLElement).click();
+    await tick();
+    // Bước 3/3: chọn miệng ĐÍCH — ô đích xa (3,1) sáng, miệng vào không.
+    expect(bar.textContent).toContain('Chọn miệng hang ĐÍCH');
+    expect(bar.textContent).toContain('Bước 3/3');
+    expect(view.cells[1]![3]!.classList.contains('tgt')).toBe(true);
+    expect(view.cells[8]![0]!.classList.contains('tgt')).toBe(false);
     (view.cells[1]![3] as HTMLElement).click();
     await tick();
     let s = game.getState();
-    expect(s.burrows[0]).toMatchObject({ a: { c: 4, r: 8 }, b: { c: 3, r: 1 } });
-    expect(s.burrowWaiting.map((w) => w.pieceId)).toEqual([worm.id]);
+    expect(s.burrows[0]).toMatchObject({ a: { c: 0, r: 8 }, b: { c: 3, r: 1 } });
+    expect(s.burrowWaiting).toHaveLength(0); // Địa Long không tự chui
     expect(document.getElementById('movelog')!.textContent).toContain('Đào hang');
 
     // Quân thường đang chờ: chọn nó ở lượt chủ → nút Chui hang + chỉ dẫn.

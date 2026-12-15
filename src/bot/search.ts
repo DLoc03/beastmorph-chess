@@ -1,7 +1,22 @@
 // Tìm kiếm nước đi cho bot (GDD §9): negamax + cắt tỉa alpha-beta, sắp xếp nước,
-// đào sâu lặp (iterative deepening) dưới GIỚI HẠN THỜI GIAN maxThinkMs, cộng thêm
-// lớp xét ĐỔI NĂNG LƯỢNG (2⚡ → 1🔮) ở nút gốc và độ NGẪU NHIÊN theo mức máy.
+// đào sâu lặp (iterative deepening) dưới NGÂN SÁCH THỜI GIAN theo mức máy, cộng
+// thêm lớp xét ĐỔI NĂNG LƯỢNG (2⚡ → 1🔮) ở nút gốc và độ NGẪU NHIÊN theo mức máy.
 // Thuần TypeScript, không DOM — chạy được cả trong Web Worker, test và selfplay.
+//
+// v0.11.0 — nâng trần sức mạnh (Nguyen vẫn thắng Khó dễ dàng ở độ sâu 3):
+// - BẢNG TRANSPOSITION: thế cờ lặp lại qua các thứ tự nước khác nhau không
+//   phải tìm lại; nước tốt nhất ghi trong bảng được duyệt đầu tiên.
+// - SẮP XẾP NƯỚC killer/history: nước yên tĩnh từng gây cắt tỉa được ưu tiên.
+// - PVS (principal variation search): nước sau nước đầu chỉ xét cửa sổ hẹp.
+// - QUIESCENCE (mức Khó/Cao thủ): ở lá tìm kiếm, xét tiếp chuỗi ăn quân /
+//   phun lửa / vào hang để hết mù chân trời (horizon effect).
+// - CẮT TỈA hành động rộng mở rộng: biến hình yên tĩnh (hàng trăm tổ hợp
+//   quân × hình × ô đích là nguồn nổ nhánh chính ở thế giàu ⚡) và triệu hồi
+//   Phượng kèm hồi sinh chỉ giữ top ứng viên cho bot xét.
+// - SAI LẦM CÓ KIỂM SOÁT (mức Dễ): chọn ngẫu nhiên trong nhóm nước kém nước
+//   tốt nhất không quá blunderWindow điểm, thay vì 35% đi ngẫu nhiên thuần.
+// - DEADLINE chặt mọi vòng lặp + biên an toàn: không vòng nào được chạy quá
+//   ngân sách nghĩ của mức (bài học ngoại lệ nghĩ 118 giây ở v0.10.8).
 //
 // Cách bot dùng 'convert' (thao tác miễn phí, không nằm trong legalActions):
 // 'convert' chỉ đổi ⚡→🔮 nên chỉ có ích khi nó MỞ KHÓA thêm loài triệu hồi.
@@ -11,28 +26,35 @@
 // (đối thủ cũng được mô hình như vậy) — đơn giản và đủ cho v0.1.
 //
 // Độ ngẫu nhiên theo mức (bot.levels.randomness): với xác suất đó, bot chọn NGẪU
-// NHIÊN một hành động hợp lệ bất kỳ (không kèm đổi ⚡) thay vì nước tốt nhất —
-// đây là cơ chế làm bot Dễ yếu đi. Ngoài nhánh ngẫu nhiên, khi nhiều nước cùng
-// đạt điểm tốt nhất thì bot chọn ngẫu nhiên trong nhóm đó (dùng RNG được tiêm).
+// NHIÊN một hành động hợp lệ bất kỳ (không kèm đổi ⚡) thay vì nước tốt nhất.
+// Ngoài nhánh ngẫu nhiên, khi nhiều nước cùng đạt điểm tốt nhất thì bot chọn
+// ngẫu nhiên trong nhóm đó (dùng RNG được tiêm).
 
 import {
   applyAction,
   botMaxDepthFor,
+  burrowTeleportAction,
   chaosRandomStep,
+  deGiangGatePiece,
   denCell,
   denOwnerAt,
   isAbsolutelyProtected,
   isFullMode,
+  isImmobilized,
   legendDef,
+  legendMoveActions,
   legalActions,
+  movesForPiece,
   otherSide,
-  pieceAt,
   pieceDef,
   posKey,
+  skillActionsFor,
+  transformTier,
   CONVERT_ENERGY_COST,
   SPIRIT_MAX,
   type Action,
   type GameState,
+  type PieceState,
 } from '../engine';
 import { BOT_MAX_THINK_MS, botLevel, type BotLevelKey } from './config';
 import { evaluate } from './evaluate';
@@ -77,6 +99,14 @@ const CHAOS_REPRESENTATIVE_SEEDS: readonly number[] = (() => {
 
 const TIMEOUT = Symbol('bot-timeout');
 
+/** Một mục trong bảng transposition: điểm + loại biên + nước tốt nhất đã biết. */
+interface TTEntry {
+  depth: number;
+  value: number;
+  flag: 'exact' | 'lower' | 'upper';
+  bestKey: string | null;
+}
+
 interface SearchCtx {
   deadline: number;
   nodes: number;
@@ -86,17 +116,29 @@ interface SearchCtx {
   summonUrgency: (species: string) => number;
   /** true = lấy kỳ vọng 12 kết quả Hỗn Mang thay vì nhìn trộm RNG trong state. */
   chaosExpectation: boolean;
+  /** Độ sâu quiescence ở lá (0 = tắt, chấm tĩnh ngay). */
+  qDepth: number;
+  /** Bảng transposition dùng chung cho cả lượt nghĩ (mọi vòng đào sâu + đổi ⚡). */
+  tt: Map<string, TTEntry>;
+  /** Nước killer theo khoảng cách từ gốc (tối đa 2 nước yên tĩnh gây cắt tỉa). */
+  killers: Map<number, string[]>;
+  /** Điểm history: nước yên tĩnh gây cắt tỉa càng sâu càng được ưu tiên về sau. */
+  history: Map<string, number>;
 }
 
 export interface BotTurnOptions {
   /** RNG được tiêm (mặc định Math.random) — test/selfplay truyền RNG có seed để tái lập. */
   rng?: () => number;
-  /** Ghi đè giới hạn thời gian suy nghĩ (mặc định bot.maxThinkMs trong rules.json). */
+  /** Ghi đè giới hạn thời gian suy nghĩ (mặc định theo mức máy trong rules.json). */
   maxThinkMs?: number;
   /** Ghi đè độ sâu (mặc định theo mức máy). */
   depth?: number;
   /** Ghi đè độ ngẫu nhiên (mặc định theo mức máy). */
   randomness?: number;
+  /** Ghi đè cửa sổ sai lầm có kiểm soát (mặc định theo mức máy). */
+  blunderWindow?: number;
+  /** Ghi đè độ sâu quiescence (mặc định theo mức máy). */
+  quiescence?: number;
   /**
    * Ghi đè hàm lượng giá (chỉ phục vụ A/B đối chứng hàm cũ/mới trong
    * selfplay — chơi thật luôn dùng evaluate mặc định).
@@ -128,13 +170,151 @@ function terminalScore(state: GameState): number {
   return w.winner === state.turn ? WIN_SCORE - state.ply : -(WIN_SCORE - state.ply);
 }
 
+/** Khóa gọn của một hành động — dùng cho bảng transposition/killer/history. */
+function actionKey(a: Action): string {
+  switch (a.type) {
+    case 'move':
+      return `m${a.from.c},${a.from.r}>${a.to.c},${a.to.r}${a.endAt ? `e${a.endAt.c},${a.endAt.r}` : ''}${a.path ? `p${a.path.map((p) => `${p.c},${p.r}`).join(';')}` : ''}`;
+    case 'transform':
+      return `t${a.form}:${a.from.c},${a.from.r}>${a.to.c},${a.to.r}`;
+    case 'summon':
+      return `s${a.species}@${a.at.c},${a.at.r}${a.revive ? `+${a.revive.species}@${a.revive.at.c},${a.revive.at.r}` : ''}${a.forestCenter ? `f${a.forestCenter.c},${a.forestCenter.r}` : ''}`;
+    case 'skill':
+      return `k${a.skill}@${a.at.c},${a.at.r}${a.target ? `>${a.target.c},${a.target.r}` : ''}${a.branch ?? ''}${a.mode ?? ''}${a.dir ?? ''}${a.passenger ? `p${a.passenger.c},${a.passenger.r}` : ''}${a.entry ? `e${a.entry.c},${a.entry.r}` : ''}`;
+    case 'burrow':
+      return `b${a.from.c},${a.from.r}>${a.to.c},${a.to.r}`;
+    case 'sacrifice':
+      return `x${a.at.c},${a.at.r}`;
+    default:
+      return a.type;
+  }
+}
+
+/**
+ * Khóa thế cờ cho bảng transposition (hash 64-bit dạng hai làn 32-bit).
+ * Chỉ gồm các trường ảnh hưởng tới nước hợp lệ + lượng giá + kết quả tương
+ * lai; bỏ qua nhật ký sự kiện và rngState (Hỗn Mang được chấm kỳ vọng nên
+ * RNG sắp tới không được phép lộ vào khóa). Quân được băm XOR không phụ
+ * thuộc thứ tự mảng, id quân chuẩn hóa thành vị trí — hai đường nước khác
+ * nhau dẫn tới cùng một thế cho cùng một khóa.
+ */
+function stateKey(state: GameState): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  const mix = (n: number): void => {
+    h1 = Math.imul(h1 ^ (n | 0), 0x01000193);
+    h2 = Math.imul(h2 ^ ((n | 0) + 0x9e3779b9), 0x85ebca6b);
+    h2 ^= h2 >>> 13;
+  };
+  const mixStr = (s: string): void => {
+    for (let i = 0; i < s.length; i++) mix(s.charCodeAt(i));
+    mix(0x2f);
+  };
+  const posOf = new Map<string, number>();
+  for (const p of state.pieces) posOf.set(p.id, p.c * 32 + p.r);
+  // Quân: XOR từng quân (không phụ thuộc thứ tự) + số quân.
+  let px1 = 0;
+  let px2 = 0;
+  for (const p of state.pieces) {
+    let a = 0x811c9dc5;
+    let b = 0x01000193;
+    const m = (n: number): void => {
+      a = Math.imul(a ^ (n | 0), 0x01000193);
+      b = Math.imul(b ^ ((n | 0) + 0x9e3779b9), 0x85ebca6b);
+      b ^= b >>> 13;
+    };
+    for (let i = 0; i < p.slug.length; i++) m(p.slug.charCodeAt(i));
+    m(p.side === 'm' ? 1 : 2);
+    m(p.kind === 'legend' ? 3 : 4);
+    m(p.c * 32 + p.r);
+    m(p.lifetimeLeft ?? -1);
+    m(p.tailsLeft ?? -1);
+    if (p.skillsUsed) {
+      for (const [k, n] of Object.entries(p.skillsUsed)) {
+        if (n <= 0) continue;
+        for (let i = 0; i < k.length; i++) m(k.charCodeAt(i));
+        m(n);
+      }
+    }
+    if (p.guardedById) m(1000 + (posOf.get(p.guardedById) ?? -1));
+    if (p.summonedPly === state.ply) m(777);
+    px1 ^= a;
+    px2 ^= b;
+  }
+  mix(px1);
+  mix(px2);
+  mix(state.pieces.length);
+  mixStr(state.mode);
+  mix(state.turn === 'm' ? 1 : 2);
+  mix(state.ply);
+  mix(state.turnsPlayed.m * 512 + state.turnsPlayed.o);
+  mix(state.energy.m * 64 + state.energy.o);
+  mix(state.spirit.m * 64 + state.spirit.o);
+  mix((state.frozen.L ? 1 : 0) + (state.frozen.R ? 2 : 0) + (state.escalated ? 4 : 0));
+  mix(state.consecutivePasses);
+  const mixSortedStrs = (xs: readonly string[]): void => {
+    let x1 = 0;
+    let x2 = 0;
+    for (const s of xs) {
+      let a = 0x811c9dc5;
+      for (let i = 0; i < s.length; i++) a = Math.imul(a ^ s.charCodeAt(i), 0x01000193);
+      x1 ^= a;
+      x2 ^= Math.imul(a, 0x85ebca6b);
+    }
+    mix(x1);
+    mix(x2);
+    mix(xs.length);
+  };
+  mixSortedStrs(state.summonedSpecies.m);
+  mixSortedStrs(state.summonedSpecies.o);
+  mixSortedStrs(state.lostPieces.m);
+  mixSortedStrs(state.lostPieces.o);
+  const mixIdPositions = (ids: readonly string[]): void => {
+    let x = 0;
+    for (const id of ids) x ^= Math.imul((posOf.get(id) ?? -1) + 31, 0x01000193);
+    mix(x);
+    mix(ids.length);
+  };
+  mixIdPositions(state.exhausted);
+  mixIdPositions(state.rooted);
+  for (const b of state.burning) mix(b.c * 4096 + b.r * 128 + (b.owner === 'm' ? 64 : 0) + b.turnsLeft);
+  mix(state.burning.length);
+  for (const f of state.floods) {
+    mix(posOf.get(f.legendId) ?? -1);
+    mixSortedStrs(f.cells);
+  }
+  for (const f of state.legendForests ?? []) {
+    mix(f.side === 'm' ? 11 : 12);
+    mixSortedStrs(f.cells);
+  }
+  for (const b of state.burrows ?? []) {
+    mix((b.side === 'm' ? 21 : 22) * 100000 + (b.a.c * 32 + b.a.r) * 512 + (b.b.c * 32 + b.b.r));
+  }
+  for (const w of state.burrowWaiting ?? []) {
+    mix(
+      (posOf.get(w.pieceId) ?? -1) * 100000 +
+        (w.entry.c * 32 + w.entry.r) * 512 +
+        (w.exit.c * 32 + w.exit.r) +
+        (w.transformed ? 7 : 0),
+    );
+  }
+  return `${(h1 >>> 0).toString(36)}.${(h2 >>> 0).toString(36)}`;
+}
+
+/** Bản đồ ô → quân cho một nút (orderScore tra cứu O(1) thay vì quét tuyến tính). */
+function pieceMap(state: GameState): Map<string, PieceState> {
+  const map = new Map<string, PieceState>();
+  for (const p of state.pieces) map.set(posKey(p.c, p.r), p);
+  return map;
+}
+
 /** Điểm sắp xếp nước (chỉ để ƯU TIÊN duyệt trước — không phải điểm lượng giá thật). */
-function orderScore(state: GameState, a: Action): number {
+function orderScore(state: GameState, a: Action, at: Map<string, PieceState>): number {
   const foe = otherSide(state.turn);
   switch (a.type) {
     case 'move': {
-      const mover = pieceAt(state, a.from.c, a.from.r);
-      const target = pieceAt(state, a.to.c, a.to.r);
+      const mover = at.get(posKey(a.from.c, a.from.r));
+      const target = at.get(posKey(a.to.c, a.to.r));
       if (mover?.kind === 'normal' && denOwnerAt(a.to.c, a.to.r, state.mode) === foe) {
         return 100_000; // vào hang địch = thắng ngay
       }
@@ -149,8 +329,16 @@ function orderScore(state: GameState, a: Action): number {
       return 0;
     }
     case 'transform': {
-      const target = pieceAt(state, a.to.c, a.to.r);
-      return target ? (pieceDef(target.slug)?.rank ?? 0) * 100 + 900 : 10;
+      const target = at.get(posKey(a.to.c, a.to.r));
+      if (target) return (pieceDef(target.slug)?.rank ?? 0) * 100 + 900;
+      // Biến hình yên tĩnh: hình càng đắt, tiến càng gần hang địch càng đáng xét.
+      const foeDen = denCell(foe, state.mode);
+      const advance =
+        Math.abs(a.from.c - foeDen.c) + Math.abs(a.from.r - foeDen.r) -
+        (Math.abs(a.to.c - foeDen.c) + Math.abs(a.to.r - foeDen.r));
+      const mover = at.get(posKey(a.from.c, a.from.r));
+      const rank = mover ? (pieceDef(mover.slug)?.rank ?? 0) : 0;
+      return 10 + (transformTier(a.form)?.cost ?? 0) * 6 + advance * 10 + rank * 2;
     }
     case 'summon': {
       const def = legendDef(a.species);
@@ -158,7 +346,7 @@ function orderScore(state: GameState, a: Action): number {
       // v0.2: ưu tiên theo giá 🔮 (loài đắt = mạnh hơn); hồi sinh kèm theo cộng nhẹ.
       // v0.8.0: Ngưu Lộc — tâm rừng che càng nhiều đồng minh càng được duyệt
       // trước (nhiều tâm rừng cùng giá, thứ tự duyệt quyết định phần lớn).
-      let bonus = a.revive ? 200 : 0;
+      let bonus = a.revive ? 200 + (pieceDef(a.revive.species)?.rank ?? 0) * 30 : 0;
       if (a.species === 'nguu-loc' && a.forestCenter) {
         const { c, r } = a.forestCenter;
         for (const p of state.pieces) {
@@ -181,48 +369,44 @@ function orderScore(state: GameState, a: Action): number {
       // v0.8.0: dịch chuyển của Chim Lạc Việt — chở quân cấp cao tới gần
       // hang địch được duyệt trước (hàng nghìn tổ hợp, thứ tự rất quan trọng).
       if (a.skill === 'dich-chuyen' && a.passenger && a.target) {
-        const passenger = pieceAt(state, a.passenger.c, a.passenger.r);
+        const passenger = at.get(posKey(a.passenger.c, a.passenger.r));
         const rank = passenger ? (pieceDef(passenger.slug)?.rank ?? 0) : 0;
         const foeDen = denCell(foe, state.mode);
         const dist = Math.abs(a.target.c - foeDen.c) + Math.abs(a.target.r - foeDen.r);
         return 200 + rank * 30 - dist * 5;
       }
-      // v0.9.0: hoán đổi của Hồ Ly — bắt cóc quân địch mạnh (kéo về vị trí
-      // của Hồ Ly, càng xa càng kịch tính) hoặc cứu đồng minh mạnh; đổi
-      // với thần thú địch cũng giá trị theo giá 🔮 của nó.
+      // v0.11.0: hoán đổi của Hồ Ly CHỈ với đồng minh — cứu/di dời quân
+      // nhà mạnh; đổi với thần thú đồng minh giá trị theo giá 🔮 của nó.
       if (a.skill === 'hoan-doi' && a.target) {
-        const target = pieceAt(state, a.target.c, a.target.r);
+        const target = at.get(posKey(a.target.c, a.target.r));
         if (!target) return 0;
         const worth =
           target.kind === 'legend'
             ? (legendDef(target.slug)?.cost ?? 0) * 4
             : (pieceDef(target.slug)?.rank ?? 0) * 10;
-        const dist =
-          Math.abs(a.target.c - a.at.c) + Math.abs(a.target.r - a.at.r);
-        return target.side === foe
-          ? 220 + worth * 3 + dist * 4
-          : 120 + worth * 2;
+        return 120 + worth * 2;
       }
-      // v0.10.9: đào hang của Địa Long — miệng đích toàn bàn: càng gần
-      // hang địch, cặp càng dài, càng gần đồng minh mạnh (quân sẽ chui)
-      // càng được duyệt trước; đích có quân nhà đứng chặn thì trừ điểm,
-      // đích có quân địch yếu đứng chặn thì cộng (chui sang ăn luôn).
-      if (a.skill === 'dao-hang' && a.target) {
+      // v0.11.0: đào hang của Địa Long — chọn cả hai miệng: miệng đích
+      // càng gần hang địch, cặp càng dài, miệng VÀO càng gần đồng minh
+      // mạnh (quân sẽ vào chờ) càng được duyệt trước; đích có quân nhà
+      // đứng chặn thì trừ điểm, đích có quân địch yếu đứng chặn thì cộng
+      // (chui sang ăn luôn).
+      if (a.skill === 'dao-hang' && a.target && a.entry) {
         const foeDen = denCell(foe, state.mode);
         const distDen =
           Math.abs(a.target.c - foeDen.c) + Math.abs(a.target.r - foeDen.r);
         const span =
-          Math.abs(a.target.c - a.at.c) + Math.abs(a.target.r - a.at.r);
+          Math.abs(a.target.c - a.entry.c) + Math.abs(a.target.r - a.entry.r);
         let allyNear = 0;
         for (const p of state.pieces) {
           if (p.kind !== 'normal' || p.side !== state.turn) continue;
           const d = Math.max(
-            Math.abs(p.c - a.target.c),
-            Math.abs(p.r - a.target.r),
+            Math.abs(p.c - a.entry.c),
+            Math.abs(p.r - a.entry.r),
           );
           if (d <= 2) allyNear += (pieceDef(p.slug)?.rank ?? 0) * (3 - d);
         }
-        const occupant = pieceAt(state, a.target.c, a.target.r);
+        const occupant = at.get(posKey(a.target.c, a.target.r));
         let occBonus = 0;
         if (occupant) {
           if (occupant.side === state.turn) occBonus = -50;
@@ -236,7 +420,7 @@ function orderScore(state: GameState, a: Action): number {
     case 'burrow': {
       // v0.10.9: chui hang — ăn quân chặn được ưu tiên như nước ăn,
       // chui trống ưu tiên theo độ gần hang địch của miệng đích.
-      const target = pieceAt(state, a.to.c, a.to.r);
+      const target = at.get(posKey(a.to.c, a.to.r));
       if (target) return (pieceDef(target.slug)?.rank ?? 0) * 100 + 950;
       const foeDen = denCell(foe, state.mode);
       const dist = Math.abs(a.to.c - foeDen.c) + Math.abs(a.to.r - foeDen.r);
@@ -256,9 +440,32 @@ function botActions(state: GameState): Action[] {
   return flip.length > 0 ? flip : actions;
 }
 
-function orderActions(state: GameState, actions: Action[]): Action[] {
+/**
+ * Sắp xếp nước cho một nút: nước trong bảng transposition duyệt đầu, rồi tới
+ * nước ăn/vào hang (orderScore cao), killer, history, còn lại theo orderScore.
+ */
+function orderActions(
+  state: GameState,
+  actions: Action[],
+  ctx: SearchCtx,
+  plyFromRoot: number,
+  ttBestKey: string | null,
+  at: Map<string, PieceState> = pieceMap(state),
+  baseScores?: Map<Action, number>,
+): Action[] {
+  const killers = ctx.killers.get(plyFromRoot) ?? [];
   return actions
-    .map((a) => ({ a, s: orderScore(state, a) }))
+    .map((a) => {
+      const key = actionKey(a);
+      let s = baseScores?.get(a) ?? orderScore(state, a, at);
+      if (key === ttBestKey) s += 50_000;
+      else if (s < 900) {
+        // Killer/history chỉ nâng nước YÊN TĨNH — nước ăn đã có thứ tự riêng.
+        if (killers.includes(key)) s += 800;
+        s += Math.min(ctx.history.get(key) ?? 0, 700);
+      }
+      return { a, s };
+    })
     .sort((x, y) => y.s - x.s)
     .map((x) => x.a);
 }
@@ -273,9 +480,10 @@ function isBurnSuicidal(state: GameState, a: Action): boolean {
   if (state.burning.length === 0) return false;
   const burn = new Set(state.burning.map((b) => posKey(b.c, b.r)));
   const hitsBurn = (c: number, r: number): boolean => burn.has(posKey(c, r));
+  const at = pieceMap(state);
   switch (a.type) {
     case 'move': {
-      const mover = pieceAt(state, a.from.c, a.from.r);
+      const mover = at.get(posKey(a.from.c, a.from.r));
       if (!mover || isAbsolutelyProtected(state, mover)) return false;
       // v0.6: Thương Long đớp bờ đứng lại ở `endAt` (ô nước) — ô `to` trên bờ
       // nó KHÔNG bước vào, không xét cháy ở đó.
@@ -283,13 +491,13 @@ function isBurnSuicidal(state: GameState, a: Action): boolean {
       return cells.some((p) => hitsBurn(p.c, p.r));
     }
     case 'transform': {
-      const mover = pieceAt(state, a.from.c, a.from.r);
+      const mover = at.get(posKey(a.from.c, a.from.r));
       if (!mover || isAbsolutelyProtected(state, mover)) return false;
       return hitsBurn(a.to.c, a.to.r);
     }
     case 'burrow': {
       // v0.10.9: chui sang miệng đích đang cháy cũng bị thiêu.
-      const mover = pieceAt(state, a.from.c, a.from.r);
+      const mover = at.get(posKey(a.from.c, a.from.r));
       if (!mover || isAbsolutelyProtected(state, mover)) return false;
       return hitsBurn(a.to.c, a.to.r);
     }
@@ -299,10 +507,10 @@ function isBurnSuicidal(state: GameState, a: Action): boolean {
     case 'skill': {
       // v0.9.0: hoán đổi đưa Hồ Ly hoặc quân đồng minh bị đổi chỗ đáp
       // xuống ô cháy là tự sát (Hồ Ly tốn đuôi, đồng minh chết) — tránh.
-      // Đổi quân ĐỊCH xuống ô cháy của Hồ Ly thì có lợi, không chặn.
+      // v0.11.0 hoán đổi chỉ với đồng minh nên cả hai đầu đều phải an toàn.
       if (a.skill !== 'hoan-doi' || !a.target) return false;
-      const fox = pieceAt(state, a.at.c, a.at.r);
-      const target = pieceAt(state, a.target.c, a.target.r);
+      const fox = at.get(posKey(a.at.c, a.at.r));
+      const target = at.get(posKey(a.target.c, a.target.r));
       if (!fox || !target) return false;
       if (hitsBurn(a.target.c, a.target.r) && !isAbsolutelyProtected(state, fox)) {
         return true; // Hồ Ly đáp xuống lửa
@@ -332,30 +540,87 @@ function burnSafeActions(state: GameState, actions: Action[]): Action[] {
 }
 
 /**
- * v0.8.0: CẮT TỈA hành động "rộng" cho bot — triệu hồi Ngưu Lộc sinh
- * gần 200 tổ hợp ô xuất hiện × tâm rừng toàn bàn (v0.10.5) và dịch chuyển của Chim Lạc Việt
- * sinh hàng trăm–nghìn tổ hợp quân × ô đích; duyệt hết ở mọi nút làm
- * tìm kiếm chậm gấp nhiều lần (đo được: ván Thần Thoại tự đấu ~3 giây/
- * lượt). Chỉ giữ K ứng viên điểm orderScore cao nhất của mỗi loại cho
- * bot xét; engine/UI/người chơi vẫn thấy TOÀN BỘ hành động hợp lệ.
- * v0.9.0: thêm hoán đổi của Hồ Ly (toàn bàn — tới ~30 ứng viên) và đào
- * hang của Địa Long (v0.10.9 miệng đích toàn bàn — tới ~85 ô miệng B,
- * giữ top 16 theo orderScore: gần hang địch/đồng minh mạnh).
+ * CẮT TỈA hành động "rộng" cho bot — các họ hành động sinh tổ hợp lớn:
+ * triệu hồi Ngưu Lộc (ô xuất hiện × tâm rừng toàn bàn), dịch chuyển Chim
+ * Lạc Việt, hoán đổi Hồ Ly, đào hang Địa Long, và từ v0.11.0 thêm BIẾN
+ * HÌNH YÊN TĨNH (quân × hình × ô đích — nguồn nổ nhánh chính ở thế giàu
+ * ⚡, đo được >120 nước ở một nút) cùng triệu hồi Phượng kèm hồi sinh
+ * (loài đã mất × ô hồi sinh). Chỉ giữ K ứng viên orderScore cao nhất của
+ * mỗi họ cho bot xét; nước biến hình ĂN QUÂN giữ toàn bộ. Engine/UI/người
+ * chơi vẫn thấy TOÀN BỘ hành động hợp lệ.
  */
-function pruneWideActions(state: GameState, actions: Action[]): Action[] {
+function pruneWideActions(
+  state: GameState,
+  actions: Action[],
+  at: Map<string, PieceState> = pieceMap(state),
+  baseScores?: Map<Action, number>,
+): Action[] {
+  const isQuietTransform = (a: Action): boolean =>
+    a.type === 'transform' && !at.has(posKey(a.to.c, a.to.r));
   const wide: { pred: (a: Action) => boolean; cap: number; count: number }[] = [
     { pred: (a) => a.type === 'summon' && a.species === 'nguu-loc', cap: 8, count: 0 },
-    { pred: (a) => a.type === 'skill' && a.skill === 'dich-chuyen', cap: 32, count: 0 },
-    { pred: (a) => a.type === 'skill' && a.skill === 'hoan-doi', cap: 24, count: 0 },
-    { pred: (a) => a.type === 'skill' && a.skill === 'dao-hang', cap: 16, count: 0 },
+    { pred: (a) => a.type === 'summon' && a.revive !== undefined, cap: 12, count: 0 },
+    { pred: (a) => a.type === 'skill' && a.skill === 'dich-chuyen', cap: 20, count: 0 },
+    { pred: (a) => a.type === 'skill' && a.skill === 'hoan-doi', cap: 16, count: 0 },
+    { pred: (a) => a.type === 'skill' && a.skill === 'dao-hang', cap: 12, count: 0 },
+    { pred: isQuietTransform, cap: 10, count: 0 },
   ];
   for (const a of actions) {
     for (const w of wide) if (w.pred(a)) w.count += 1;
   }
   if (wide.every((w) => w.count <= w.cap)) return actions;
+  // v0.11.0: cặp miệng đào hang có thể tới ~6000 hành động — chấm điểm
+  // RẺ theo từng miệng (miệng vào: đồng minh mạnh đứng gần; miệng đích:
+  // gần hang địch + quân chặn) rồi cộng cặp, thay vì orderScore đầy đủ
+  // cho từng cặp (vòng lặp quân × 6000 cặp sẽ vỡ ngân sách nghĩ).
+  const digScore = (() => {
+    const foe = otherSide(state.turn);
+    const foeDen = denCell(foe, state.mode);
+    const entryScore = new Map<string, number>();
+    const targetScore = new Map<string, number>();
+    const scoreCell = (c: number, r: number): void => {
+      const k = posKey(c, r);
+      if (entryScore.has(k)) return;
+      let allyNear = 0;
+      for (const p of state.pieces) {
+        if (p.kind !== 'normal' || p.side !== state.turn) continue;
+        const d = Math.max(Math.abs(p.c - c), Math.abs(p.r - r));
+        if (d <= 2) allyNear += (pieceDef(p.slug)?.rank ?? 0) * (3 - d);
+      }
+      entryScore.set(k, allyNear * 3);
+      const occupant = at.get(k);
+      let occBonus = 0;
+      if (occupant) {
+        if (occupant.side === state.turn) occBonus = -50;
+        else if (occupant.kind === 'legend') occBonus = -35;
+        else occBonus = 45 - (pieceDef(occupant.slug)?.rank ?? 0) * 6;
+      }
+      const distDen = Math.abs(c - foeDen.c) + Math.abs(r - foeDen.r);
+      targetScore.set(k, 170 - distDen * 7 + occBonus);
+    };
+    return (a: Action): number => {
+      if (a.type !== 'skill' || !a.entry || !a.target) return 0;
+      scoreCell(a.entry.c, a.entry.r);
+      scoreCell(a.target.c, a.target.r);
+      const span =
+        Math.abs(a.target.c - a.entry.c) + Math.abs(a.target.r - a.entry.r);
+      return (
+        (entryScore.get(posKey(a.entry.c, a.entry.r)) ?? 0) +
+        (targetScore.get(posKey(a.target.c, a.target.r)) ?? 0) +
+        span * 5
+      );
+    };
+  })();
   const scored = actions
     .filter((a) => wide.some((w) => w.count > w.cap && w.pred(a)))
-    .map((a) => ({ a, s: orderScore(state, a) }));
+    .map((a) => ({
+      a,
+      s:
+        baseScores?.get(a) ??
+        (a.type === 'skill' && a.skill === 'dao-hang'
+          ? digScore(a)
+          : orderScore(state, a, at)),
+    }));
   const keepSets = wide.map((w) =>
     w.count <= w.cap
       ? null
@@ -378,35 +643,251 @@ function pruneWideActions(state: GameState, actions: Action[]): Action[] {
   });
 }
 
-/** Negamax + alpha-beta. Trả điểm cho phe đang tới lượt ở `state`. Ném TIMEOUT khi hết giờ. */
+/** Nước này có phải nước ĂN QUÂN / tấn công diện rộng (cho quiescence + LMR) không. */
+function isTactical(state: GameState, a: Action, at: Map<string, PieceState>): boolean {
+  switch (a.type) {
+    case 'move': {
+      const mover = at.get(posKey(a.from.c, a.from.r));
+      if (
+        mover?.kind === 'normal' &&
+        denOwnerAt(a.to.c, a.to.r, state.mode) === otherSide(state.turn)
+      ) {
+        return true; // vào hang địch
+      }
+      const target = at.get(posKey(a.to.c, a.to.r));
+      return target !== undefined && target.side !== state.turn;
+    }
+    case 'transform':
+    case 'burrow': {
+      const target = at.get(posKey(a.to.c, a.to.r));
+      return target !== undefined && target.side !== state.turn;
+    }
+    case 'skill':
+      return a.skill === 'phun-lua' || a.skill === 'hon-mang';
+    default:
+      return false;
+  }
+}
+
+/** Giá trị thô của nạn nhân cho delta pruning trong quiescence. */
+function victimValue(state: GameState, a: Action, at: Map<string, PieceState>): number {
+  if (a.type === 'move' || a.type === 'transform' || a.type === 'burrow') {
+    const target = at.get(posKey(a.to.c, a.to.r));
+    if (!target) return 0;
+    return target.kind === 'legend'
+      ? (legendDef(target.slug)?.cost ?? 0) * 55
+      : (pieceDef(target.slug)?.rank ?? 0) * 100;
+  }
+  return 600; // phun lửa / Hỗn Mang: không delta-prune theo nạn nhân đơn lẻ
+}
+
+function checkDeadline(ctx: SearchCtx): void {
+  if (Date.now() > ctx.deadline) throw TIMEOUT;
+}
+
+/**
+ * Sinh nước CHIẾN THUẬT rẻ cho quiescence — không gọi legalActions đầy đủ
+ * (ở thế giàu ⚡/🔮 legalActions sinh hàng trăm nước biến hình/triệu hồi,
+ * đắt hơn cả phần còn lại của nút yên tĩnh). Chỉ gồm: ăn quân bằng nước đi
+ * thường/thần thú, vào hang địch, chui hang ăn quân chặn, phun lửa Rồng và
+ * phân giải Hỗn Mang bắt buộc. Biến hình ăn quân bị bỏ qua ở tầng yên tĩnh
+ * (tìm kiếm chính vẫn xét ở độ sâu ≥ 1) — đánh đổi có chủ đích lấy tốc độ.
+ */
+function tacticalActions(state: GameState, at: Map<string, PieceState>): Action[] {
+  const gate = deGiangGatePiece(state);
+  if (gate) {
+    return [{ type: 'skill', at: { c: gate.c, r: gate.r }, skill: 'hon-mang' }];
+  }
+  const foe = otherSide(state.turn);
+  const out: Action[] = [];
+  for (const p of state.pieces) {
+    if (p.side !== state.turn || isImmobilized(state, p)) continue;
+    if (p.kind === 'legend') {
+      for (const a of legendMoveActions(state, p)) {
+        if (isTactical(state, a, at)) out.push(a);
+      }
+      if (p.slug === 'rong') {
+        for (const a of skillActionsFor(state, p)) {
+          if (a.skill === 'phun-lua') out.push(a);
+        }
+      }
+      continue;
+    }
+    for (const to of movesForPiece(state, p)) {
+      const target = at.get(posKey(to.c, to.r));
+      if (
+        (target && target.side === foe) ||
+        denOwnerAt(to.c, to.r, state.mode) === foe
+      ) {
+        out.push({ type: 'move', from: { c: p.c, r: p.r }, to });
+      }
+    }
+    if (isFullMode(state.mode)) {
+      const burrow = burrowTeleportAction(state, p);
+      if (burrow && isTactical(state, burrow, at)) out.push(burrow);
+    }
+  }
+  return out;
+}
+
+/**
+ * Tìm kiếm YÊN TĨNH (quiescence): ở lá của tìm kiếm chính, chỉ xét tiếp các
+ * nước ăn quân / phun lửa / vào hang / phân giải Hỗn Mang cho tới khi thế cờ
+ * yên, tránh mù chân trời kiểu "ăn quân ở nước cuối rồi bị ăn lại ngay".
+ * Stand-pat: phe đang đi luôn có lựa chọn không ăn nữa.
+ */
+function quiescence(
+  state: GameState,
+  alpha: number,
+  beta: number,
+  ctx: SearchCtx,
+  qDepth: number,
+  plyFromRoot: number,
+): number {
+  if (state.winner) return terminalScore(state);
+  ctx.nodes += 1;
+  if ((ctx.nodes & 127) === 0) checkDeadline(ctx);
+  const standPat = ctx.evalFn(state, state.turn);
+  if (qDepth <= 0) return standPat;
+  const at = pieceMap(state);
+  const tactical = tacticalActions(state, at);
+  // Đế Giang tới lượt phân giải là BẮT BUỘC (botActions chỉ trả nước đó) —
+  // không có lựa chọn stand-pat, phải xét kỳ vọng của nó.
+  const forcedChaos = tactical.some((a) => a.type === 'skill' && a.skill === 'hon-mang');
+  if (!forcedChaos) {
+    if (standPat >= beta) return standPat;
+    if (standPat > alpha) alpha = standPat;
+  }
+  let checked = 0;
+  // Trần 6 nước chiến thuật mỗi nút yên tĩnh: sinh nước hợp lệ ở thế giàu
+  // quân rất đắt, xét mọi nước ăn nhỏ không đáng giá so với độ sâu chính.
+  const orderedTactical = orderActions(state, tactical, ctx, plyFromRoot, null).slice(0, 6);
+  for (const a of orderedTactical) {
+    if ((checked++ & 15) === 0) checkDeadline(ctx);
+    // Delta pruning: ăn quân quá nhỏ không thể kéo điểm lên tới alpha.
+    if (!forcedChaos && standPat + victimValue(state, a, at) + 150 < alpha) continue;
+    const v = actionValueQ(state, a, alpha, beta, ctx, qDepth, plyFromRoot);
+    if (v >= beta) return v;
+    if (v > alpha) alpha = v;
+  }
+  return alpha;
+}
+
+/** Giá trị hành động trong quiescence (Hỗn Mang vẫn lấy kỳ vọng 12 kết quả). */
+function actionValueQ(
+  state: GameState,
+  a: Action,
+  alpha: number,
+  beta: number,
+  ctx: SearchCtx,
+  qDepth: number,
+  plyFromRoot: number,
+): number {
+  if (ctx.chaosExpectation && a.type === 'skill' && a.skill === 'hon-mang') {
+    let sum = 0;
+    for (const seed of CHAOS_REPRESENTATIVE_SEEDS) {
+      checkDeadline(ctx);
+      const child = applyAction({ ...state, rngState: seed }, a);
+      sum += -quiescence(child, -Infinity, Infinity, ctx, qDepth - 1, plyFromRoot + 1);
+    }
+    return sum / CHAOS_REPRESENTATIVE_SEEDS.length;
+  }
+  return -quiescence(applyAction(state, a), -beta, -alpha, ctx, qDepth - 1, plyFromRoot + 1);
+}
+
+/** Ghi killer/history khi một nước YÊN TĨNH gây cắt tỉa beta. */
+function recordCutoff(ctx: SearchCtx, plyFromRoot: number, a: Action, depth: number): void {
+  const key = actionKey(a);
+  const killers = ctx.killers.get(plyFromRoot) ?? [];
+  if (!killers.includes(key)) {
+    killers.unshift(key);
+    ctx.killers.set(plyFromRoot, killers.slice(0, 2));
+  }
+  ctx.history.set(key, (ctx.history.get(key) ?? 0) + depth * depth);
+}
+
+/** Negamax + alpha-beta + PVS + bảng transposition. Trả điểm cho phe đang tới lượt. */
 function negamax(
   state: GameState,
   depth: number,
   alpha: number,
   beta: number,
   ctx: SearchCtx,
+  plyFromRoot: number,
 ): number {
   if (state.winner) return terminalScore(state);
-  if (depth <= 0) return ctx.evalFn(state, state.turn);
+  if (depth <= 0) {
+    return ctx.qDepth > 0
+      ? quiescence(state, alpha, beta, ctx, ctx.qDepth, plyFromRoot)
+      : ctx.evalFn(state, state.turn);
+  }
   ctx.nodes += 1;
-  if ((ctx.nodes & 255) === 0 && Date.now() > ctx.deadline) throw TIMEOUT;
-  const actions = pruneWideActions(state, botActions(state));
+  if ((ctx.nodes & 127) === 0) checkDeadline(ctx);
+
+  const alphaOrig = alpha;
+  const key = stateKey(state);
+  const ttEntry = ctx.tt.get(key);
+  let ttBestKey: string | null = null;
+  if (ttEntry) {
+    ttBestKey = ttEntry.bestKey;
+    if (ttEntry.depth >= depth) {
+      if (ttEntry.flag === 'exact') return ttEntry.value;
+      if (ttEntry.flag === 'lower') alpha = Math.max(alpha, ttEntry.value);
+      else beta = Math.min(beta, ttEntry.value);
+      if (alpha >= beta) return ttEntry.value;
+    }
+  }
+
+  const at0 = pieceMap(state);
+  const actions = pruneWideActions(state, botActions(state), at0);
   if (actions.length === 0) {
     // v0.3: bí nước KHÔNG còn là thua — phe đó BỎ QUA LƯỢT (pass), ván chạy
     // tiếp (hòa nếu pass liên tiếp đạt giới hạn — engine tự chốt winner).
-    return -negamax(applyAction(state, { type: 'pass' }), depth - 1, -beta, -alpha, ctx);
+    return -negamax(applyAction(state, { type: 'pass' }), depth - 1, -beta, -alpha, ctx, plyFromRoot + 1);
   }
+  const at = at0;
   let best = -Infinity;
+  let bestKey: string | null = null;
   let checked = 0;
-  for (const a of orderActions(state, actions)) {
+  const ordered = orderActions(state, actions, ctx, plyFromRoot, ttBestKey, at);
+  for (let i = 0; i < ordered.length; i++) {
+    const a = ordered[i]!;
     // Kiểm tra deadline ngay trong vòng hành động: một nút có thể có hàng
     // trăm hành động (triệu hồi/biến hình), chờ tới nút kế tiếp mới kiểm tra
     // sẽ vượt ngân sách nghĩ rất xa ở thế đông quân.
-    if ((checked++ & 15) === 0 && Date.now() > ctx.deadline) throw TIMEOUT;
-    const v = actionValue(state, a, depth, alpha, beta, ctx);
-    if (v > best) best = v;
+    if ((checked++ & 15) === 0) checkDeadline(ctx);
+    let v: number;
+    if (i === 0) {
+      v = actionValue(state, a, depth, alpha, beta, ctx, plyFromRoot);
+    } else {
+      // PVS: nước sau nước đầu chỉ cần chứng minh KHÔNG tốt hơn alpha.
+      // Giảm độ sâu muộn (LMR) cho nước yên tĩnh xếp sau ở độ sâu ≥ 3.
+      const quiet =
+        (a.type === 'move' || a.type === 'transform' || a.type === 'burrow') &&
+        !isTactical(state, a, at);
+      const reduce = depth >= 3 && i >= 4 && quiet ? 1 : 0;
+      v = actionValue(state, a, depth - reduce, alpha, alpha + 1, ctx, plyFromRoot);
+      if (v > alpha && (reduce > 0 || v < beta)) {
+        v = actionValue(state, a, depth, alpha, beta, ctx, plyFromRoot);
+      }
+    }
+    if (v > best) {
+      best = v;
+      bestKey = actionKey(a);
+    }
     if (best > alpha) alpha = best;
-    if (alpha >= beta) break;
+    if (alpha >= beta) {
+      if (!isTactical(state, a, at)) recordCutoff(ctx, plyFromRoot, a, depth);
+      break;
+    }
+  }
+  if (ctx.tt.size < 300_000) {
+    ctx.tt.set(key, {
+      depth,
+      value: best,
+      flag: best <= alphaOrig ? 'upper' : best >= beta ? 'lower' : 'exact',
+      bestKey,
+    });
   }
   return best;
 }
@@ -424,17 +905,18 @@ function actionValue(
   alpha: number,
   beta: number,
   ctx: SearchCtx,
+  plyFromRoot: number,
 ): number {
   if (ctx.chaosExpectation && a.type === 'skill' && a.skill === 'hon-mang') {
     let sum = 0;
     for (const seed of CHAOS_REPRESENTATIVE_SEEDS) {
-      if (Date.now() > ctx.deadline) throw TIMEOUT;
+      checkDeadline(ctx);
       const child = applyAction({ ...state, rngState: seed }, a);
-      sum += -negamax(child, depth - 1, -Infinity, Infinity, ctx);
+      sum += -negamax(child, depth - 1, -Infinity, Infinity, ctx, plyFromRoot + 1);
     }
     return sum / CHAOS_REPRESENTATIVE_SEEDS.length;
   }
-  return -negamax(applyAction(state, a), depth - 1, -beta, -alpha, ctx);
+  return -negamax(applyAction(state, a), depth - 1, -beta, -alpha, ctx, plyFromRoot + 1);
 }
 
 interface RootResult {
@@ -446,14 +928,36 @@ interface RootResult {
 }
 
 /** Một vòng đào sâu ở nút gốc: chấm mọi hành động ở đúng `depth`, cửa sổ đầy cho nước đầu. */
-function rootOnce(state: GameState, actions: Action[], depth: number, ctx: SearchCtx): RootResult {
+function rootOnce(
+  state: GameState,
+  actions: Action[],
+  depth: number,
+  ctx: SearchCtx,
+  prevValues: Map<Action, number> | null,
+): RootResult {
   const values = new Map<Action, number>();
   let alpha = -Infinity;
   let bestAction: Action | null = null;
   let bestValue = -Infinity;
-  for (const a of orderActions(state, actions)) {
-    if (bestAction !== null && Date.now() > ctx.deadline) throw TIMEOUT;
-    let v = actionValue(state, a, depth, alpha, Infinity, ctx);
+  // Vòng đào sâu trước đã chấm điểm từng nước: duyệt nước điểm cao trước
+  // giúp cắt tỉa alpha-beta hiệu quả hơn hẳn ở vòng sâu hơn.
+  const ordered = prevValues
+    ? [...actions].sort(
+        (x, y) => (prevValues.get(y) ?? -Infinity) - (prevValues.get(x) ?? -Infinity),
+      )
+    : orderActions(state, actions, ctx, 0, null);
+  for (let i = 0; i < ordered.length; i++) {
+    const a = ordered[i]!;
+    if (bestAction !== null) checkDeadline(ctx);
+    let v: number;
+    if (i === 0) {
+      v = actionValue(state, a, depth, alpha, Infinity, ctx, 0);
+    } else {
+      v = actionValue(state, a, depth, alpha, alpha + 1, ctx, 0);
+      // v chạm alpha có thể chỉ là biên trên — xét lại cửa sổ đầy để điểm
+      // từng nước gốc đủ chính xác cho hòa điểm / sai lầm có kiểm soát.
+      if (v >= alpha - 0.5) v = actionValue(state, a, depth, alpha, Infinity, ctx, 0);
+    }
     if (a.type === 'summon') v += ctx.summonUrgency(a.species);
     values.set(a, v);
     if (v > bestValue) {
@@ -470,7 +974,9 @@ function shallowRoot(state: GameState, actions: Action[], ctx: SearchCtx): RootR
   const values = new Map<Action, number>();
   let bestAction: Action | null = null;
   let bestValue = -Infinity;
-  for (const a of orderActions(state, actions)) {
+  let checked = 0;
+  for (const a of orderActions(state, actions, ctx, 0, null)) {
+    if (bestAction !== null && (checked++ & 7) === 0 && Date.now() > ctx.deadline) break;
     let v: number;
     if (ctx.chaosExpectation && a.type === 'skill' && a.skill === 'hon-mang') {
       let sum = 0;
@@ -494,12 +1000,13 @@ function shallowRoot(state: GameState, actions: Action[], ctx: SearchCtx): RootR
 /** Đào sâu lặp 1→maxDepth; giữ kết quả của độ sâu HOÀN THÀNH gần nhất khi hết giờ. */
 function rootSearch(state: GameState, maxDepth: number, ctx: SearchCtx): RootResult {
   // Nút gốc là nước THẬT của bot: loại nước tự đi vào ô cháy (v0.3) +
-  // cắt tỉa hành động rộng của đợt thần thú 2 (v0.8.0).
+  // cắt tỉa hành động rộng (v0.8.0, mở rộng v0.11.0).
   const actions = pruneWideActions(state, burnSafeActions(state, botActions(state)));
   let completed: RootResult | null = null;
   for (let d = 1; d <= maxDepth; d++) {
+    if (completed !== null && Date.now() > ctx.deadline) break;
     try {
-      completed = rootOnce(state, actions, d, ctx);
+      completed = rootOnce(state, actions, d, ctx, completed?.values ?? null);
     } catch (e) {
       if (e !== TIMEOUT) throw e;
       break; // hết giờ — dùng kết quả độ sâu trước
@@ -558,12 +1065,15 @@ export function chooseBotTurn(
   const level = botLevel(levelKey);
   const rng = opts.rng ?? Math.random;
   const randomness = opts.randomness ?? level.randomness;
-  // v0.7.0 (PLAN-v070 mục J): độ sâu theo chế độ nằm ở config — Thần Thoại
-  // có trần riêng (modes.than-thoai.botMaxDepth); giới hạn THỜI GIAN
-  // (maxThinkMs, đào sâu lặp) vẫn là chuẩn chính trên bàn lớn.
+  // Trần độ sâu theo chế độ: Thần Thoại dùng mythicDepth của mức (v0.11.0),
+  // vẫn bị chặn bởi modes.than-thoai.botMaxDepth trong config; ngân sách
+  // THỜI GIAN theo mức là chuẩn cứng chính.
   const depthCap = botMaxDepthFor(state.mode);
-  const maxDepth = Math.min(opts.depth ?? level.depth, depthCap ?? Infinity);
-  const maxThinkMs = opts.maxThinkMs ?? BOT_MAX_THINK_MS;
+  const levelDepth =
+    state.mode === 'than-thoai' ? (level.mythicDepth ?? level.depth) : level.depth;
+  const maxDepth = Math.min(opts.depth ?? levelDepth, depthCap ?? Infinity);
+  const maxThinkMs = opts.maxThinkMs ?? level.maxThinkMs ?? BOT_MAX_THINK_MS;
+  const blunderWindow = opts.blunderWindow ?? level.blunderWindow ?? 0;
 
   const actions = botActions(state);
   if (actions.length === 0) {
@@ -580,7 +1090,9 @@ export function chooseBotTurn(
 
   const urgencyOpt = opts.summonUrgency;
   const ctx: SearchCtx = {
-    deadline: Date.now() + maxThinkMs,
+    // Biên an toàn 40ms: mọi vòng lặp tôn trọng deadline này nên thời gian
+    // nghĩ thực tế không vượt ngân sách của mức.
+    deadline: Date.now() + Math.max(50, maxThinkMs - 40),
     nodes: 0,
     evalFn: opts.evaluateFn ?? evaluate,
     summonUrgency:
@@ -590,9 +1102,14 @@ export function chooseBotTurn(
           ? () => urgencyOpt
           : defaultSummonUrgency,
     chaosExpectation: opts.chaosExpectation ?? true,
+    qDepth: opts.quiescence ?? level.quiescence ?? 0,
+    tt: new Map(),
+    killers: new Map(),
+    history: new Map(),
   };
-  let best: (BotTurnPlan & { values: Map<Action, number> }) | null = null;
+  let best: (BotTurnPlan & { values: Map<Action, number>; rootState: GameState }) | null = null;
   for (const k of convertCandidates(state, ctx.deadline)) {
+    if (best !== null && Date.now() > ctx.deadline) break;
     const sk = applyConverts(state, k);
     const res = rootSearch(sk, maxDepth, ctx);
     const cand = {
@@ -602,24 +1119,55 @@ export function chooseBotTurn(
       depth: res.depth,
       nodes: ctx.nodes,
       values: res.values,
+      rootState: sk,
     };
     // Phương án đổi ⚡ phải hơn phương án không đổi một biên nhỏ mới đáng chọn
     // (tránh đổi ⚡ vô cớ khi điểm xấp xỉ nhau).
     if (!best || cand.value > best.value + 1) best = cand;
-    if (Date.now() > ctx.deadline) break;
   }
   if (!best) return null;
 
-  // Hòa điểm: chọn ngẫu nhiên trong các hành động cùng đạt điểm tốt nhất của kế hoạch.
-  const ties = [...best.values.entries()].filter(([, v]) => v === best!.value);
+  // Chọn nước cuối: hòa điểm thì ngẫu nhiên trong nhóm tốt nhất; mức có
+  // blunderWindow (Dễ) thì ngẫu nhiên trong nhóm nước kém tốt nhất không
+  // quá cửa sổ điểm — sai lầm có kiểm soát thay vì đi ngẫu nhiên thuần.
+  // LƯU Ý: điểm từng nước gốc từ PVS có thể chỉ là BIÊN trên (nước xét sau
+  // nước đầu bằng cửa sổ hẹp) — nước kém hơn vẫn có thể ghi điểm bằng nước
+  // tốt nhất. Vì vậy các ứng viên trong pool được xét lại CHÍNH XÁC bằng
+  // cửa sổ đầy ở cùng độ sâu trước khi chọn; hết giờ thì giữ nước tốt nhất
+  // mà tìm kiếm gốc đã xác nhận.
+  const window = Math.max(0, blunderWindow);
+  let pool = [...best.values.entries()].filter(([, v]) => v >= best!.value - window);
   let action = best.action;
-  if (ties.length > 1) {
-    action = ties[Math.floor(rng() * ties.length)]![0];
+  let value = best.value;
+  if (pool.length > 1 && best.depth > 0) {
+    try {
+      const exact: [Action, number][] = [];
+      for (const [a] of pool) {
+        checkDeadline(ctx);
+        let v = actionValue(best.rootState, a, best.depth, -Infinity, Infinity, ctx, 0);
+        if (a.type === 'summon') v += ctx.summonUrgency(a.species);
+        exact.push([a, v]);
+      }
+      const exactBest = Math.max(...exact.map(([, v]) => v));
+      pool = exact.filter(([, v]) => v >= exactBest - window);
+      value = exactBest;
+    } catch (e) {
+      if (e !== TIMEOUT) throw e;
+      pool = [[best.action, best.value]];
+    }
+  }
+  if (pool.length > 1) {
+    const picked = pool[Math.floor(rng() * pool.length)]!;
+    action = picked[0];
+    value = picked[1];
+  } else if (pool.length === 1) {
+    action = pool[0]![0];
+    value = pool[0]![1];
   }
   return {
     converts: best.converts,
     action,
-    value: best.value,
+    value,
     depth: best.depth,
     nodes: best.nodes,
   };

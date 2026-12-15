@@ -71,9 +71,12 @@ function sameAction(a: Action, b: Action): boolean {
 
 describe('cấu hình bot (rules.json)', () => {
   it('mức máy và giới hạn thời gian đọc từ bot.levels / bot.maxThinkMs', () => {
-    expect(botLevel('de')).toMatchObject({ depth: 1, randomness: 0.35 });
-    expect(botLevel('vua')).toMatchObject({ depth: 2, randomness: 0.1 });
-    expect(botLevel('kho')).toMatchObject({ depth: 3, randomness: 0 });
+    // v0.11.0: 4 mức Dễ/Vừa/Khó/Cao thủ, ngân sách nghĩ riêng từng mức.
+    expect(botLevel('de')).toMatchObject({ depth: 1, randomness: 0, blunderWindow: 350 });
+    expect(botLevel('vua')).toMatchObject({ depth: 2, mythicDepth: 2, randomness: 0.1, blunderWindow: 150 });
+    expect(botLevel('kho')).toMatchObject({ depth: 4, mythicDepth: 3, randomness: 0 });
+    expect(botLevel('cao-thu')).toMatchObject({ depth: 5, mythicDepth: 4, randomness: 0 });
+    expect(botLevel('cao-thu').maxThinkMs).toBeGreaterThan(botLevel('kho').maxThinkMs!);
     expect(BOT_MAX_THINK_MS).toBe(1500);
   });
 });
@@ -255,14 +258,23 @@ describe('bot gọi thần thú (v0.2 — bỏ khắc chế, chấm theo giá �
 });
 
 describe('độ ngẫu nhiên và giới hạn thời gian', () => {
-  it('nhánh ngẫu nhiên của mức Dễ: chọn hành động hợp lệ bất kỳ theo RNG', () => {
+  it('nhánh ngẫu nhiên thuần vẫn hoạt động khi ghi đè randomness (mức Vừa)', () => {
     const state = createInitialState('beastmorph');
     const actions = legalActions(state);
-    // rng: 0.1 < randomness 0.35 → vào nhánh ngẫu nhiên; 0.0 → hành động đầu tiên.
-    const plan = chooseBotTurn(state, 'de', { rng: queueRng([0.1, 0.0]) });
+    // rng: 0.1 < randomness ghi đè 0.35 → vào nhánh ngẫu nhiên; 0.0 → hành động đầu tiên.
+    const plan = chooseBotTurn(state, 'vua', { rng: queueRng([0.1, 0.0]), randomness: 0.35 });
     expect(plan?.converts).toBe(0);
     expect(plan?.depth).toBe(0);
     expect(sameAction(plan!.action, actions[0]!)).toBe(true);
+  });
+
+  it('mức Dễ sai lầm có kiểm soát: nước chọn nằm trong cửa sổ điểm quanh nước tốt nhất', () => {
+    const state = createInitialState('beastmorph');
+    const best = chooseBotTurn(state, 'de', { rng: lcg(5), blunderWindow: 0 })!;
+    const plan = chooseBotTurn(state, 'de', { rng: lcg(5) })!;
+    expect(plan.depth).toBe(1);
+    expect(plan.value).toBeGreaterThanOrEqual(best.value - 350 - 0.001);
+    expect(applyPlan(state, plan).turn).toBe('o');
   });
 
   it('không vượt quá nhiều lần maxThinkMs ở thế khai cuộc mức Khó', () => {

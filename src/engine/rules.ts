@@ -141,9 +141,49 @@ export interface BoardProfile {
   riverBranches: Record<RiverBranch, { cols: number[]; rows: number[] }>;
   startPosition: Record<Side, Record<string, string>>;
   turnLimitPerSide: number;
+  /** Lưới địa hình tính sẵn [hàng][cột] (v0.11.0 tăng tốc sinh nước). */
+  terrainGrid: string[][];
+  /** Phe sở hữu từng hàng tính sẵn (null = hàng giữa). */
+  rowSideGrid: (Side | null)[];
+  /** Nhánh sông từng ô tính sẵn [hàng][cột] (null = không phải sông). */
+  riverBranchGrid: (RiverBranch | null)[][];
 }
 
-const DEFAULT_PROFILE: BoardProfile = {
+/** Dựng hồ sơ bàn kèm lưới tra cứu địa hình tính sẵn một lần lúc nạp module. */
+function makeProfile(
+  base: Omit<BoardProfile, 'terrainGrid' | 'rowSideGrid' | 'riverBranchGrid'>,
+): BoardProfile {
+  const terrainGrid: string[][] = [];
+  const riverBranchGrid: (RiverBranch | null)[][] = [];
+  for (let r = 0; r < base.rows; r++) {
+    const tRow: string[] = [];
+    const bRow: (RiverBranch | null)[] = [];
+    for (let c = 0; c < base.cols; c++) {
+      const ch = base.map[r]?.[c];
+      const terrain = ch ? (base.legendChars[ch] ?? 'dat_trong') : 'dat_trong';
+      tRow.push(terrain);
+      let branch: RiverBranch | null = null;
+      if (terrain === 'song') {
+        for (const b of ['L', 'R'] as RiverBranch[]) {
+          const d = base.riverBranches[b];
+          if (d.cols.includes(c) && d.rows.includes(r)) branch = b;
+        }
+      }
+      bRow.push(branch);
+    }
+    terrainGrid.push(tRow);
+    riverBranchGrid.push(bRow);
+  }
+  const rowSideGrid: (Side | null)[] = [];
+  for (let r = 0; r < base.rows; r++) {
+    rowSideGrid.push(
+      base.ownerByRow.o.includes(r) ? 'o' : base.ownerByRow.m.includes(r) ? 'm' : null,
+    );
+  }
+  return { ...base, terrainGrid, rowSideGrid, riverBranchGrid };
+}
+
+const DEFAULT_PROFILE: BoardProfile = makeProfile({
   cols: cfg.board.cols,
   rows: cfg.board.rows,
   map: cfg.board.map,
@@ -152,11 +192,11 @@ const DEFAULT_PROFILE: BoardProfile = {
   riverBranches: cfg.board.river_branches,
   startPosition: cfg.startPosition_CONFIRM,
   turnLimitPerSide: cfg.winConditions.turnLimit_CONFIRM.turnsPerSide,
-};
+});
 
 const MYTHIC_CFG = cfg.modes?.['than-thoai'];
 const MYTHIC_PROFILE: BoardProfile | null = MYTHIC_CFG
-  ? {
+  ? makeProfile({
       cols: MYTHIC_CFG.board.cols,
       rows: MYTHIC_CFG.board.rows,
       map: MYTHIC_CFG.board.map,
@@ -165,7 +205,7 @@ const MYTHIC_PROFILE: BoardProfile | null = MYTHIC_CFG
       riverBranches: MYTHIC_CFG.board.river_branches,
       startPosition: MYTHIC_CFG.startPosition,
       turnLimitPerSide: MYTHIC_CFG.turnLimitPerSide,
-    }
+    })
   : null;
 
 /** Hồ sơ bàn của một chế độ (không truyền mode = bàn mặc định 9×11). */
@@ -250,17 +290,12 @@ export function inBounds(c: number, r: number, mode?: RulesetMode): boolean {
 
 /** Tên địa hình tại ô (c, r) theo board.legend trong rules.json, vd 'song', 'nui', 'hang'. */
 export function terrainAt(c: number, r: number, mode?: RulesetMode): string {
-  const p = boardProfile(mode);
-  const ch = p.map[r]?.[c];
-  return ch ? (p.legendChars[ch] ?? 'dat_trong') : 'dat_trong';
+  return boardProfile(mode).terrainGrid[r]?.[c] ?? 'dat_trong';
 }
 
 /** Phe sở hữu nửa bàn chứa hàng r ('o' = hàng nhà Đỏ, 'm' = hàng nhà Xanh), null ở hàng giữa. */
 function rowSide(r: number, mode?: RulesetMode): Side | null {
-  const p = boardProfile(mode);
-  if (p.ownerByRow.o.includes(r)) return 'o';
-  if (p.ownerByRow.m.includes(r)) return 'm';
-  return null;
+  return boardProfile(mode).rowSideGrid[r] ?? null;
 }
 
 /** Nếu ô (c, r) là hang: phe chủ hang; ngược lại null. */
@@ -275,13 +310,7 @@ export function trapOwnerAt(c: number, r: number, mode?: RulesetMode): Side | nu
 
 /** Nhánh sông chứa ô (c, r), null nếu ô không phải sông. */
 export function riverBranchAt(c: number, r: number, mode?: RulesetMode): RiverBranch | null {
-  if (terrainAt(c, r, mode) !== 'song') return null;
-  const p = boardProfile(mode);
-  for (const b of ['L', 'R'] as RiverBranch[]) {
-    const d = p.riverBranches[b];
-    if (d.cols.includes(c) && d.rows.includes(r)) return b;
-  }
-  return null;
+  return boardProfile(mode).riverBranchGrid[r]?.[c] ?? null;
 }
 
 export function pieceDef(slug: string): PieceDef | undefined {
@@ -408,27 +437,44 @@ export function altarOwnerAt(c: number, r: number, mode?: RulesetMode): Side | n
   return terrainAt(c, r, mode) === 'te_dan' ? rowSide(r, mode) : null;
 }
 
+/** Cache ô hang/tế đàn theo hồ sơ bàn (v0.11.0 — trước đây quét toàn bàn mỗi lần gọi). */
+const denCellCache = new Map<BoardProfile, Record<Side, { c: number; r: number }>>();
+const altarCellsCache = new Map<BoardProfile, Record<Side, { c: number; r: number }[]>>();
+
 /** Mọi ô tế đàn của một phe (theo bản đồ: 2 ô mỗi phe). */
 export function altarCells(side: Side, mode?: RulesetMode): { c: number; r: number }[] {
   const p = boardProfile(mode);
-  const out: { c: number; r: number }[] = [];
-  for (let r = 0; r < p.rows; r++) {
-    for (let c = 0; c < p.cols; c++) {
-      if (altarOwnerAt(c, r, mode) === side) out.push({ c, r });
+  let cached = altarCellsCache.get(p);
+  if (!cached) {
+    cached = { m: [], o: [] };
+    for (let r = 0; r < p.rows; r++) {
+      for (let c = 0; c < p.cols; c++) {
+        const owner = altarOwnerAt(c, r, mode);
+        if (owner) cached[owner].push({ c, r });
+      }
     }
+    altarCellsCache.set(p, cached);
   }
-  return out;
+  return cached[side].map((cell) => ({ ...cell }));
 }
 
 /** Ô hang của một phe. */
 export function denCell(side: Side, mode?: RulesetMode): { c: number; r: number } {
   const p = boardProfile(mode);
-  for (let r = 0; r < p.rows; r++) {
-    for (let c = 0; c < p.cols; c++) {
-      if (denOwnerAt(c, r, mode) === side) return { c, r };
+  let cached = denCellCache.get(p);
+  if (!cached) {
+    cached = {} as Record<Side, { c: number; r: number }>;
+    for (let r = 0; r < p.rows; r++) {
+      for (let c = 0; c < p.cols; c++) {
+        const owner = denOwnerAt(c, r, mode);
+        if (owner) cached[owner] = { c, r };
+      }
     }
+    denCellCache.set(p, cached);
   }
-  throw new Error(`Không tìm thấy hang của phe ${side} trong bản đồ rules.json`);
+  const cell = cached[side];
+  if (!cell) throw new Error(`Không tìm thấy hang của phe ${side} trong bản đồ rules.json`);
+  return { ...cell };
 }
 
 /** Các ô kề trực giao với hang của một phe (nơi Rùa có thể xuất hiện / Phượng hồi sinh quân). */

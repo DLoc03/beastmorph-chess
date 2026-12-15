@@ -265,14 +265,15 @@ describe('v0.10.5 — thông báo khả năng chủ động của thần thú', 
     expect(teleport.lines.join(' ')).toContain('Hổ Xanh');
     expect(teleport.lines.join(' ')).toContain('biến mất');
 
+    // v0.11.0: hoán đổi chỉ đồng minh — Voi Xanh ở (8,0).
     const foxState = bm([
-      L('ho-ly', 'm', 4, 8), P('voi', 'o', 8, 0), P('meo', 'm', 0, 10), P('meo', 'o', 0, 0),
+      L('ho-ly', 'm', 4, 8), P('voi', 'm', 8, 0), P('meo', 'm', 0, 10), P('meo', 'o', 0, 0),
     ]);
     const fox = applyAction(
       foxState,
       skill(foxState, 'hoan-doi', (a) => a.target?.c === 8 && a.target?.r === 0),
     );
-    expect(eventOf(fox, 'ho-ly-swap').lines.join(' ')).toContain('Voi Đỏ');
+    expect(eventOf(fox, 'ho-ly-swap').lines.join(' ')).toContain('Voi Xanh');
 
     const wormState = bm([
       L('dia-long', 'm', 4, 8), P('voi', 'm', 0, 10), P('voi', 'o', 0, 0),
@@ -492,6 +493,6 @@ describe('v0.10.5 — chỉ dẫn từng bước trong UI', () => {
     swapBtn.click();
     await tick();
     expect(document.getElementById('skillbar')!.textContent).toContain('Bước 2/2');
-    expect(document.getElementById('skillbar')!.textContent).toContain('Chọn quân đổi chỗ với Hồ Ly');
+    expect(document.getElementById('skillbar')!.textContent).toContain('Chọn quân ĐỒNG MINH đổi chỗ với Hồ Ly');
   });
 });

@@ -521,8 +521,14 @@ export interface SkillAction {
    */
   passenger?: Pos;
   // v0.9.0: 'hoan-doi' (Hồ Ly Chín Đuôi) dùng `target` = ô của quân bị đổi
-  // chỗ; 'dao-hang' (Địa Long) dùng `target` = ô miệng hang B (miệng A là
-  // chính ô `at` của Địa Long). Không cần trường riêng.
+  // chỗ (v0.11.0: chỉ quân ĐỒNG MINH).
+  /**
+   * Chỉ 'dao-hang' (Địa Long, v0.11.0): ô MIỆNG VÀO do người chơi chọn
+   * tự do; `target` là ô MIỆNG ĐÍCH. Cả hai miệng là ô đất bất kỳ trừ
+   * bẫy/hang chính/sông-nước dâng, khác nhau và KHÔNG trùng ô Địa Long
+   * đang đứng. Địa Long không tự chui qua hang của mình.
+   */
+  entry?: Pos;
 }
 
 /**
@@ -577,8 +583,66 @@ export function otherSide(side: Side): Side {
   return side === 'm' ? 'o' : 'm';
 }
 
+/**
+ * CHỈ MỤC DẪN XUẤT của một state (v0.11.0 — tăng tốc sinh nước cho bot tìm
+ * sâu): bản đồ ô→quân, id→quân, các tập ô nước dâng/rừng, tập id kiệt
+ * sức/trói và vị trí các thần thú phát hào quang. State là immutable nên
+ * chỉ mục cache theo chính object state bằng WeakMap là an toàn: state mới
+ * (kể cả bản xem trên draft của apply.ts) luôn là object mới, không bao giờ
+ * đọc phải chỉ mục cũ. Không đổi bất kỳ luật nào — chỉ thay quét tuyến
+ * tính bằng tra cứu O(1).
+ */
+export interface StateIndex {
+  byPos: Map<string, PieceState>;
+  byId: Map<string, PieceState>;
+  flooded: Set<string>;
+  createdForest: Set<string>;
+  exhausted: Set<string>;
+  rooted: Set<string>;
+  /** Thần thú phát hào quang theo loài (Rùa/Ma Mút/Ngưu Lộc). */
+  auraSources: Record<'rua-co-dai' | 'ma-mut-bang' | 'nguu-loc', PieceState[]>;
+}
+
+const stateIndexCache = new WeakMap<GameState, StateIndex>();
+
+export function stateIndex(state: GameState): StateIndex {
+  const cached = stateIndexCache.get(state);
+  if (cached) return cached;
+  const byPos = new Map<string, PieceState>();
+  const byId = new Map<string, PieceState>();
+  const auraSources: StateIndex['auraSources'] = {
+    'rua-co-dai': [],
+    'ma-mut-bang': [],
+    'nguu-loc': [],
+  };
+  for (const p of state.pieces) {
+    byPos.set(posKey(p.c, p.r), p);
+    byId.set(p.id, p);
+    if (p.kind === 'legend' && p.slug in auraSources) {
+      auraSources[p.slug as keyof typeof auraSources].push(p);
+    }
+  }
+  const flooded = new Set<string>();
+  for (const f of state.floods) for (const cell of f.cells) flooded.add(cell);
+  const createdForest = new Set<string>();
+  for (const f of state.legendForests ?? []) {
+    for (const cell of f.cells) createdForest.add(cell);
+  }
+  const index: StateIndex = {
+    byPos,
+    byId,
+    flooded,
+    createdForest,
+    exhausted: new Set(state.exhausted),
+    rooted: new Set(state.rooted),
+    auraSources,
+  };
+  stateIndexCache.set(state, index);
+  return index;
+}
+
 export function pieceAt(state: GameState, c: number, r: number): PieceState | undefined {
-  return state.pieces.find((p) => p.c === c && p.r === r);
+  return stateIndex(state).byPos.get(posKey(c, r));
 }
 
 /**
@@ -593,8 +657,7 @@ export function isNaturalForest(state: GameState, c: number, r: number): boolean
 
 /** Ô (c, r) có đang mang lớp RỪNG TẠO (Ngưu Lộc, v0.8.0) không. */
 export function isCreatedForest(state: GameState, c: number, r: number): boolean {
-  const key = posKey(c, r);
-  return (state.legendForests ?? []).some((f) => f.cells.includes(key));
+  return stateIndex(state).createdForest.has(posKey(c, r));
 }
 
 /** Ô (c, r) có là rừng BẤT KỲ loại nào (tự nhiên hoặc rừng tạo) không. */

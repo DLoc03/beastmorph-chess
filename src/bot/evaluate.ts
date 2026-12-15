@@ -76,7 +76,7 @@ const LEGEND_VALUE: Record<string, { base: number; perTurn: number }> = {
   'thuong-long': { base: 470, perTurn: 35 }, // ≈ 680 + dâng nước chưa dùng
   'nguu-loc': { base: 430, perTurn: 32 }, // ≈ 654 (+ rừng chấm riêng)
   'phuong-hoang': { base: 560, perTurn: 40 }, // ≈ 760 (+ quân hồi sinh/bảo hộ chấm riêng)
-  'ho-ly': { base: 560, perTurn: 38 }, // ≈ 788 + đuôi thế mạng → ≈ 932
+  'ho-ly': { base: 520, perTurn: 38 }, // v0.11.0: hoán đổi chỉ đồng minh + bị biến hình ăn → ≈ 892
   't-rex': { base: 700, perTurn: 52 }, // ≈ 960 (ăn chuỗi)
   'chim-lac-viet': { base: 840, perTurn: 40 }, // ≈ 1000 (dịch chuyển đồng minh tới bất kỳ ô nào)
   rong: { base: 760, perTurn: 52 }, // ≈ 1020 + lửa chưa dùng → ≈ 1240

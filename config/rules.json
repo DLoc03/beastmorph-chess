@@ -1,6 +1,6 @@
 {
   "_ghi_chu": "Mọi con số cân bằng nằm ở đây. Engine KHÔNG được code cứng các số này. Khóa có hậu tố _CONFIRM là giá trị mặc định tạm, chờ anh Hùng xác nhận.",
-  "version": "0.10.9",
+  "version": "0.11.0",
   "board": {
     "cols": 9,
     "rows": 11,
@@ -322,6 +322,7 @@
   "_v09_legends": "v0.9.0 (đợt thần thú 3, hồ sơ Nguyen KHÓA 2026-12-09): thêm Hồ Ly Chín Đuôi (20🔮, sống 6, đi thẳng/ngang 2 ô + chéo 1 ô xuyên quân, HOÁN ĐỔI vị trí với bất kỳ quân nào cùng môi trường trừ quân trong hang — xuyên cả bảo vệ tuyệt đối; ĐUÔI THẾ MẠNG thoát chết tối đa 3 lần; ngoại lệ duy nhất: quân thường cấp ≥4 ăn được nó) và Địa Long (15🔮, sống 8, bò 1 ô 8 hướng trên đất, ĐÀO HANG tạo cặp miệng hang dùng chung cả hai phe). Cả hai tầng thường, có ở Beastmorph + Thần Thoại, không có ở Cổ điển.",
   "_v10_legends": "v0.10.0 (đợt thần thú cuối): thêm Đế Giang (Hỗn Độn) (30🔮, tồn tại 7 lượt, tầng cổ thần). Năng lực: ?",
   "_v109_legends": "v0.10.9 (Địa Long thiết kế lại + Ma Mút Băng sống lâu hơn, Nguyen chốt 2026-12-15): Địa Long 18🔮, sống 7, di chuyển tối đa 3 ô thẳng/chéo XUYÊN mọi quân trên đất (không băng sông/nước dâng, không vào hang); ĐÀO HANG mỗi lượt được chọn đào cặp mới (miệng vào tại ô nó đứng, miệng đích BẤT KỲ ô đất nào trừ bẫy/hang chính/sông/nước dâng) hoặc giữ cặp cũ; quân vào miệng hang ĐỨNG CHỜ một lượt (bị ăn được), lượt sau của chủ chọn chui sang miệng kia (ăn luôn quân địch chặn cấp hiệu dụng bằng/thấp hơn; bị chặn bởi cấp cao hơn/thần thú/bảo vệ tuyệt đối/quân nhà) hoặc đi bình thường; địch chui nhờ được, hai chiều đối xứng. Ma Mút Băng sống 6→8 lượt, giá giữ 15🔮.",
+  "_v111_balance": "v0.11.0 (bản vá cân bằng, Nguyen chốt 2026-12-15): ĐỊA LONG đào hang chọn CẢ miệng vào LẪN miệng đích (mỗi miệng bất kỳ ô đất nào trừ bẫy/hang chính/sông-nước dâng, không trùng ô Địa Long đứng); Địa Long KHÔNG tự chui qua hang của mình — chỉ quân thường/biến hình hai phe; các luật chui hang v0.10.9 còn lại giữ nguyên. HỒ LY hoán đổi CHỈ với đồng minh (không bốc quân địch); quân biến hình mọi hình ăn được Hồ Ly khi đáp xuống ô nó (đuôi thế mạng vẫn kích hoạt); giá 20🔮 sống 6 giữ nguyên.",
   "legendCommon": {
     "immuneToNormalPieces": true,
     "canEnterDen": false,
@@ -469,10 +470,10 @@
       },
       "captureException": {
         "minRankToBeCapturedByNormal": 4,
-        "effect": "NGOẠI LỆ DUY NHẤT của luật thần thú: quân thường cấp ≥4 (Chó/Báo/Hổ/Sư tử/Voi) ĂN ĐƯỢC Hồ Ly Chín Đuôi; cấp 1–3 không ăn được nó. Quân biến hình không ăn được nó (luật biến hình không ăn thần thú); thần thú khác ăn nó bằng cách đáp lên ô như thường. Bảo vệ tuyệt đối (hào quang Rùa / bảo hộ Phượng) vẫn chặn mọi nước ăn như thường."
+        "effect": "NGOẠI LỆ DUY NHẤT của luật thần thú: quân thường cấp ≥4 (Chó/Báo/Hổ/Sư tử/Voi) ĂN ĐƯỢC Hồ Ly Chín Đuôi; cấp 1–3 không ăn được nó. Quân BIẾN HÌNH mọi hình cũng ăn được nó khi đáp xuống ô nó (v0.11.0); thần thú khác ăn nó bằng cách đáp lên ô như thường. Đuôi thế mạng vẫn kích hoạt trước mọi đòn ăn. Bảo vệ tuyệt đối (hào quang Rùa / bảo hộ Phượng) vẫn chặn mọi nước ăn như thường."
       },
       "swap": {
-        "effect": "Kỹ năng HOÁN ĐỔI (tốn lượt, không giới hạn số lần): đổi vị trí với BẤT KỲ quân nào trên toàn bàn, kể cả đồng minh và thần thú khác; điều kiện CÙNG MÔI TRƯỜNG (đất↔đất — không đổi với quân đang ở sông khi nó ở đất và ngược lại); KHÔNG hoán đổi với quân đang đứng trong hang của bất kỳ phe nào. Hoán đổi TÁC ĐỘNG ĐƯỢC quân đang bảo vệ tuyệt đối (Nguyen chốt 2026-12-09: hoán đổi không phải tác động ngoại lực — chỉ đổi chỗ, không tiêu diệt)."
+        "effect": "Kỹ năng HOÁN ĐỔI (tốn lượt, không giới hạn số lần): đổi vị trí với một quân ĐỒNG MINH trên toàn bàn, kể cả thần thú khác cùng phe — KHÔNG đổi được quân địch (v0.11.0, Nguyen chốt cân bằng); điều kiện CÙNG MÔI TRƯỜNG (đất↔đất — không đổi với quân đang ở sông khi nó ở đất và ngược lại); KHÔNG hoán đổi với quân đang đứng trong hang của bất kỳ phe nào. Hoán đổi TÁC ĐỘNG ĐƯỢC đồng minh đang bảo vệ tuyệt đối (Nguyen chốt 2026-12-09: hoán đổi không phải tác động ngoại lực — chỉ đổi chỗ, không tiêu diệt)."
       },
       "tailEscape": {
         "maxUses": 3,
@@ -491,7 +492,7 @@
         "effect": "v0.10.9 (thiết kế lại, Nguyen chốt 2026-12-15): di chuyển tối đa 3 ô thẳng hoặc chéo (8 hướng), XUYÊN qua mọi quân cờ, ăn quân bằng đáp xuống ô đích như thần thú thường. Không băng qua ô sông/nước dâng (sông bất khả xâm phạm — băng sông của Ma Mút tính như đất), không vào hang chính; các ô trung gian trên đường đi cũng phải là đất."
       },
       "burrow": {
-        "effect": "Kỹ năng ĐÀO HANG (tốn lượt, mỗi lượt ĐƯỢC CHỌN đào cặp mới thay cặp cũ hoặc giữ cặp cũ để làm việc khác): miệng vào tại ô Địa Long đang đứng, miệng đích ở BẤT KỲ ô đất nào trên bàn trừ ô bẫy, hang chính và sông/nước dâng. Cặp hang tồn tại tới khi đào cặp mới hoặc Địa Long rời bàn (chết/hết hạn thì sập, quân đang chờ mất trạng thái chờ). LUẬT CHUI HANG: quân thường và quân biến hình (kể cả kiệt sức) đi vào một miệng hang thì ĐỨNG CHỜ tại miệng đó, lượt kết thúc và quân chờ BỊ ĂN ĐƯỢC như thường; lượt sau của chủ quân, quân chờ ĐƯỢC CHỌN chui sang miệng kia (hết lượt quân đó) hoặc đi bình thường từ miệng vào. Hai chiều đối xứng, CẢ HAI PHE đều chui được (địch chui nhờ). Quân địch chặn miệng đích cấp hiệu dụng CAO HƠN quân chờ thì không chui qua được; bằng hoặc thấp hơn thì chui sang và ĂN luôn quân chặn. Thần thú chặn, quân địch bảo vệ tuyệt đối chặn, hoặc quân đồng minh đứng miệng đích đều không chui qua được. Thần thú khác không chui được; chính Địa Long chui theo cùng luật chờ. Miệng hang bị nước dâng Thương Long phủ thì tạm không dùng được."
+        "effect": "Kỹ năng ĐÀO HANG (tốn lượt, mỗi lượt ĐƯỢC CHỌN đào cặp mới thay cặp cũ hoặc giữ cặp cũ để làm việc khác): người chơi chọn CẢ miệng vào LẪN miệng đích — mỗi miệng ở BẤT KỲ ô đất nào trên bàn trừ ô bẫy, hang chính, sông/nước dâng và ô Địa Long đang đứng (v0.11.0). Cặp hang tồn tại tới khi đào cặp mới hoặc Địa Long rời bàn (chết/hết hạn thì sập, quân đang chờ mất trạng thái chờ). LUẬT CHUI HANG: quân thường và quân biến hình (kể cả kiệt sức) đi vào một miệng hang thì ĐỨNG CHỜ tại miệng đó, lượt kết thúc và quân chờ BỊ ĂN ĐƯỢC như thường; lượt sau của chủ quân, quân chờ ĐƯỢC CHỌN chui sang miệng kia (hết lượt quân đó) hoặc đi bình thường từ miệng vào. Hai chiều đối xứng, CẢ HAI PHE đều chui được (địch chui nhờ). Quân địch chặn miệng đích cấp hiệu dụng CAO HƠN quân chờ thì không chui qua được; bằng hoặc thấp hơn thì chui sang và ĂN luôn quân chặn. Thần thú chặn, quân địch bảo vệ tuyệt đối chặn, hoặc quân đồng minh đứng miệng đích đều không chui qua được. Thần thú không chui được — kể cả chính Địa Long qua hang của mình (v0.11.0). Miệng hang bị nước dâng Thương Long phủ thì tạm không dùng được."
       }
     },
     "de-giang": {
@@ -647,26 +648,48 @@
         "_ghi_chu": "Rừng TỰ NHIÊN = địa hình (PLAN-v070 mục E1): quân đứng trong ô rừng tự nhiên được +cấp khi tính ăn/bị ăn; quân biến hình không ăn được quân trong rừng và không di chuyển vào ô rừng. Lửa Rồng không phá ô rừng tự nhiên.",
         "naturalRankBonus": 1
       },
-      "botMaxDepth": 2
+      "botMaxDepth": 4
     }
   },
   "fogOfWarInForest_CONFIRM": false,
   "bot": {
+    "_ghi_chu": "v0.11.0: 4 mức máy. depth = trần độ sâu tìm kiếm Beastmorph/Cổ điển; mythicDepth = trần độ sâu Thần Thoại (bàn 11x13); maxThinkMs = ngân sách nghĩ cứng mỗi nước; randomness = xác suất đi ngẫu nhiên thuần; blunderWindow = sai lầm có kiểm soát (chọn ngẫu nhiên trong các nước kém nước tốt nhất không quá chừng này điểm); quiescence = độ sâu tìm kiếm yên tĩnh cho chuỗi ăn quân (0 = tắt).",
     "levels": {
       "de": {
         "name": "Dễ",
         "depth": 1,
-        "randomness": 0.35
+        "mythicDepth": 1,
+        "randomness": 0,
+        "blunderWindow": 350,
+        "quiescence": 0,
+        "maxThinkMs": 400
       },
       "vua": {
         "name": "Vừa",
         "depth": 2,
-        "randomness": 0.1
+        "mythicDepth": 2,
+        "randomness": 0.1,
+        "blunderWindow": 150,
+        "quiescence": 0,
+        "maxThinkMs": 800
       },
       "kho": {
         "name": "Khó",
-        "depth": 3,
-        "randomness": 0
+        "depth": 4,
+        "mythicDepth": 3,
+        "randomness": 0,
+        "blunderWindow": 0,
+        "quiescence": 2,
+        "maxThinkMs": 2500
+      },
+      "cao-thu": {
+        "name": "Cao thủ",
+        "depth": 5,
+        "mythicDepth": 4,
+        "randomness": 0,
+        "blunderWindow": 0,
+        "quiescence": 3,
+        "maxThinkMs": 4000
       }
     },
     "maxThinkMs": 1500

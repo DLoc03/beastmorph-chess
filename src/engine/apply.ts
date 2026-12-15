@@ -1223,8 +1223,9 @@ function afterLegendArrives(d: Draft, legend: PieceState): void {
 
 /**
  * VÀO HANG ĐỨNG CHỜ (v0.10.9, thiết kế lại): quân thường/quân biến hình
- * (kể cả kiệt sức) hoặc chính Địa Long kết thúc nước đi/biến hình trên
- * một miệng hang thì ĐỨNG CHỜ tại miệng đó — không chui ngay như v0.9.0.
+ * (kể cả kiệt sức) kết thúc nước đi/biến hình trên một miệng hang thì
+ * ĐỨNG CHỜ tại miệng đó — không chui ngay như v0.9.0. v0.11.0: thần
+ * thú không chui được, kể cả chính Địa Long qua hang của mình.
  * Lượt kết thúc, quân chờ bị ăn được như thường; lượt sau của chủ quân
  * nó được chọn chui sang miệng kia (hành động 'burrow', xem applyBurrow)
  * hoặc đi bình thường từ miệng vào. CẢ HAI PHE đều vào/chui được, hai
@@ -1236,7 +1237,7 @@ function afterLegendArrives(d: Draft, legend: PieceState): void {
  */
 function burrowEnter(d: Draft, piece: PieceState, transformed = false): void {
   if (!d.pieces.some((p) => p.id === piece.id)) return;
-  if (piece.kind === 'legend' && piece.slug !== 'dia-long') return;
+  if (piece.kind === 'legend') return; // v0.11.0: thần thú (kể cả Địa Long) không chui hang
   const pair = d.burrows.find(
     (b) =>
       (b.a.c === piece.c && b.a.r === piece.r) ||
@@ -1790,7 +1791,10 @@ function applyTransform(state: GameState, action: TransformAction): GameState {
   // kể cả khi ăn quân (transformMoveGivesEnergy = false) — nhưng vẫn cộng linh khí
   // nếu ăn quân cấp ≥ 5 và vẫn đền +1⚡ cho phe mất quân (trong captureNormal).
   d.energy[piece.side] = 0;
-  if (target) captureNormal(d, target, false);
+  // v0.11.0: biến hình đáp xuống ô Hồ Ly thì hạ nó như nước ăn thần thú
+  // (đuôi thế mạng kích hoạt, không cộng tài nguyên); quân thường như cũ.
+  if (target && target.kind === 'legend') captureLegend(d, target);
+  else if (target) captureNormal(d, target, false);
   dp.c = action.to.c;
   dp.r = action.to.r;
   burnEntryCheck(d, dp); // ô cháy: biến hình đáp vào ô đang cháy thì bị thiêu ngay
@@ -2139,6 +2143,8 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       (a.target?.r ?? -1) === (action.target?.r ?? -1) &&
       (a.passenger?.c ?? -1) === (action.passenger?.c ?? -1) &&
       (a.passenger?.r ?? -1) === (action.passenger?.r ?? -1) &&
+      (a.entry?.c ?? -1) === (action.entry?.c ?? -1) &&
+      (a.entry?.r ?? -1) === (action.entry?.r ?? -1) &&
       a.branch === action.branch &&
       a.species === action.species &&
       a.mode === action.mode &&
@@ -2520,16 +2526,17 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       break;
     }
     case 'dao-hang': {
-      // Địa Long (v0.10.9, thiết kế lại): đào cặp miệng hang mới — miệng
-      // A tại ô Địa Long đang đứng, miệng B tại bất kỳ ô đất nào trừ
-      // bẫy/hang/sông (mọi ràng buộc đã kiểm ở skillActionsFor/
+      // Địa Long (v0.11.0 cân bằng): đào cặp miệng hang mới — người chơi
+      // chọn CẢ miệng vào (entry) LẪN miệng đích (target), mỗi miệng là
+      // bất kỳ ô đất nào trừ bẫy/hang/sông và không trùng ô Địa Long
+      // đang đứng (mọi ràng buộc đã kiểm ở skillActionsFor/
       // burrowMouthCells). Đào tốn lượt của nó; mỗi lượt nó ĐƯỢC CHỌN
       // đào cặp mới (cặp cũ sập, quân đang chờ mất trạng thái chờ) hoặc
       // giữ cặp cũ để làm việc khác. Hang tồn tại theo mạng của nó
-      // (legendLeave gỡ khi nó rời bàn). Đào xong chính Địa Long đứng
-      // chờ tại miệng A — lượt sau của chủ nó chọn chui sang B hoặc đi
-      // bình thường (cùng luật chờ như mọi quân).
+      // (legendLeave gỡ khi nó rời bàn). Địa Long KHÔNG tự chui qua hang
+      // của mình — chỉ quân thường/biến hình hai phe.
       useSkill('dao-hang');
+      const mouthA = action.entry!;
       const mouthB = action.target!;
       const oldPair = d.burrows.find((b) => b.legendId === dl.id);
       const waitingGone = d.burrowWaiting
@@ -2542,16 +2549,10 @@ function applySkill(state: GameState, action: SkillAction): GameState {
         {
           legendId: dl.id,
           side: dl.side,
-          a: { c: dl.c, r: dl.r },
+          a: { c: mouthA.c, r: mouthA.r },
           b: { c: mouthB.c, r: mouthB.r },
         },
       ];
-      d.burrowWaiting.push({
-        pieceId: dl.id,
-        legendId: dl.id,
-        entry: { c: dl.c, r: dl.r },
-        exit: { c: mouthB.c, r: mouthB.r },
-      });
       const blocker = draftPieceAt(d, mouthB.c, mouthB.r);
       pushLegendEvent(d, {
         kind: 'dia-long-dig',
@@ -2560,7 +2561,7 @@ function applySkill(state: GameState, action: SkillAction): GameState {
         legendId: dl.id,
         title: `ĐỊA LONG ${SIDE_NAME[dl.side].toUpperCase()} ĐÀO HANG`,
         lines: [
-          `${legendRef(dl)} đào hang mới: miệng vào (${dl.c},${dl.r}) ↔ miệng đích (${mouthB.c},${mouthB.r}).`,
+          `${legendRef(dl)} đào hang mới: miệng vào (${mouthA.c},${mouthA.r}) ↔ miệng đích (${mouthB.c},${mouthB.r}).`,
           ...(oldPair
             ? [`Hang cũ (${oldPair.a.c},${oldPair.a.r}) ↔ (${oldPair.b.c},${oldPair.b.r}) sập.`]
             : []),
@@ -2570,10 +2571,10 @@ function applySkill(state: GameState, action: SkillAction): GameState {
           ...(blocker
             ? [`Miệng đích đang bị ${pieceRef(blocker)} đứng chặn.`]
             : []),
-          'Địa Long chờ tại miệng vào — lượt sau chui sang hoặc đi thường.',
+          'Quân thường/biến hình hai phe vào miệng hang sẽ chờ một lượt rồi chui sang; Địa Long không tự chui.',
         ],
         highlights: [
-          hl(dl.c, dl.r, 'source', 'Miệng hang vào — Địa Long đang chờ'),
+          hl(mouthA.c, mouthA.r, 'source', 'Miệng hang vào'),
           hl(mouthB.c, mouthB.r, 'benefit', 'Miệng hang đích'),
         ],
       });

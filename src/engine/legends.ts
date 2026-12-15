@@ -582,9 +582,10 @@ export function teleportPassengers(state: GameState, legend: PieceState): PieceS
 // ============================================================
 
 /**
- * Mọi quân Hồ Ly hoán đổi vị trí được (hồ sơ KHÓA 2026-12-09): BẤT KỲ quân
- * nào trên toàn bàn — đồng minh, địch, quân thường lẫn thần thú khác —
- * với hai điều kiện duy nhất: CÙNG MÔI TRƯỜNG với Hồ Ly (đất↔đất; không
+ * Mọi quân Hồ Ly hoán đổi vị trí được (v0.11.0, Nguyen chốt cân bằng):
+ * CHỈ quân ĐỒNG MINH trên toàn bàn (quân thường lẫn thần thú khác cùng
+ * phe) — không còn bốc quân địch (bỏ trò bốc quân canh hang). Hai điều
+ * kiện còn lại giữ nguyên: CÙNG MÔI TRƯỜNG với Hồ Ly (đất↔đất; không
  * đổi với quân đang ở sông/nước dâng khi nó ở đất và ngược lại) và quân
  * đích KHÔNG đứng trong hang của bất kỳ phe nào. Bảo vệ tuyệt đối KHÔNG
  * chặn hoán đổi (Nguyen chốt: hoán đổi không phải tác động ngoại lực).
@@ -593,6 +594,7 @@ export function swapTargets(state: GameState, legend: PieceState): PieceState[] 
   const legendInWater = isWaterCell(state, legend.c, legend.r);
   return state.pieces.filter((p) => {
     if (p.id === legend.id) return false;
+    if (p.side !== legend.side) return false; // v0.11.0: chỉ đồng minh
     if (terrainAt(p.c, p.r, state.mode) === 'hang') return false;
     if (isWaterCell(state, p.c, p.r) !== legendInWater) return false;
     return true;
@@ -626,22 +628,22 @@ export function burrowExit(
 }
 
 /**
- * Mọi ô MIỆNG B hợp lệ khi Địa Long đào hang tại vị trí hiện tại
- * (v0.10.9): BẤT KỲ ô đất nào trên bàn, trừ ô bẫy, hang chính và
- * sông/nước dâng (kể cả ô đang có quân đứng — quân đó thành quân chặn
- * miệng đích theo luật chui hang). Một ô chỉ là miệng của tối đa một
- * cặp: ô đang là miệng của cặp KHÁC không chọn được, và Địa Long đang
- * đứng trên miệng của cặp khác thì không đào được (miệng A sẽ trùng
- * miệng của cặp kia); miệng của cặp cũ của chính nó chọn lại được
- * (đào cặp mới thay cặp cũ).
+ * Mọi ô MIỆNG HANG hợp lệ khi Địa Long đào hang (v0.11.0, Nguyen chốt
+ * cân bằng): người chơi chọn CẢ miệng vào LẪN miệng đích — mỗi miệng là
+ * BẤT KỲ ô đất nào trên bàn, trừ ô bẫy, hang chính và sông/nước dâng,
+ * và KHÔNG trùng ô Địa Long đang đứng (miệng vào tại chân nó cho nó tự
+ * đột kích sau lưng địch — quá mạnh; Địa Long cũng không tự chui qua
+ * hang của mình). Kể cả ô đang có quân đứng — quân đó thành quân chặn
+ * miệng theo luật chui hang. Một ô chỉ là miệng của tối đa một cặp: ô
+ * đang là miệng của cặp KHÁC không chọn được; miệng của cặp cũ của
+ * chính nó chọn lại được (đào cặp mới thay cặp cũ). Hai miệng phải
+ * khác nhau (skillActionsFor ghép cặp).
  */
 export function burrowMouthCells(state: GameState, legend: PieceState): Pos[] {
-  const occupying = burrowAt(state, legend.c, legend.r);
-  if (occupying && occupying.legendId !== legend.id) return [];
   const out: Pos[] = [];
   for (let r = 0; r < boardRows(state.mode); r++) {
     for (let c = 0; c < boardCols(state.mode); c++) {
-      if (c === legend.c && r === legend.r) continue; // miệng B khác miệng A
+      if (c === legend.c && r === legend.r) continue; // v0.11.0: miệng không trùng ô Địa Long đứng
       const t = terrainAt(c, r, state.mode);
       if (t === 'hang' || t === 'bay') continue;
       if (isWaterCell(state, c, r)) continue; // chỉ ô đất (sông/nước dâng không đào được)
@@ -690,11 +692,12 @@ export interface BurrowTeleportInfo {
  * quân đồng minh / thần thú / quân địch bảo vệ tuyệt đối chặn cứng;
  * quân địch thường cấp hiệu dụng CAO HƠN quân chờ chặn được, bằng/thấp
  * hơn thì bị ăn khi chui sang. So cấp theo cấp hiệu dụng TẠI Ô ĐÍCH
- * (rừng +1 tính cho cả hai phía theo phe của từng quân; miệng đích B
+ * (rừng +1 tính cho cả hai phía theo phe của từng quân; miệng hang
  * không nằm trên bẫy) — riêng quân chờ vào hang bằng biến hình dùng cấp
- * GỐC của loài. Chính Địa Long chờ chui thì ăn quân thường chặn như
- * thần thú ăn quân (không so cấp). Trả null nếu quân không đang chờ
- * hoặc cặp hang không còn/không khớp vị trí.
+ * GỐC của loài. v0.11.0: chỉ quân thường/biến hình hai phe chui được —
+ * Địa Long không tự chui qua hang của mình, thần thú khác cũng không.
+ * Trả null nếu quân không đang chờ hoặc cặp hang không còn/không khớp
+ * vị trí.
  */
 export function burrowTeleportInfo(
   state: GameState,
@@ -832,13 +835,17 @@ export function skillActionsFor(state: GameState, legend: PieceState): SkillActi
       break;
     }
     case 'dia-long': {
-      // v0.10.9: ĐÀO HANG — mỗi ô miệng B hợp lệ (bất kỳ ô đất nào trừ
-      // bẫy/hang/sông) là một hành động riêng (target = ô miệng B; miệng
-      // A là ô Địa Long đang đứng). Mỗi lượt được CHỌN đào cặp mới (cặp
-      // cũ sập, quân đang chờ mất trạng thái chờ) hoặc giữ cặp cũ để đi/
-      // chui/làm việc khác. Không giới hạn số lần đào.
-      for (const mouthB of burrowMouthCells(state, legend)) {
-        out.push({ type: 'skill', at, skill: 'dao-hang', target: mouthB });
+      // v0.11.0: ĐÀO HANG — người chơi chọn CẢ miệng vào (entry) LẪN
+      // miệng đích (target), mỗi cặp miệng khác nhau là một hành động
+      // riêng. Mỗi lượt được CHỌN đào cặp mới (cặp cũ sập, quân đang chờ
+      // mất trạng thái chờ) hoặc giữ cặp cũ để đi/làm việc khác. Không
+      // giới hạn số lần đào. Địa Long không tự chui qua hang của mình.
+      const mouths = burrowMouthCells(state, legend);
+      for (const entry of mouths) {
+        for (const target of mouths) {
+          if (entry.c === target.c && entry.r === target.r) continue;
+          out.push({ type: 'skill', at, skill: 'dao-hang', entry, target });
+        }
       }
       break;
     }
