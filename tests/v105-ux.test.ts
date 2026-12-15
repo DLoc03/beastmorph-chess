@@ -219,7 +219,7 @@ describe('v0.10.5 — thông báo khả năng chủ động của thần thú', 
       L('thuong-long', 'm', 1, 5), P('meo', 'o', 0, 4), P('voi', 'm', 0, 10), P('voi', 'o', 0, 0),
     ]);
     const flood = applyAction(mosaState, skill(mosaState, 'dang-nuoc'));
-    expect(eventOf(flood, 'mosasaur-flood').lines.join(' ')).toContain('dâng nước');
+    expect(eventOf(flood, 'mosasaur-flood').lines.join(' ')).toContain('dâng thủy triều');
 
     const biteState = bm([
       L('thuong-long', 'm', 1, 5), P('meo', 'o', 0, 4), P('voi', 'm', 0, 10), P('voi', 'o', 0, 0),

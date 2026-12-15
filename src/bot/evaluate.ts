@@ -73,7 +73,7 @@ const LEGEND_VALUE: Record<string, { base: number; perTurn: number }> = {
   'rua-co-dai': { base: 420, perTurn: 30 }, // v0.11.1 hào quang 5×5: tươi ≈ 660 (+ hào quang chấm ở quân được bảo vệ)
   'dia-long': { base: 490, perTurn: 34 }, // v0.10.9: 18🔮/sống 7, đi 3 ô xuyên quân ≈ 728 + đào hang (+ cặp hang chấm riêng)
   'ma-mut-bang': { base: 560, perTurn: 34 }, // v0.11.1 thiết kế lại sống 6: ≈ 764 (băng cả hai sông + vùng băng lan)
-  'thuong-long': { base: 490, perTurn: 35 }, // v0.11.2 sống 8 + bành trướng 1 ô/lượt: ≈ 770 + tiềm năng dâng
+  'thuong-long': { base: 540, perTurn: 38 }, // v0.11.3 đoạn bờ 3 ô + kéo mồi + bơi lãnh hải: ≈ 844 + tiềm năng dâng
   'nguu-loc': { base: 470, perTurn: 32 }, // v0.11.1 rừng 5×5 giá 18: ≈ 694 (+ rừng chấm riêng)
   'phuong-hoang': { base: 590, perTurn: 40 }, // v0.11.1 bay 8 hướng: ≈ 790 (+ quân hồi sinh/bảo hộ chấm riêng)
   'ho-ly': { base: 520, perTurn: 38 }, // v0.11.0: hoán đổi chỉ đồng minh + bị biến hình ăn → ≈ 892
@@ -88,7 +88,7 @@ const LEGEND_VALUE: Record<string, { base: number; perTurn: number }> = {
 /** Giá trị quyền chọn kỹ năng MỘT LẦN chưa dùng (dùng rồi thì hệ quả tự chấm). */
 const SKILL_OPTION = {
   fire: 220, // lửa Rồng chưa phun (một lần duy nhất, diện rộng toàn bàn)
-  flood: 90, // tiềm năng bành trướng vùng nước Thương Long (tươi)
+  flood: 130, // tiềm năng thủy triều đoạn bờ + kéo mồi Thương Long (tươi)
   burrowUndug: 45, // Địa Long chưa đào hang (đào tốn lượt nhưng đích toàn bàn, cặp hang chấm riêng)
   tail: 48, // mỗi đuôi thế mạng còn lại của Hồ Ly
   swallowAura: 80, // vùng nuốt chửng kề Đế Giang (địch không dám áp sát)
@@ -522,13 +522,13 @@ function legendBoardValue(ctx: EvalCtx, p: PieceState, protectedNow: boolean): n
       total += ((p.freezeRadius ?? 1) - 1) * 45;
       break;
     case 'thuong-long': {
-      // v0.11.2: mỗi lượt sống còn lại là một ô bành trướng tiềm năng;
-      // vùng nước đã dâng chấm theo số ô (trần, tránh phình vô hạn).
+      // v0.11.3: mỗi lượt sống còn lại là một đoạn bờ 3 ô/kéo mồi tiềm
+      // năng; vùng nước đã dâng chấm theo số ô (trần, tránh phình).
       void used;
       const floodCells = (ctx.state.floods ?? [])
         .filter((f) => f.legendId === p.id)
         .reduce((n, f) => n + f.cells.length, 0);
-      total += Math.min(lifetime, 8) * 14 + Math.min(floodCells, 10) * 16;
+      total += Math.min(lifetime, 8) * 20 + Math.min(floodCells, 15) * 14;
       break;
     }
     case 'dia-long':

@@ -57,38 +57,44 @@ function bm(pieces: PieceState[], patch: Partial<GameState> = {}): GameState {
 const find = (s: GameState, slug: string, side?: Side) =>
   s.pieces.find((p) => p.slug === slug && (!side || p.side === side));
 const SPARE = () => [P('voi', 'm', 0, 10), P('voi', 'o', 8, 0)];
-function floodAction(s: GameState, c: number, r: number): Action {
+function floodAction(s: GameState, c: number, r: number, dir: 'ngang' | 'doc' = 'ngang'): Action {
   const a = legalActions(s).find(
-    (x) => x.type === 'skill' && x.skill === 'dang-nuoc' && x.target?.c === c && x.target?.r === r,
+    (x) =>
+      x.type === 'skill' &&
+      x.skill === 'dang-nuoc' &&
+      x.target?.c === c &&
+      x.target?.r === r &&
+      x.dir === dir,
   );
   if (!a) throw new Error(`Không có nước dâng (${c},${r})`);
   return a;
 }
 
 describe('v0.11.2 — Thương Long bành trướng vùng nước dần', () => {
-  it('mỗi lượt dâng đúng 1 ô, nhiều lượt lấn dần sang sân đối thủ', () => {
-    // Thương Long Xanh ở sông trái (1,5); dâng vệt nước (1,3)→(1,2)→(1,1)
-    // lấn sâu vào sân Đỏ, xen kẽ lượt Đỏ đi quân dự phòng.
+  it('v0.11.3 đoạn bờ 3 ô: nhiều lượt lấn dần sang sân đối thủ', () => {
+    // Thương Long Xanh ở sông trái (1,5); dâng đoạn ngang tâm (1,3)
+    // ngập (0,3)(1,3)(2,3), rồi đoạn dọc tâm (1,2)... lấn sâu sân Đỏ.
     let s = bm([...SPARE(), L('thuong-long', 'm', 1, 5), P('meo', 'o', 8, 2)]);
-    s = applyAction(s, floodAction(s, 1, 3));
+    s = applyAction(s, floodAction(s, 1, 3, 'ngang'));
+    expect(isWaterCell(s, 0, 3)).toBe(true);
     expect(isWaterCell(s, 1, 3)).toBe(true);
-    expect(isWaterCell(s, 1, 2)).toBe(false); // mới 1 ô
+    expect(isWaterCell(s, 2, 3)).toBe(true);
+    expect(isWaterCell(s, 1, 2)).toBe(false); // chưa lấn tới hàng 2
     expect(s.floods).toHaveLength(1);
-    expect(s.floods[0]!.cells).toEqual(['1,3']);
+    expect([...s.floods[0]!.cells].sort()).toEqual(['0,3', '1,3', '2,3']);
     s = applyAction(s, { type: 'move', from: { c: 8, r: 2 }, to: { c: 8, r: 3 } });
-    // Ô (1,2) kề ô nước vừa dâng → dâng tiếp được
-    s = applyAction(s, floodAction(s, 1, 2));
+    s = applyAction(s, floodAction(s, 1, 2, 'ngang'));
     expect(isWaterCell(s, 1, 2)).toBe(true);
     s = applyAction(s, { type: 'move', from: { c: 8, r: 3 }, to: { c: 8, r: 2 } });
-    s = applyAction(s, floodAction(s, 1, 1));
+    s = applyAction(s, floodAction(s, 1, 1, 'ngang'));
     expect(isWaterCell(s, 1, 1)).toBe(true);
-    expect(s.floods[0]!.cells).toEqual(['1,3', '1,2', '1,1']);
-    // Sự kiện thông báo mỗi lần bành trướng
+    // Sự kiện thông báo mỗi lần dâng thủy triều
     expect(s.legendEvents!.some((e) => e.kind === 'mosasaur-flood')).toBe(true);
-    // Thương Long bơi được vào vệt nước đã dâng (chéo trong nước)
+    // Thương Long bơi xuyên lãnh hải vào vệt nước đã dâng
     const targets = movesForPiece(s, find(s, 'thuong-long')!).map(
       (p) => `${p.c},${p.r}`,
     );
+    expect(targets).toContain('1,1');
     expect(targets).toContain('2,4');
   });
 

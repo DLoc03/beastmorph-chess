@@ -916,11 +916,9 @@ describe('D2 — Phượng hoàng', () => {
 // ============================================================
 
 describe('D3 — Thương Long', () => {
-  it('v0.6: có nước di chuyển — trượt chéo trong nước (chi tiết ở v060.test.ts)', () => {
+  it('v0.11.3: bơi xuyên lãnh hải tới mọi ô nước liên thông (chi tiết ở v060.test.ts)', () => {
     const s = lstate(SPARE, [['thuong-long', 'm', 1, 5]], 'm');
-    // Từ ô giữa nhánh L (1,5): chéo tới (2,4) và (2,6); các hướng chéo còn
-    // lại đáp đất nên không có.
-    expect(targets(s, 1, 5).sort()).toEqual(['2,4', '2,6']);
+    expect(targets(s, 1, 5).sort()).toEqual(['1,4', '1,6', '2,4', '2,5', '2,6']);
     expect(movesFrom(s, 1, 5).length).toBeGreaterThan(0);
   });
 
@@ -956,7 +954,7 @@ describe('D3 — Thương Long', () => {
     expect(piece(s2, 1, 5).slug).toBe('thuong-long'); // chính nó không sao
   });
 
-  it('dâng nước bành trướng 1 ô/lượt (v0.11.2): ô kề vùng nước thành nước, quân trên ô chết đuối; nước rút khi nó rời bàn', () => {
+  it('dâng thủy triều đoạn bờ (v0.11.3): đoạn kề vùng nước thành nước, quân trên ô chết đuối; nước rút khi nó rời bàn', () => {
     const s = lstate(
       [
         ...SPARE,
@@ -975,7 +973,7 @@ describe('D3 — Thương Long', () => {
     const flood05 = acts.find((a) => a.target?.c === 0 && a.target?.r === 5)!;
     let cur = applyAction(s, flood05);
     expect(isWaterCell(cur, 0, 5)).toBe(true);
-    expect(isWaterCell(cur, 1, 3)).toBe(false); // chỉ dâng đúng 1 ô
+    expect(isWaterCell(cur, 1, 3)).toBe(false); // đoạn ngang tâm (0,5) chỉ ngập thêm (0,5)
     expect(cur.pieces.some((p) => p.slug === 'chuot' && p.side === 'o')).toBe(false);
     expect(cur.pieces.some((p) => p.slug === 'ho')).toBe(true);
     expect(cur.pieces.some((p) => p.slug === 'thuong-long')).toBe(true);

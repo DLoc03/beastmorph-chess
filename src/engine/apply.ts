@@ -23,6 +23,7 @@ import {
 import {
   burrowTeleportInfo,
   createdForestCells,
+  floodSegmentCells,
   forestCenterCells,
   legendBranch,
   mosasaurActions,
@@ -326,6 +327,9 @@ function protectedInDraft(d: Draft, piece: PieceState): boolean {
  * diện rộng (không đền ⚡, không cộng tài nguyên cho ai).
  */
 function burnEntryCheck(d: Draft, piece: PieceState): void {
+  // v0.11.3 (Nguyen chốt): RỒNG miễn nhiễm lửa cháy nền — vào/đứng trên
+  // ô cháy (của chính nó hay Rồng địch) đều an toàn.
+  if (piece.kind === 'legend' && piece.slug === 'rong') return;
   if (!d.pieces.some((p) => p.id === piece.id)) return;
   const burn = d.burning.find((b) => b.c === piece.c && b.r === piece.r);
   if (!burn) return;
@@ -2466,57 +2470,61 @@ function applySkill(state: GameState, action: SkillAction): GameState {
     }
     case 'dang-nuoc': {
       useSkill('dang-nuoc');
-      // v0.11.2 (Nguyen đính chính 2026-12-15): BÀNH TRƯỚNG VÙNG NƯỚC
-      // DẦN — dâng đúng 1 ô kề vùng nước của nó (target đã kiểm hợp lệ
-      // ở skillActionsFor/floodExpandCells: kề 8 hướng, không phải bẫy,
-      // chưa là nước). Địa hình bị ngập mất tác dụng trong lúc ngập
-      // (rừng tạo/rừng nguyên thủy mất +1, tế đàn mất hiến tế/xuất
-      // hiện — xét ở moves.ts/legends.ts theo ô nước dâng); hang ngập
-      // thành nước thuộc vùng diệt. Quân đứng trên ô vừa dâng chết
-      // đuối cả hai phe trừ BẢO VỆ TUYỆT ĐỐI; Hồ Ly xét đuôi thế mạng,
-      // ô thoát ngoài toàn bộ vùng nước của Thương Long.
-      const target = action.target!;
-      const key = posKey(target.c, target.r);
+      // v0.11.3 THỦY TRIỀU DÂNG ĐOẠN BỜ 3 Ô (Nguyen chốt hướng 1+3,
+      // thay dâng 1 ô của v0.11.2): target = tâm đoạn kề vùng nước,
+      // dir = hướng đoạn ('ngang'/'doc'). Ô bẫy trong đoạn bất khả
+      // xâm phạm giữ nguyên, các ô còn lại ngập thành nước thuộc vùng
+      // diệt; địa hình ngập mất tác dụng như v0.11.2 (rừng nguyên thủy
+      // biến mất lúc ngập, hồi khi nước rút; hang ngập thuộc vùng
+      // diệt). Quân trên các ô vừa dâng chết đuối cả hai phe trừ BẢO
+      // VỆ TUYỆT ĐỐI; Hồ Ly xét đuôi thế mạng, ô thoát ngoài toàn bộ
+      // vùng nước của Thương Long.
+      const center = action.target!;
+      const segCells = floodSegmentCells(state, legend, center, action.dir ?? 'ngang');
       const zoneKeys = new Set(
         mosasaurZoneCells(state, legend).map((p) => posKey(p.c, p.r)),
       );
-      zoneKeys.add(key);
+      for (const cell of segCells) zoneKeys.add(posKey(cell.c, cell.r));
       const floodVictims: PieceState[] = [];
       const floodProtected: PieceState[] = [];
-      const occ = draftPieceAt(d, target.c, target.r);
-      if (occ) {
+      for (const cell of segCells) {
+        const occ = draftPieceAt(d, cell.c, cell.r);
+        if (!occ) continue;
         if (protectedInDraft(d, occ)) {
           floodProtected.push({ ...occ });
         } else {
           floodVictims.push({ ...occ });
           destroyPiece(d, occ, zoneKeys, {
             attacker: { ...dl },
-            cause: 'nước bành trướng Thương Long',
+            cause: 'thủy triều Thương Long',
           });
         }
       }
-      const extinguished = d.burning.filter(
-        (b) => b.c === target.c && b.r === target.r,
+      const segKeys = new Set(segCells.map((p) => posKey(p.c, p.r)));
+      const extinguished = d.burning.filter((b) =>
+        segKeys.has(posKey(b.c, b.r)),
       ).length;
-      d.burning = d.burning.filter(
-        (b) => !(b.c === target.c && b.r === target.r),
-      );
+      d.burning = d.burning.filter((b) => !segKeys.has(posKey(b.c, b.r)));
+      const newKeys = segCells.map((p) => posKey(p.c, p.r));
       d.floods = d.floods.some((f) => f.legendId === legend.id)
         ? d.floods.map((f) =>
-            f.legendId === legend.id ? { ...f, cells: [...f.cells, key] } : f,
+            f.legendId === legend.id
+              ? { ...f, cells: [...f.cells, ...newKeys] }
+              : f,
           )
-        : [...d.floods, { legendId: legend.id, cells: [key] }];
+        : [...d.floods, { legendId: legend.id, cells: newKeys }];
       const territorySize = zoneKeys.size;
       const submerged: string[] = [];
-      if (isNaturalForest(state, target.c, target.r)) {
+      if (segCells.some((p) => isNaturalForest(state, p.c, p.r))) {
         submerged.push('rừng nguyên thủy biến mất trong lúc ngập');
-      } else if (isCreatedForest(state, target.c, target.r)) {
+      }
+      if (segCells.some((p) => isCreatedForest(state, p.c, p.r))) {
         submerged.push('rừng tạo mất +1 cấp trong lúc ngập');
       }
-      if (terrainAt(target.c, target.r, state.mode) === 'hang') {
+      if (segCells.some((p) => terrainAt(p.c, p.r, state.mode) === 'hang')) {
         submerged.push('hang ngập thành nước thuộc vùng diệt');
       }
-      if (altarOwnerAt(target.c, target.r, state.mode)) {
+      if (segCells.some((p) => altarOwnerAt(p.c, p.r, state.mode))) {
         submerged.push('tế đàn mất tác dụng trong lúc ngập');
       }
       {
@@ -2526,9 +2534,9 @@ function applySkill(state: GameState, action: SkillAction): GameState {
           side: dl.side,
           legendSlug: dl.slug,
           legendId: dl.id,
-          title: `THƯƠNG LONG ${SIDE_NAME[dl.side].toUpperCase()} DÂNG NƯỚC BÀNH TRƯỚNG`,
+          title: `THƯƠNG LONG ${SIDE_NAME[dl.side].toUpperCase()} DÂNG THỦY TRIỀU`,
           lines: [
-            `${legendRef(dl)} dâng nước ô (${target.c},${target.r}) — vùng nước nay ${territorySize} ô, lấn thêm một bước.`,
+            `${legendRef(dl)} dâng thủy triều đoạn bờ ${action.dir === 'doc' ? 'dọc' : 'ngang'} tâm (${center.c},${center.r}) — ${segCells.length} ô ngập mới, vùng nước nay ${territorySize} ô.`,
             ...outcome.lines,
             ...(submerged.length > 0
               ? [`Địa hình bị ngập: ${submerged.join('; ')}.`]
@@ -2536,12 +2544,43 @@ function applySkill(state: GameState, action: SkillAction): GameState {
             ...(extinguished > 0 ? ['Dập tắt ô cháy bị ngập.'] : []),
           ],
           highlights: [
-            hl(dl.c, dl.r, 'source', 'Thương Long vừa dâng nước'),
-            hl(target.c, target.r, 'neutral', 'Ô nước vừa bành trướng'),
+            hl(dl.c, dl.r, 'source', 'Thương Long vừa dâng thủy triều'),
+            ...segCells.map((p) =>
+              hl(p.c, p.r, 'neutral', 'Ô nước vừa bành trướng'),
+            ),
             ...outcome.highlights,
           ],
         });
       }
+      break;
+    }
+    case 'keo-moi': {
+      useSkill('keo-moi');
+      // v0.11.3 KÉO MỒI XUỐNG NƯỚC: quân địch thường (kể cả biến hình)
+      // kề vùng nước của Thương Long bị kéo xuống nước chết đuối; bảo
+      // vệ tuyệt đối miễn (đã lọc ở dragPreyTargets). Tính như một lần
+      // bắt quân: tài nguyên ăn quân như đớp bờ. Tốn lượt.
+      const preyAt = action.target!;
+      const prey = draftPieceAt(d, preyAt.c, preyAt.r);
+      if (!prey || prey.kind !== 'normal' || prey.side === legend.side) {
+        throw new Error('Mồi kéo xuống nước không hợp lệ.');
+      }
+      const victim = { ...prey };
+      captureNormal(d, prey, true);
+      pushLegendEvent(d, {
+        kind: 'mosasaur-drag',
+        side: dl.side,
+        legendSlug: dl.slug,
+        legendId: dl.id,
+        title: `THƯƠNG LONG ${SIDE_NAME[dl.side].toUpperCase()} KÉO MỒI XUỐNG NƯỚC`,
+        lines: [
+          `${legendRef(dl)} kéo ${pieceRef(victim)} từ bờ (${victim.c},${victim.r}) xuống nước chết đuối.`,
+        ],
+        highlights: [
+          hl(dl.c, dl.r, 'source', 'Thương Long vừa kéo mồi'),
+          hl(victim.c, victim.r, 'harm', 'Quân bị kéo xuống nước'),
+        ],
+      });
       break;
     }
     case 'dich-chuyen': {
@@ -2699,6 +2738,16 @@ function applySkill(state: GameState, action: SkillAction): GameState {
           hl(mouthB.c, mouthB.r, 'benefit', 'Miệng hang đích'),
         ],
       });
+      // v0.11.3 sửa lỗi Nguyen báo: quân thường đang ĐỨNG tại ô được đào
+      // thành miệng hang (cả miệng vào lẫn miệng đích, cả hai phe) vào
+      // trạng thái chờ ngay — lượt sau của chủ quân chui sang miệng kia
+      // được, không cần tự bước ra rồi bước vào lại.
+      for (const mouth of [mouthA, mouthB]) {
+        const occ = draftPieceAt(d, mouth.c, mouth.r);
+        if (occ && occ.kind === 'normal') {
+          burrowEnter(d, occ, state.exhausted.includes(occ.id));
+        }
+      }
       break;
     }
     default:

@@ -1,6 +1,6 @@
 {
   "_ghi_chu": "Mọi con số cân bằng nằm ở đây. Engine KHÔNG được code cứng các số này. Khóa có hậu tố _CONFIRM là giá trị mặc định tạm, chờ anh Hùng xác nhận.",
-  "version": "0.11.2",
+  "version": "0.11.3",
   "board": {
     "cols": 9,
     "rows": 11,
@@ -357,7 +357,7 @@
         "_v06": "v0.6 (chốt Nguyen 2026-12-08): BỎ chế độ Đường thẳng cũ — thay bằng đòn diện rộng suốt bàn; tổng số lần dùng lửa 2 → 1 với KHÓA CHÉO (dùng một lựa chọn là mất các lựa chọn còn lại). Chế độ Đốt xung quanh giữ nguyên 100% (gồm ô cháy burnTurns).",
         "_v061": "v0.6.1 (ĐÍNH CHÍNH Nguyen 2026-12-08): v0.6.0 hiểu SAI mô tả — đòn diện rộng KHÔNG phải thập tự (cả hai dải cùng lúc) mà là ĐƯỜNG THẲNG: MỘT dải duy nhất, người chơi CHỌN HƯỚNG dọc (11×3) hoặc ngang (3×9). Đã sửa hình học + UI 3 lựa chọn; khóa chéo và Đốt xung quanh không đổi.",
         "burnTurns": 2,
-        "_v03_burn": "v0.3: các ô ĐẤT trúng lửa tiếp tục CHÁY trong burnTurns lượt (đếm theo ply, giảm ở cuối mỗi lượt đi, ô mới cháy không bị trừ ngay trong lượt phun). Quân BƯỚC VÀO ô đang cháy bị tiêu diệt ngay khi vào (trừ quân được bảo vệ tuyệt đối và trừ chính ngọn lửa không hại quân đã đứng sẵn khi lửa tắt). Ô nước/sông không cháy. Vùng dâng nước của Thương Long DẬP TẮT mọi ô cháy trong phạm vi dâng."
+        "_v03_burn": "v0.3: các ô ĐẤT trúng lửa tiếp tục CHÁY trong burnTurns lượt (đếm theo ply, giảm ở cuối mỗi lượt đi, ô mới cháy không bị trừ ngay trong lượt phun). Quân BƯỚC VÀO ô đang cháy bị tiêu diệt ngay khi vào (trừ quân được bảo vệ tuyệt đối và trừ chính ngọn lửa không hại quân đã đứng sẵn khi lửa tắt). Ô nước/sông không cháy. Vùng dâng nước của Thương Long DẬP TẮT mọi ô cháy trong phạm vi dâng. v0.11.3: RỒNG miễn nhiễm lửa cháy nền — vào/đứng trên ô cháy của chính nó hay Rồng địch đều an toàn; quân/thần thú khác giữ nguyên luật ô cháy."
       }
     },
     "phuong-hoang": {
@@ -404,12 +404,14 @@
     "thuong-long": {
       "move": {
         "type": "slide_diag_water",
-        "_v06": "v0.6 (chốt Nguyen 2026-12-08): Thương Long KHÔNG còn bất động — trượt CHÉO THẲNG không giới hạn ô, CHỈ trong vùng nước (sông chưa đóng băng + ô nước dâng); không lên bờ; bị quân đứng trong nước chặn như quân trượt thường (không nhảy qua). Ăn quân là MỘT PHẦN của nước đi, tối đa 1 quân/lượt: (a) đáp xuống ô nước có quân địch, hoặc (b) ĐỚP LÊN BỜ — từ ô nước cuối nó đứng, ăn 1 quân địch trên ô ĐẤT tiếp giáp (8 hướng kề) với ô nước đó. Vùng diệt + dâng nước giữ nguyên 100%."
+        "_v06": "v0.6 (chốt Nguyen 2026-12-08): Thương Long KHÔNG còn bất động — di chuyển CHỈ trong vùng nước (sông chưa đóng băng + ô nước dâng); không lên bờ. Ăn quân là MỘT PHẦN của nước đi, tối đa 1 quân/lượt: (a) đáp xuống ô nước có quân địch, hoặc (b) ĐỚP LÊN BỜ — từ ô nước cuối nó đứng, ăn 1 quân địch trên ô ĐẤT tiếp giáp (8 hướng kề) với ô nước đó.",
+        "_v0113": "v0.11.3 BƠI XUYÊN LÃNH HẢI: tới bất kỳ ô nước nào LIÊN THÔNG với vùng nước của nó trong một lượt (không bơi xuyên qua quân; ô hang ngập không đáp/đứng được), đớp bờ từ ô đứng cuối như cũ."
       },
       "spawn": "ô giữa (hàng 5) của một nhánh sông chưa đóng băng, ô trống",
       "killZone": "mọi quân KHÁC (thường + thần thú, cả hai phe, không ngoại lệ trừ BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng / hào quang Rùa) đứng trên bất kỳ ô nào thuộc VÙNG NƯỚC của nó (nhánh sông nó đang ở + các ô nước đã bành trướng) đều bị tiêu diệt — kiểm tra khi nó xuất hiện và sau mọi hành động",
       "flood": {
-        "effect": "v0.11.2 (Nguyen đính chính 2026-12-15): BÀNH TRƯỚNG VÙNG NƯỚC DẦN — mỗi lượt Thương Long có thể dâng nước thêm ĐÚNG 1 ô kề (8 hướng) vùng nước của nó (sông gốc + nước đã bành trướng), bành trướng về bất kỳ phía nào kể cả lấn sang sân đối thủ; dâng nước tốn lượt của nó, không giới hạn số lần trong thời gian sống. CHỈ Ô BẪY bất khả xâm phạm; mọi địa hình khác bị ngập đều mất tác dụng trong lúc ngập — rừng tạo mất +1, rừng NGUYÊN THỦY Thần Thoại cũng biến mất khi ngập (tác động duy nhất được phép lên rừng nguyên thủy, từ Thương Long) và trở về như cũ khi nước rút; hang ngập được thành nước (quân vào hang ngập thuộc vùng diệt, chết đuối trước khi tính thắng trừ bảo vệ tuyệt đối). Quân đứng trên ô vừa dâng chết đuối cả hai phe trừ bảo vệ tuyệt đối. Nước bành trướng tồn tại khi nó còn trên bàn, rời bàn thì rút hết; nước dâng DẬP TẮT ô cháy bị ngập."
+        "effect": "v0.11.3 THỦY TRIỀU DÂNG ĐOẠN BỜ (Nguyen chốt hướng 1+3): mỗi lượt Thương Long dâng nước một ĐOẠN BỜ 3 Ô — chọn ô trung tâm kề vùng nước của nó và hướng đoạn ngang/dọc, cả đoạn thành nước dâng thuộc vùng diệt, lấn về bất kỳ phía nào kể cả sân đối thủ; dâng nước tốn lượt, không giới hạn số lần. CHỈ Ô BẪY bất khả xâm phạm (ô bẫy trong đoạn giữ nguyên, các ô còn lại vẫn ngập); mọi địa hình khác bị ngập đều mất tác dụng trong lúc ngập — rừng tạo mất +1, rừng NGUYÊN THỦY Thần Thoại biến mất khi ngập (tác động duy nhất được phép lên rừng nguyên thủy, từ Thương Long) và trở về khi nước rút; hang ngập thành nước thuộc vùng diệt. Quân trên các ô vừa dâng chết đuối cả hai phe trừ bảo vệ tuyệt đối. Nước bành trướng tồn tại khi nó còn trên bàn, rời bàn thì rút hết; nước dâng DẬP TẮT ô cháy bị ngập.",
+        "dragPrey": "v0.11.3 KÉO MỒI XUỐNG NƯỚC: thay lượt di chuyển/đớp, Thương Long kéo một quân địch thường (kể cả biến hình, không thần thú) đứng kề vùng nước của nó xuống nước chết đuối; bảo vệ tuyệt đối miễn, quân trong hang không kéo được. Tốn lượt, tính như một lần bắt quân."
       },
       "_v0112": "Ma Mút Băng XUẤT HIỆN thì mọi Thương Long trên bàn (cả hai phe) bị TIÊU DIỆT ngay và toàn bộ vùng nước bành trướng biến mất theo (bảo vệ tuyệt đối vẫn là ngoại lệ duy nhất theo luật lõi). Ngược lại, khi Ma Mút đang sống hai nhánh sông đóng băng nên Thương Long không triệu hồi được."
     },

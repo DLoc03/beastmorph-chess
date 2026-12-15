@@ -38,6 +38,7 @@ import {
   deGiangGatePiece,
   denCell,
   denOwnerAt,
+  floodSegmentCells,
   isAbsolutelyProtected,
   isFullMode,
   isImmobilized,
@@ -370,18 +371,34 @@ function orderScore(state: GameState, a: Action, at: Map<string, PieceState>): n
       // ô lấn về phía hang/sân địch được duyệt trước; ô có quân nhà
       // đứng là tự hại, trừ nặng.
       if (a.skill === 'dang-nuoc' && a.target) {
+        // v0.11.3 đoạn bờ 3 ô: chấm tổng cả đoạn — ô ngập quân địch
+        // cộng theo giá trị, ô ngập quân nhà trừ nặng, đoạn lấn gần
+        // hang địch được duyệt trước.
         const foeDen = denCell(foe, state.mode);
-        const dist =
-          Math.abs(a.target.c - foeDen.c) + Math.abs(a.target.r - foeDen.r);
-        const occupant = at.get(posKey(a.target.c, a.target.r));
-        let occBonus = 0;
-        if (occupant) {
-          if (occupant.side === state.turn) occBonus = -400;
-          else if (occupant.kind === 'legend')
-            occBonus = 300 + (legendDef(occupant.slug)?.cost ?? 0) * 20;
-          else occBonus = 250 + (pieceDef(occupant.slug)?.rank ?? 0) * 60;
+        const mover = at.get(posKey(a.at.c, a.at.r));
+        const cells = mover
+          ? floodSegmentCells(state, mover, a.target, a.dir ?? 'ngang')
+          : [a.target];
+        let score = 180 + cells.length * 25;
+        for (const cell of cells) {
+          const dist =
+            Math.abs(cell.c - foeDen.c) + Math.abs(cell.r - foeDen.r);
+          score -= dist * 4;
+          const occupant = at.get(posKey(cell.c, cell.r));
+          if (occupant) {
+            if (occupant.side === state.turn) score -= 400;
+            else if (occupant.kind === 'legend')
+              score += 300 + (legendDef(occupant.slug)?.cost ?? 0) * 20;
+            else score += 250 + (pieceDef(occupant.slug)?.rank ?? 0) * 60;
+          }
         }
-        return 180 - dist * 9 + occBonus;
+        return score;
+      }
+      // v0.11.3 kéo mồi: diệt quân địch thường kề vùng nước — ưu tiên
+      // mồi cấp cao.
+      if (a.skill === 'keo-moi' && a.target) {
+        const prey = at.get(posKey(a.target.c, a.target.r));
+        return 320 + (prey ? (pieceDef(prey.slug)?.rank ?? 0) * 70 : 0);
       }
       // v0.8.0: dịch chuyển của Chim Lạc Việt — chở quân cấp cao tới gần
       // hang địch được duyệt trước (hàng nghìn tổ hợp, thứ tự rất quan trọng).
@@ -502,6 +519,8 @@ function isBurnSuicidal(state: GameState, a: Action): boolean {
     case 'move': {
       const mover = at.get(posKey(a.from.c, a.from.r));
       if (!mover || isAbsolutelyProtected(state, mover)) return false;
+      // v0.11.3: Rồng miễn nhiễm ô cháy — vào ô cháy là nước hợp lệ.
+      if (mover.kind === 'legend' && mover.slug === 'rong') return false;
       // v0.6: Thương Long đớp bờ đứng lại ở `endAt` (ô nước) — ô `to` trên bờ
       // nó KHÔNG bước vào, không xét cháy ở đó.
       const cells = a.path && a.path.length > 0 ? a.path : [a.endAt ?? a.to];
@@ -519,8 +538,9 @@ function isBurnSuicidal(state: GameState, a: Action): boolean {
       return hitsBurn(a.to.c, a.to.r);
     }
     case 'summon':
-      // Thần thú xuất hiện trên ô cháy cũng bị thiêu (nó không tự bảo vệ mình).
-      return hitsBurn(a.at.c, a.at.r);
+      // Thần thú xuất hiện trên ô cháy cũng bị thiêu — trừ Rồng (v0.11.3
+      // miễn nhiễm lửa cháy nền).
+      return a.species !== 'rong' && hitsBurn(a.at.c, a.at.r);
     case 'skill': {
       // v0.9.0: hoán đổi đưa Hồ Ly hoặc quân đồng minh bị đổi chỗ đáp
       // xuống ô cháy là tự sát (Hồ Ly tốn đuôi, đồng minh chết) — tránh.
@@ -535,7 +555,8 @@ function isBurnSuicidal(state: GameState, a: Action): boolean {
       if (
         target.side === state.turn &&
         hitsBurn(a.at.c, a.at.r) &&
-        !isAbsolutelyProtected(state, target)
+        !isAbsolutelyProtected(state, target) &&
+        !(target.kind === 'legend' && target.slug === 'rong')
       ) {
         return true; // đồng minh bị đổi xuống ô cháy của Hồ Ly
       }
@@ -682,10 +703,17 @@ function isTactical(state: GameState, a: Action, at: Map<string, PieceState>): b
     }
     case 'skill': {
       if (a.skill === 'phun-lua' || a.skill === 'hon-mang') return true;
-      // v0.11.2: dâng nước lên ô có quân địch = nước diệt quân.
+      // v0.11.3: đoạn bờ ngập quân địch / kéo mồi = nước diệt quân.
+      if (a.skill === 'keo-moi') return true;
       if (a.skill === 'dang-nuoc' && a.target) {
-        const target = at.get(posKey(a.target.c, a.target.r));
-        return target !== undefined && target.side !== state.turn;
+        const mover = at.get(posKey(a.at.c, a.at.r));
+        if (!mover) return false;
+        return floodSegmentCells(state, mover, a.target, a.dir ?? 'ngang').some(
+          (cell) => {
+            const occ = at.get(posKey(cell.c, cell.r));
+            return occ !== undefined && occ.side !== state.turn;
+          },
+        );
       }
       return false;
     }
@@ -696,12 +724,25 @@ function isTactical(state: GameState, a: Action, at: Map<string, PieceState>): b
 
 /** Giá trị thô của nạn nhân cho delta pruning trong quiescence. */
 function victimValue(state: GameState, a: Action, at: Map<string, PieceState>): number {
-  if (a.type === 'skill' && a.skill === 'dang-nuoc' && a.target) {
+  if (a.type === 'skill' && a.skill === 'keo-moi' && a.target) {
     const target = at.get(posKey(a.target.c, a.target.r));
-    if (!target) return 0;
-    return target.kind === 'legend'
-      ? (legendDef(target.slug)?.cost ?? 0) * 55
-      : (pieceDef(target.slug)?.rank ?? 0) * 100;
+    return target ? (pieceDef(target.slug)?.rank ?? 0) * 100 : 0;
+  }
+  if (a.type === 'skill' && a.skill === 'dang-nuoc' && a.target) {
+    const mover = at.get(posKey(a.at.c, a.at.r));
+    if (!mover) return 0;
+    let best = 0;
+    for (const cell of floodSegmentCells(state, mover, a.target, a.dir ?? 'ngang')) {
+      const target = at.get(posKey(cell.c, cell.r));
+      if (!target || target.side === state.turn) continue;
+      best = Math.max(
+        best,
+        target.kind === 'legend'
+          ? (legendDef(target.slug)?.cost ?? 0) * 55
+          : (pieceDef(target.slug)?.rank ?? 0) * 100,
+      );
+    }
+    return best;
   }
   if (a.type === 'move' || a.type === 'transform' || a.type === 'burrow') {
     const target = at.get(posKey(a.to.c, a.to.r));

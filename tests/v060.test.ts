@@ -110,28 +110,28 @@ function bankAction(
 // ============================================================
 
 describe('v0.6 — Thương Long trượt chéo trong nước', () => {
-  it('từ ô giữa nhánh L (1,5): trượt chéo tới (2,4) và (2,6); không vào ô đất', () => {
+  it('v0.11.3 bơi xuyên lãnh hải: từ (1,5) tới mọi ô nước liên thông của nhánh L; không vào ô đất', () => {
     const s = lstate(SPARE, [['thuong-long', 'm', 1, 5]], 'm');
     const t = targets(s, 1, 5);
-    expect(t.sort()).toEqual(['2,4', '2,6']);
+    expect(t.sort()).toEqual(['1,4', '1,6', '2,4', '2,5', '2,6']);
     // Các ô đất quanh đều không phải ô đích (kể cả ô bờ trống)
-    for (const cell of ['0,4', '0,5', '0,6', '1,4', '3,5', '3,4', '3,6']) {
+    for (const cell of ['0,4', '0,5', '0,6', '3,5', '3,4', '3,6']) {
       expect(t).not.toContain(cell);
     }
   });
 
-  it('trượt KHÔNG giới hạn ô khi nước nối dài (qua ô nước dâng của chính nó)', () => {
+  it('bơi xuyên lãnh hải qua ô nước dâng liên thông (v0.11.3)', () => {
     const s = lstate(SPARE, [['thuong-long', 'm', 1, 5]], 'm', {
       floods: [
         { legendId: 'm:legend:thuong-long', cells: ['0,4', '0,6', '3,4'] },
       ],
     });
     const t = targets(s, 1, 5);
-    expect(t).toContain('0,4'); // chéo xuống ô nước dâng
+    expect(t).toContain('0,4'); // ô nước dâng liên thông
     expect(t).toContain('0,6');
     expect(t).toContain('2,4');
-    // (3,4) là nước dâng nhưng KHÔNG nằm trên đường chéo từ (1,5) → không tới
-    expect(t).not.toContain('3,4');
+    // v0.11.3: (3,4) nước dâng kề ô sông (2,4) nên liên thông → bơi tới được
+    expect(t).toContain('3,4');
   });
 
   it('bị quân MÌNH trong nước chặn: ô đó và phần tia sau nó đều không tới được', () => {
@@ -389,7 +389,7 @@ function lcg(seed: number): () => number {
 }
 
 describe('v0.6 — bot dùng khả năng mới', () => {
-  it('bot có Thương Long thì ĐỚP quân địch đứng kề bờ khi ăn được', () => {
+  it('bot có Thương Long thì diệt quân địch đứng kề bờ (đớp/kéo mồi v0.11.3)', () => {
     const s = lstate(
       [
         ['voi', 'm', 8, 5], // Voi Xanh đứng bờ phải — kề ô nước (7,4)/(7,6)
@@ -405,13 +405,11 @@ describe('v0.6 — bot dùng khả năng mới', () => {
       maxThinkMs: 5000,
       randomness: 0,
     });
-    expect(plan?.action.type).toBe('move');
-    if (plan?.action.type === 'move') {
-      expect(plan.action.to).toEqual({ c: 8, r: 5 }); // đớp Voi trên bờ
-      const after = applyAction(s, plan.action);
-      expect(after.pieces.some((p) => p.slug === 'voi' && p.side === 'm')).toBe(false);
-      expect(piece(after, 7, 4).slug).toBe('thuong-long'); // đứng ở ô nước (7,4)
-    }
+    // v0.11.3: bot diệt Voi kề vùng nước — đớp bờ (move) hoặc kéo mồi
+    // xuống nước (skill keo-moi) đều đúng; Voi phải chết.
+    expect(plan).not.toBeNull();
+    const after = applyAction(s, plan!.action);
+    expect(after.pieces.some((p) => p.slug === 'voi' && p.side === 'm')).toBe(false);
   });
 
   it('bot có Rồng thì chọn ĐƯỜNG THẲNG theo hiệu quả ròng (dải dọc diệt Voi+Sư tử giá trị hơn dải ngang)', () => {

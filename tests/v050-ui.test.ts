@@ -96,7 +96,7 @@ const SPARE: P[] = [
 ];
 
 describe('A2 — nhãn nhánh/hướng theo góc nhìn (v0.5)', () => {
-  it('Thương Long dâng nước bành trướng (v0.11.2): nút Dâng nước mở bước chọn ô dâng', async () => {
+  it('Thương Long dâng thủy triều (v0.11.3): nút mở bước chọn tâm đoạn bờ', async () => {
     const g = buildFreshGame();
     g.game.loadState(bmState(SPARE, [['thuong-long', 'o', 1, 5]], 'o'));
     await tick();
@@ -106,12 +106,12 @@ describe('A2 — nhãn nhánh/hướng theo góc nhìn (v0.5)', () => {
       'button[data-skill="dang-nuoc"]',
     ) as HTMLButtonElement;
     expect(btn).not.toBeNull();
-    expect(btn.textContent).toContain('bành trướng 1 ô');
-    expect(bar.textContent).toContain('Bước 1/2');
+    expect(btn.textContent).toContain('đoạn bờ 3 ô');
+    expect(bar.textContent).toContain('Bước 1/3');
     btn.click();
     await tick();
-    expect(bar.textContent).toContain('Bước 2/2');
-    expect(bar.textContent).toContain('Chọn ô dâng nước bành trướng');
+    expect(bar.textContent).toContain('Bước 2/3');
+    expect(bar.textContent).toContain('Chọn ô TRUNG TÂM của đoạn bờ 3 ô');
   });
 
   it('Rồng phun lửa (v0.6.1): nút ghi còn 1 lần; lựa chọn có đủ 3 lựa chọn + ghi rõ khóa chéo — ở góc nhìn Đỏ', async () => {

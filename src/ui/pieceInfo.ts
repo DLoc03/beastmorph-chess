@@ -24,7 +24,7 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
   rong: [
     'Bay tối đa 3 ô cả thẳng lẫn chéo (8 hướng, v0.11.1), bay qua mọi vật cản; chỉ đáp xuống ô đất (không đáp sông, không vào hang), ăn quân bằng đáp xuống đích.',
     'Phun lửa (CHỈ 1 LẦN cho mỗi lần triệu hồi — chọn 1 trong 3 lựa chọn, dùng lựa chọn nào thì các lựa chọn còn lại bị KHÓA): ĐỐT XUNG QUANH — thiêu diệt NGAY mọi quân trong 8 ô xung quanh; ĐƯỜNG THẲNG DỌC — MỘT dải rộng 3 cột chạy SUỐT 11 hàng (11×3), Rồng ở tâm dải; ĐƯỜNG THẲNG NGANG — MỘT dải rộng 3 hàng chạy SUỐT 9 cột (3×9), Rồng ở tâm dải. Cả ba lựa chọn đều diệt quân thường lẫn thần thú của CẢ HAI PHE (trừ chính Rồng và trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Rùa của phe nó).',
-    'Ô CHÁY KÉO DÀI: Đốt xung quanh để ô cháy mọi ô đất trúng lửa; đòn Đường thẳng để ô cháy ở TRỤC TRUNG TÂM của dải (hàng/cột của Rồng, v0.11.1), hai biên chỉ thiêu quân không cháy kéo dài. Ô cháy tiếp tục cháy 2 lượt, quân BƯỚC VÀO bị tiêu diệt ngay (trừ bảo vệ tuyệt đối). Nước dâng Thương Long dập tắt được ô cháy.',
+    'Ô CHÁY KÉO DÀI: Đốt xung quanh để ô cháy mọi ô đất trúng lửa; đòn Đường thẳng để ô cháy ở TRỤC TRUNG TÂM của dải (hàng/cột của Rồng, v0.11.1), hai biên chỉ thiêu quân không cháy kéo dài. Ô cháy tiếp tục cháy 2 lượt, quân BƯỚC VÀO bị tiêu diệt ngay (trừ bảo vệ tuyệt đối). RỒNG MIỄN NHIỄM lửa cháy nền (v0.11.3): vào và đứng trên ô cháy — của chính nó hay Rồng địch — đều an toàn. Nước dâng Thương Long dập tắt được ô cháy.',
     'Lửa phun trúng nhánh sông đang đóng băng sẽ phá băng cả nhánh.',
   ],
   'phuong-hoang': [
@@ -44,10 +44,11 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
   ],
   'thuong-long': [
     'Xuất hiện ở ô giữa (hàng 5) của một nhánh sông chưa đóng băng.',
-    'DI CHUYỂN (v0.6): trượt CHÉO THẲNG không giới hạn ô, chỉ trong vùng nước (sông + ô nước dâng); không lên bờ; bị quân đứng trong nước chặn đường như quân trượt thường.',
-    'ĐỚP MỒI (v0.6): mỗi lượt ăn tối đa 1 quân địch như một phần của nước đi — hoặc đáp xuống ô nước có quân địch, hoặc từ ô nước đứng cuối ĐỚP quân địch đứng trên ô ĐẤT tiếp giáp (8 hướng) với ô nước đó (nó vẫn ở dưới nước, không lên bờ). Ăn chủ động chỉ áp quân địch và vẫn bị BẢO VỆ TUYỆT ĐỐI chặn như mọi thần thú.',
+    'BƠI XUYÊN LÃNH HẢI (v0.11.3): tới bất kỳ ô nước nào liên thông với vùng nước của nó trong một lượt (sông + nước bành trướng nối nhau); không lên bờ, không bơi xuyên qua quân, không đáp ô hang ngập.',
+    'ĐỚP MỒI: mỗi lượt ăn tối đa 1 quân địch như một phần của nước đi — đáp xuống ô nước có quân địch, hoặc từ ô nước đứng cuối ĐỚP quân địch trên ô ĐẤT tiếp giáp (8 hướng) với ô nước đó. BẢO VỆ TUYỆT ĐỐI chặn như mọi thần thú.',
+    'KÉO MỒI XUỐNG NƯỚC (v0.11.3): thay lượt di chuyển/đớp, kéo một quân địch thường (kể cả biến hình, không thần thú) đứng kề vùng nước của nó xuống nước chết đuối; bảo vệ tuyệt đối miễn, quân trong hang không kéo được.',
     'VÙNG DIỆT: mọi quân KHÁC (quân thường lẫn thần thú, cả hai phe, không ngoại lệ trừ BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng / hào quang Rùa) đứng trên bất kỳ ô nào thuộc VÙNG NƯỚC của nó (nhánh sông nó đang ở + nước đã bành trướng) đều bị tiêu diệt — kiểm tra ngay khi nó xuất hiện và sau mọi hành động.',
-    'DÂNG NƯỚC BÀNH TRƯỚNG (v0.11.2): mỗi lượt Thương Long có thể dâng nước thêm ĐÚNG 1 ô kề vùng nước của nó, bành trướng về bất kỳ phía nào kể cả lấn sang sân đối thủ; dâng nước tốn lượt, không giới hạn số lần trong thời gian sống. CHỈ Ô BẪY bất khả xâm phạm — rừng tạo, rừng nguyên thủy, tế đàn, hang bị ngập đều mất tác dụng trong lúc ngập (rừng nguyên thủy trở về khi nước rút); quân đứng trên ô vừa dâng chết đuối cả hai phe trừ bảo vệ tuyệt đối. Nước bành trướng tồn tại khi nó còn trên bàn, rời bàn thì rút hết; nước dâng dập tắt ô cháy bị ngập.',
+    'THỦY TRIỀU DÂNG ĐOẠN BỜ (v0.11.3): mỗi lượt dâng nước một ĐOẠN BỜ 3 Ô — chọn ô trung tâm kề vùng nước và hướng đoạn ngang/dọc, cả đoạn thành nước thuộc vùng diệt, lấn về bất kỳ phía nào kể cả sân đối thủ; tốn lượt, không giới hạn số lần. CHỈ Ô BẪY bất khả xâm phạm (ô bẫy trong đoạn giữ nguyên, ô còn lại vẫn ngập) — rừng tạo, rừng nguyên thủy, tế đàn, hang bị ngập mất tác dụng trong lúc ngập (rừng nguyên thủy trở về khi nước rút); quân trên ô vừa dâng chết đuối cả hai phe trừ bảo vệ tuyệt đối. Nước tồn tại khi nó còn trên bàn, rời bàn rút hết; dập tắt ô cháy bị ngập.',
     'KHẮC TINH: Ma Mút Băng xuất hiện thì mọi Thương Long trên bàn (cả hai phe) bị tiêu diệt ngay và vùng nước bành trướng biến mất theo (trừ bảo vệ tuyệt đối). Khi Ma Mút đang sống, hai nhánh sông đóng băng nên Thương Long không triệu hồi được.',
   ],
   'ma-mut-bang': [

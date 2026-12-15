@@ -31,6 +31,7 @@ import {
   isAbsolutelyProtected,
   isAuraFrozen,
   mammothAlive,
+  floodSegmentCells,
   isFullMode,
   isNaturalForest,
   isPhoenixGuarded,
@@ -158,7 +159,8 @@ const TF_STRIP_LABELS: Record<string, string> = {
 /** Nhãn kỹ năng thần thú còn lại ở v0.2 (+ Dịch chuyển v0.8.0; Hoán đổi/Đào hang v0.9.0). */
 const SKILL_LABELS: Record<string, string> = {
   'phun-lua': 'Phun lửa',
-  'dang-nuoc': 'Dâng nước',
+  'dang-nuoc': 'Dâng thủy triều',
+  'keo-moi': 'Kéo mồi xuống nước',
   'dich-chuyen': 'Dịch chuyển đồng minh',
   'hoan-doi': 'Hoán đổi vị trí',
   'dao-hang': 'Đào hang',
@@ -801,6 +803,8 @@ export function createGame(view: BoardView): GameController {
     detail: string;
   }
   let targetingGuide: StepGuide | null = null;
+  // v0.11.3: đang chọn HƯỚNG đoạn bờ thủy triều (sau khi chọn tâm đoạn).
+  let floodChoice: { legend: PieceState; center: Pos } | null = null;
 
   function guideText(guide: StepGuide): string {
     return `Bước ${guide.step}/${guide.total} — ${guide.title}. ${guide.detail}`;
@@ -1529,17 +1533,17 @@ export function createGame(view: BoardView): GameController {
         return skillNames.has('dang-nuoc')
           ? {
               step: 1,
-              total: 2,
-              title: 'Bấm Dâng nước để bành trướng vùng nước thêm 1 ô',
+              total: 3,
+              title: 'Bấm Dâng thủy triều để ngập một đoạn bờ 3 ô, hoặc Kéo mồi',
               detail:
-                'Sau đó chọn ô sáng vàng kề vùng nước của nó — dâng về bất kỳ phía nào, kể cả lấn sang sân đối thủ; chỉ ô bẫy không ngập được, địa hình bị ngập mất tác dụng, quân trên ô đó chết đuối cả hai phe trừ bảo vệ tuyệt đối. Dâng nước hết lượt, mỗi lượt một ô. Hoặc bấm ô nước sáng để bơi/bắt quân; nó chỉ di chuyển trong nước, cắn được quân địch ở ô đất kề ô nước cuối.',
+                'Dâng thủy triều: chọn ô tâm sáng vàng kề vùng nước rồi chọn hướng đoạn ngang/dọc — cả đoạn thành nước thuộc vùng diệt, lấn kể cả sân đối thủ; chỉ ô bẫy không ngập, quân trên ô ngập chết đuối cả hai phe trừ bảo vệ tuyệt đối. Kéo mồi: kéo quân địch thường kề vùng nước xuống nước chết đuối. Cả hai hết lượt. Hoặc bấm ô nước sáng để bơi xuyên lãnh hải/bắt quân, đớp quân địch ở ô đất kề ô nước cuối.',
             }
           : {
               step: 1,
               total: 1,
               title: 'Bấm ô nước sáng để Thương Long bơi hoặc bắt quân',
               detail:
-                'Nó trượt thẳng/chéo không giới hạn trong nước, không lên đất; có thể cắn quân địch ở ô đất kề ô nước cuối.',
+                'Nó bơi tới bất kỳ ô nước liên thông nào trong một lượt, không lên đất; có thể đớp quân địch ở ô đất kề ô nước cuối.',
             };
       case 'phuong-hoang':
         return {
@@ -1661,6 +1665,43 @@ export function createGame(view: BoardView): GameController {
           detail: 'Chỉ các ô sáng mới hợp lệ ở bước này; bấm Hủy để thoát mà không mất lượt.',
         },
       );
+      if (floodChoice) {
+        // v0.11.3 bước 3 dâng thủy triều: chọn hướng đoạn bờ; rê chuột/
+        // focus xem trước 3 ô sẽ ngập, bấm là dâng ngay.
+        const { legend, center } = floodChoice;
+        for (const dir of ['ngang', 'doc'] as const) {
+          const act = legalActions(state).find(
+            (a): a is SkillAction =>
+              a.type === 'skill' &&
+              a.skill === 'dang-nuoc' &&
+              a.at.c === legend.c &&
+              a.at.r === legend.r &&
+              a.target?.c === center.c &&
+              a.target?.r === center.r &&
+              a.dir === dir,
+          );
+          if (!act) continue;
+          const b = document.createElement('button');
+          b.dataset.skill = 'dang-nuoc';
+          b.dataset.floodDir = dir;
+          b.textContent =
+            dir === 'ngang'
+              ? 'Đoạn bờ NGANG (3 ô theo hàng)'
+              : 'Đoạn bờ DỌC (3 ô theo cột)';
+          const preview = (): void =>
+            view.highlightCells(floodSegmentCells(state, legend, center, dir), true);
+          b.addEventListener('mouseenter', preview);
+          b.addEventListener('focus', preview);
+          b.addEventListener('click', () => {
+            floodChoice = null;
+            targeting = null;
+            targetingGuide = null;
+            view.clearHighlights();
+            void doSkill(act);
+          });
+          skillbar.appendChild(b);
+        }
+      }
       const cancel = document.createElement('button');
       cancel.textContent = 'Hủy';
       cancel.addEventListener('click', () => cancelTargeting());
@@ -1736,12 +1777,18 @@ export function createGame(view: BoardView): GameController {
       for (const [skill, list] of bySkill) {
         const label = SKILL_LABELS[skill] ?? skill;
         if (skill === 'dang-nuoc') {
-          // v0.11.2: bành trướng vùng nước dần — bấm nút mở luồng chọn
-          // ô dâng (1 ô/lượt, không giới hạn số lần).
+          // v0.11.3: thủy triều dâng đoạn bờ 3 ô — chọn tâm rồi hướng.
           const b = document.createElement('button');
           b.dataset.skill = skill;
-          b.textContent = `${label} (bành trướng 1 ô)`;
+          b.textContent = `${label} (đoạn bờ 3 ô)`;
           b.addEventListener('click', () => startFloodTargeting(p));
+          skillbar.appendChild(b);
+        } else if (skill === 'keo-moi') {
+          // v0.11.3: kéo quân địch thường kề vùng nước xuống nước.
+          const b = document.createElement('button');
+          b.dataset.skill = skill;
+          b.textContent = `${label} (${list.length} mồi kề vùng nước)`;
+          b.addEventListener('click', () => startDragTargeting(p));
           skillbar.appendChild(b);
         } else if (skill === 'phun-lua' && fireChoice && fireChoice.c === p.c && fireChoice.r === p.r) {
           // v0.6.1: đang mở LỰA CHỌN phun lửa — 3 lựa chọn (Đốt xung quanh /
@@ -2327,6 +2374,7 @@ export function createGame(view: BoardView): GameController {
     if (!targeting) return;
     targeting = null;
     targetingGuide = null;
+    floodChoice = null;
     clearForestPreviewListeners();
     view.clearHighlights();
     renderSkillbar();
@@ -2599,15 +2647,78 @@ export function createGame(view: BoardView): GameController {
         a.at.r === legend.r,
     );
     if (actions.length === 0) {
-      showToast('Không còn ô nào dâng nước được lúc này.');
+      showToast('Không còn đoạn bờ nào dâng thủy triều được lúc này.');
+      return;
+    }
+    cancelTransformMode();
+    view.clearSelection();
+    selected = null;
+    floodChoice = null;
+    const centers = new Map<string, Pos>();
+    for (const a of actions) {
+      if (a.target) centers.set(posKey(a.target.c, a.target.r), a.target);
+    }
+    const map = new Map<string, Action | (() => void)>();
+    const cells: Pos[] = [];
+    for (const center of centers.values()) {
+      map.set(posKey(center.c, center.r), () =>
+        pickFloodCenter(legend, center),
+      );
+      cells.push(center);
+    }
+    targeting = { map };
+    targetingGuide = {
+      step: 2,
+      total: 3,
+      title: 'Chọn ô TRUNG TÂM của đoạn bờ 3 ô',
+      detail:
+        'Bấm ô sáng vàng kề vùng nước của Thương Long, sau đó chọn hướng đoạn ngang hoặc dọc. Cả đoạn thành nước thuộc vùng diệt — chỉ ô bẫy trong đoạn giữ nguyên; rừng/tế đàn/hang bị ngập mất tác dụng, quân trên ô ngập chết đuối cả hai phe trừ bảo vệ tuyệt đối.',
+    };
+    view.highlightCells(cells, true);
+    renderSkillbar();
+  }
+
+  /** v0.11.3: bước 3 dâng thủy triều — chọn hướng đoạn bờ. */
+  function pickFloodCenter(legend: PieceState, center: Pos): void {
+    floodChoice = { legend, center };
+    targetingGuide = {
+      step: 3,
+      total: 3,
+      title: `Chọn hướng đoạn bờ (tâm (${center.c},${center.r}))`,
+      detail:
+        'Rê chuột lên nút để xem trước 3 ô sẽ ngập; bấm nút là dâng ngay và hết lượt. Ô bẫy trong đoạn không ngập, các ô còn lại vẫn thành nước.',
+    };
+    view.highlightCells(
+      floodSegmentCells(state, legend, center, 'ngang'),
+      true,
+    );
+    renderSkillbar();
+  }
+
+  /**
+   * v0.11.3: kỹ năng Kéo mồi của Thương Long — ô sáng vàng là quân địch
+   * thường kề vùng nước của nó; bấm quân đó là kéo xuống nước chết
+   * đuối ngay, hết lượt.
+   */
+  function startDragTargeting(legend: PieceState): void {
+    if (animating || state.winner) return;
+    const actions = legalActions(state).filter(
+      (a): a is SkillAction =>
+        a.type === 'skill' &&
+        a.skill === 'keo-moi' &&
+        a.at.c === legend.c &&
+        a.at.r === legend.r,
+    );
+    if (actions.length === 0) {
+      showToast('Không có quân địch thường nào kề vùng nước để kéo lúc này.');
       return;
     }
     targetingGuide = {
       step: 2,
       total: 2,
-      title: 'Chọn ô dâng nước bành trướng',
+      title: 'Chọn quân địch kéo xuống nước',
       detail:
-        'Bấm ô sáng vàng kề vùng nước của Thương Long: ô đó thành nước thuộc vùng diệt, lấn dần về phía bạn chọn kể cả sân đối thủ. Chỉ ô bẫy không ngập được; rừng/tế đàn/hang bị ngập mất tác dụng, quân trên ô đó chết đuối cả hai phe trừ bảo vệ tuyệt đối. Dâng nước hết lượt.',
+        'Bấm quân địch sáng vàng đứng kề vùng nước của Thương Long: nó bị kéo xuống nước chết đuối ngay. Chỉ quân thường/biến hình, không thần thú; bảo vệ tuyệt đối miễn. Kéo mồi hết lượt.',
     };
     startCellTargeting(actions);
   }
@@ -3174,7 +3285,9 @@ export function createGame(view: BoardView): GameController {
     // bấm (người đọc nhật ký ở ghế Đỏ thấy đúng phía họ đã chọn trên màn hình).
     const detail =
       action.skill === 'dang-nuoc' && action.target
-          ? ` ô (${action.target.c},${action.target.r})`
+          ? ` đoạn bờ ${action.dir === 'doc' ? 'dọc' : 'ngang'} tâm (${action.target.c},${action.target.r})`
+          : action.skill === 'keo-moi' && action.target
+            ? ` ${pieceName(pieceAt(before, action.target.c, action.target.r)?.slug ?? '')} ở (${action.target.c},${action.target.r})`
           : action.skill === 'phun-lua'
             ? action.mode === 'duong-thang'
               ? action.dir === 'ngang'
@@ -3494,7 +3607,7 @@ export function createGame(view: BoardView): GameController {
       return `${name} không di chuyển được — nó trấn giữ vị trí của mình.`;
     }
     if (p.kind === 'legend' && p.slug === 'thuong-long') {
-      return `${name} chỉ trượt chéo trong vùng nước và đớp quân địch trên bờ kề ô nước — hiện không có ô nước/ô bờ nào tới được.`;
+      return `${name} chỉ bơi trong vùng nước liên thông và đớp quân địch trên bờ kề ô nước — hiện không có ô nước/ô bờ nào tới được.`;
     }
     return `${name} không có nước đi hợp lệ ở vị trí này.`;
   }

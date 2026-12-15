@@ -476,7 +476,7 @@ describe('D — lửa Rồng kéo dài: ô cháy 2 ply (v0.3)', () => {
     expect(piece(s2, 4, 4).slug).toBe('ho');
   });
 
-  it('thần thú vừa TRIỆU HỒI đáp xuống ô cháy cũng bị thiêu ngay', () => {
+  it('thần thú vừa TRIỆU HỒI đáp xuống ô cháy cũng bị thiêu ngay (trừ Rồng miễn nhiễm v0.11.3)', () => {
     const s = vstate(
       [['voi', 'm', 8, 10]],
       [],
@@ -486,9 +486,12 @@ describe('D — lửa Rồng kéo dài: ô cháy 2 ply (v0.3)', () => {
         burning: [{ c: 1, r: 9, owner: 'o', turnsLeft: 2 }], // tế đàn Xanh đang cháy
       },
     );
-    const s2 = applyAction(s, { type: 'summon', species: 'rong', at: { c: 1, r: 9 } });
-    expect(s2.pieces.some((p) => p.slug === 'rong')).toBe(false);
+    const s2 = applyAction(s, { type: 'summon', species: 't-rex', at: { c: 1, r: 9 } });
+    expect(s2.pieces.some((p) => p.slug === 't-rex')).toBe(false);
     expect(s2.spirit.m).toBeLessThan(30); // 🔮 đã bị trừ như thường
+    // Rồng triệu hồi đáp ô cháy thì sống (miễn nhiễm lửa cháy nền)
+    const s3 = applyAction(s, { type: 'summon', species: 'rong', at: { c: 1, r: 9 } });
+    expect(s3.pieces.some((p) => p.slug === 'rong')).toBe(true);
   });
 
   it('bị ĐẨY vào ô cháy (đẩy của Rùa) cũng bị thiêu — quân địch bị đẩy chết, Rùa vô sự', () => {
@@ -526,7 +529,7 @@ describe('D — lửa Rồng kéo dài: ô cháy 2 ply (v0.3)', () => {
       },
     );
     const s2 = applyAction(s, {
-      type: 'skill', at: { c: 1, r: 5 }, skill: 'dang-nuoc', target: { c: 0, r: 4 },
+      type: 'skill', at: { c: 1, r: 5 }, skill: 'dang-nuoc', target: { c: 0, r: 4 }, dir: 'ngang',
     });
     expect(s2.burning.some((b) => b.c === 0 && b.r === 4)).toBe(false); // đã dập
     expect(s2.burning.some((b) => b.c === 5 && b.r === 5)).toBe(true); // ngoài vùng — còn cháy

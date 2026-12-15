@@ -2,6 +2,29 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.11.3] — 2026-12-16
+
+**Thương Long nâng sức mạnh hướng 1+3 (Nguyen chốt):**
+
+1. **Thủy triều dâng đoạn bờ 3 ô** (16🔮, sống 8): mỗi lượt dâng nước
+   một đoạn bờ 3 ô — chọn ô trung tâm kề vùng nước và hướng đoạn
+   ngang/dọc, cả đoạn thành nước thuộc vùng diệt, lấn về bất kỳ phía
+   nào kể cả sân đối thủ. Chỉ ô bẫy bất khả xâm phạm (ô bẫy trong đoạn
+   giữ nguyên, các ô còn lại vẫn ngập); địa hình ngập mất tác dụng như
+   v0.11.2, quân trên ô ngập chết đuối cả hai phe trừ bảo vệ tuyệt đối.
+2. **Kéo mồi xuống nước:** thay lượt di chuyển/đớp, kéo một quân địch
+   thường (kể cả biến hình, không thần thú) đứng kề vùng nước của nó
+   xuống nước chết đuối; bảo vệ tuyệt đối miễn.
+3. **Bơi xuyên lãnh hải:** tới bất kỳ ô nước nào liên thông với vùng
+   nước của nó trong một lượt, đớp bờ từ ô đứng cuối như cũ.
+4. **Rồng miễn nhiễm ô cháy:** vào và đứng trên ô cháy — của chính nó
+   hay Rồng địch — đều an toàn; quân/thần thú khác giữ nguyên luật.
+5. **Sửa lỗi Địa Long:** đào miệng hang lên ô quân đang đứng thì quân
+   đó vào trạng thái chờ ngay, lượt sau chui sang miệng kia được.
+6. Ma Mút Băng vẫn khắc Thương Long như v0.11.2. Bot định giá lại +
+   ưu tiên đoạn ngập quân địch/hướng hang, kéo mồi giá trị cao; cẩm
+   nang/drawer/chỉ dẫn từng bước/thông báo cập nhật.
+
 ## [0.11.2] — 2026-12-15
 
 **Thương Long bành trướng vùng nước dần (Nguyen đính chính thiết kế):**

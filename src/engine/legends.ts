@@ -140,41 +140,45 @@ const DIAG_DIRS: readonly (readonly [number, number])[] = [
  *      thắng (đứng yên tại chỗ = 0 bước, thắng mọi ô phải trượt tới); hòa
  *      bước thì theo thứ tự đọc (r rồi c) — tất định để client/server khớp.
  * Vùng diệt + dâng nước KHÔNG đổi (xem mosasaurZoneCells / applyMosasaurZones).
+ * v0.11.3: thay trượt chéo bằng BƠI XUYÊN LÃNH HẢI — BFS qua mọi ô nước
+ * trống liên thông (8 hướng), tới bất kỳ ô nước liên thông nào một lượt;
+ * đớp bờ từ ô đứng cuối như cũ, tối đa 1 quân/lượt.
  */
 export function mosasaurActions(state: GameState, piece: PieceState): MoveAction[] {
   const from = { c: piece.c, r: piece.r };
   const out: MoveAction[] = [];
-  // Các ô nước Thương Long ĐỨNG ĐƯỢC sau nước đi mà chưa ăn con nào: ô hiện
-  // tại (0 bước) + mọi ô nước trống trượt tới được — nguồn cho nước đớp bờ.
+  // v0.11.3 BƠI XUYÊN LÃNH HẢI: BFS qua mọi ô nước TRỐNG liên thông với ô
+  // Thương Long đang đứng (sông + nước bành trướng nối nhau, kể cả sang
+  // nhánh kia nếu nước đã nối) — tới bất kỳ ô nước liên thông nào trong
+  // một lượt. Ô nước có quân địch ăn được là ô đáp ăn (không bơi xuyên
+  // qua quân); quân mình/bảo vệ tuyệt đối chặn. Ô hang ngập vẫn không
+  // đáp/đứng/bơi xuyên được (thần thú không vào hang, v0.11.2).
   const stands: { pos: Pos; steps: number }[] = [{ pos: from, steps: 0 }];
-  for (const [dc, dr] of DIAG_DIRS) {
-    let steps = 0;
-    let c = piece.c + dc;
-    let r = piece.r + dr;
-    // v0.11.2: hang ngập thành nước nhưng thần thú vẫn không vào hang —
-    // ô hang là vật chặn tia bơi, Thương Long không đáp/đứng lên đó.
-    while (
-      inBounds(c, r, state.mode) &&
-      isWaterCell(state, c, r) &&
-      terrainAt(c, r, state.mode) !== 'hang'
-    ) {
-      steps += 1;
+  const seen = new Set<string>([posKey(piece.c, piece.r)]);
+  const queue: { pos: Pos; steps: number }[] = [{ pos: from, steps: 0 }];
+  const captureCells = new Map<string, Pos>();
+  while (queue.length > 0) {
+    const { pos, steps } = queue.shift()!;
+    for (const [dc, dr] of DIRS8) {
+      const c = pos.c + dc;
+      const r = pos.r + dr;
+      if (!inBounds(c, r, state.mode)) continue;
+      const k = posKey(c, r);
+      if (seen.has(k)) continue;
+      if (!isWaterCell(state, c, r)) continue;
+      if (terrainAt(c, r, state.mode) === 'hang') continue;
+      seen.add(k);
       const occ = pieceAt(state, c, r);
       if (!occ) {
         out.push({ type: 'move', from, to: { c, r } });
-        stands.push({ pos: { c, r }, steps });
-        c += dc;
-        r += dr;
-        continue;
+        stands.push({ pos: { c, r }, steps: steps + 1 });
+        queue.push({ pos: { c, r }, steps: steps + 1 });
+      } else if (occ.side !== piece.side && canLegendCapture(state, piece, occ)) {
+        captureCells.set(k, { c, r });
       }
-      // Ô nước có quân: địch ăn được → đáp ăn (đứng tại ô đó, tia dừng, và ô
-      // này KHÔNG vào `stands` — đã ăn 1 quân là hết phần ăn của lượt).
-      if (occ.side !== piece.side && canLegendCapture(state, piece, occ)) {
-        out.push({ type: 'move', from, to: { c, r } });
-      }
-      break; // mọi quân trong nước đều chặn tia trượt
     }
   }
+  for (const to of captureCells.values()) out.push({ type: 'move', from, to });
   // Đớp lên bờ từ mọi ô đứng được (kể cả ô hiện tại).
   const bank = new Map<string, { to: Pos; endAt: Pos; steps: number }>();
   for (const { pos, steps } of stands) {
@@ -520,6 +524,79 @@ export function floodExpandCells(state: GameState, legend: PieceState): Pos[] {
   return [...out.values()].sort((a, b) => a.r - b.r || a.c - b.c);
 }
 
+/**
+ * v0.11.3 THỦY TRIỀU DÂNG ĐOẠN BỜ (Nguyen chốt hướng 1+3): các ô THÀNH
+ * NƯỚC DÂNG khi dâng đoạn bờ 3 ô tâm `center`, hướng `dir` ('ngang' =
+ * đoạn theo hàng, 'doc' = đoạn theo cột). Ô bẫy trong đoạn BẤT KHẢ XÂM
+ * PHẠM — giữ nguyên, các ô còn lại vẫn ngập; ô đã là nước/ngoài bàn
+ * bỏ qua. Trả danh sách ô ngập MỚI (rỗng nếu đoạn không ngập thêm ô nào).
+ */
+export function floodSegmentCells(
+  state: GameState,
+  legend: PieceState,
+  center: Pos,
+  dir: 'ngang' | 'doc',
+): Pos[] {
+  void legend;
+  const out: Pos[] = [];
+  for (let i = -1; i <= 1; i++) {
+    const c = dir === 'ngang' ? center.c + i : center.c;
+    const r = dir === 'ngang' ? center.r : center.r + i;
+    if (!inBounds(c, r, state.mode)) continue;
+    if (terrainAt(c, r, state.mode) === 'bay') continue; // bẫy bất khả xâm phạm
+    if (isWaterCell(state, c, r)) continue; // đã là nước
+    out.push({ c, r });
+  }
+  return out;
+}
+
+/**
+ * Mọi ĐOẠN BỜ dâng được lượt này: tâm đoạn là ô kề 8 hướng với vùng nước
+ * của Thương Long (chưa là nước, không phải bẫy — tâm phải ngập được),
+ * hướng ngang hoặc dọc; đoạn phải ngập thêm ít nhất 1 ô mới. Đoạn trùng
+ * tập ô ngập (tâm khác nhau cho cùng 3 ô) chỉ giữ một hành động tất định
+ * (tâm theo thứ tự đọc, 'ngang' trước 'doc').
+ */
+export function floodSegments(
+  state: GameState,
+  legend: PieceState,
+): { center: Pos; dir: 'ngang' | 'doc'; cells: Pos[] }[] {
+  const out: { center: Pos; dir: 'ngang' | 'doc'; cells: Pos[] }[] = [];
+  const seenSets = new Set<string>();
+  for (const center of floodExpandCells(state, legend)) {
+    for (const dir of ['ngang', 'doc'] as const) {
+      const cells = floodSegmentCells(state, legend, center, dir);
+      if (cells.length === 0) continue;
+      const sig = cells.map((p) => posKey(p.c, p.r)).sort().join('|');
+      if (seenSets.has(sig)) continue;
+      seenSets.add(sig);
+      out.push({ center, dir, cells });
+    }
+  }
+  return out;
+}
+
+/**
+ * v0.11.3 KÉO MỒI XUỐNG NƯỚC: quân địch THƯỜNG (kể cả biến hình/kiệt
+ * sức, KHÔNG thần thú) đứng kề 8 hướng với bất kỳ ô nào thuộc vùng
+ * nước của Thương Long, không được bảo vệ tuyệt đối, không đứng trong
+ * hang — bị kéo xuống nước chết đuối, tốn lượt của Thương Long.
+ */
+export function dragPreyTargets(state: GameState, legend: PieceState): PieceState[] {
+  const territory = new Set(
+    mosasaurZoneCells(state, legend).map((p) => posKey(p.c, p.r)),
+  );
+  return state.pieces.filter((p) => {
+    if (p.kind !== 'normal' || p.side === legend.side) return false;
+    if (terrainAt(p.c, p.r, state.mode) === 'hang') return false;
+    if (isAbsolutelyProtected(state, p)) return false;
+    for (const [dc, dr] of DIRS8) {
+      if (territory.has(posKey(p.c + dc, p.r + dr))) return true;
+    }
+    return false;
+  });
+}
+
 // ============================================================
 // Ngưu Lộc (v0.8.0) — rừng tạo 3×3 một lần khi triệu hồi
 // ============================================================
@@ -823,12 +900,28 @@ export function skillActionsFor(state: GameState, legend: PieceState): SkillActi
       break;
     }
     case 'thuong-long': {
-      // v0.11.2: BÀNH TRƯỚNG VÙNG NƯỚC DẦN — mỗi ô kề vùng nước của nó
-      // (trừ bẫy) là một hành động dâng nước riêng, dâng đúng 1 ô/lượt.
+      // v0.11.3: THỦY TRIỀU DÂNG ĐOẠN BỜ 3 Ô — mỗi đoạn (tâm kề vùng
+      // nước + hướng ngang/dọc) là một hành động riêng; ô bẫy trong
+      // đoạn giữ nguyên. KÉO MỒI: mỗi quân địch thường kề vùng nước là
+      // một hành động riêng. Cả hai tốn lượt, không giới hạn số lần.
       if (left('dang-nuoc')) {
-        for (const target of floodExpandCells(state, legend)) {
-          out.push({ type: 'skill', at, skill: 'dang-nuoc', target });
+        for (const seg of floodSegments(state, legend)) {
+          out.push({
+            type: 'skill',
+            at,
+            skill: 'dang-nuoc',
+            target: seg.center,
+            dir: seg.dir,
+          });
         }
+      }
+      for (const prey of dragPreyTargets(state, legend)) {
+        out.push({
+          type: 'skill',
+          at,
+          skill: 'keo-moi',
+          target: { c: prey.c, r: prey.r },
+        });
       }
       break;
     }
