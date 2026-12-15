@@ -151,7 +151,13 @@ export function mosasaurActions(state: GameState, piece: PieceState): MoveAction
     let steps = 0;
     let c = piece.c + dc;
     let r = piece.r + dr;
-    while (inBounds(c, r, state.mode) && isWaterCell(state, c, r)) {
+    // v0.11.2: hang ngập thành nước nhưng thần thú vẫn không vào hang —
+    // ô hang là vật chặn tia bơi, Thương Long không đáp/đứng lên đó.
+    while (
+      inBounds(c, r, state.mode) &&
+      isWaterCell(state, c, r) &&
+      terrainAt(c, r, state.mode) !== 'hang'
+    ) {
       steps += 1;
       const occ = pieceAt(state, c, r);
       if (!occ) {
@@ -410,9 +416,15 @@ export function spawnCells(state: GameState, side: Side, species: string): Pos[]
     );
   }
   if (species === 'rua-co-dai') {
-    return [...altarCells(side, state.mode), ...denAdjacentCells(side, state.mode)].filter(({ c, r }) => free(c, r));
+    return [...altarCells(side, state.mode), ...denAdjacentCells(side, state.mode)].filter(
+      ({ c, r }) => free(c, r) && !isWaterCell(state, c, r),
+    );
   }
-  return altarCells(side, state.mode).filter(({ c, r }) => free(c, r));
+  // v0.11.2: tế đàn bị nước bành trướng ngập thì mất tác dụng — không
+  // xuất hiện trên ô nước được.
+  return altarCells(side, state.mode).filter(
+    ({ c, r }) => free(c, r) && !isWaterCell(state, c, r),
+  );
 }
 
 /**
@@ -442,6 +454,8 @@ export function skillUsesLeft(state: GameState, legend: PieceState, skill: strin
       case 'phun-lua':
         return legendDetailNumber('rong', 'fireBreath', 'uses');
       case 'dang-nuoc':
+        // v0.11.2: dâng nước bành trướng 1 ô mỗi lượt, không giới hạn
+        // số lần — config không còn flood.uses nên trả Infinity.
         return legendDetailNumber('thuong-long', 'flood', 'uses');
       default:
         return undefined;
@@ -474,6 +488,36 @@ export function mosasaurZoneCells(state: GameState, legend: PieceState): Pos[] {
     }
   }
   return cells;
+}
+
+/**
+ * Các ô Thương Long DÂNG NƯỚC BÀNH TRƯỚNG được lượt này (v0.11.2 —
+ * Nguyen đính chính 2026-12-15, thay cơ chế chọn nhánh của v0.11.1):
+ * mọi ô kề 8 hướng với VÙNG NƯỚC của nó (nhánh sông nó đang ở + các ô
+ * nước đã bành trướng của chính nó), trừ ô đã là nước (sông/nước dâng)
+ * và CHỈ ô BẪY bất khả xâm phạm. Hang, tế đàn, rừng tạo, rừng nguyên
+ * thủy đều ngập được và mất tác dụng trong lúc ngập. Mỗi lượt dâng
+ * đúng 1 ô, tốn lượt của Thương Long, không giới hạn số lần.
+ */
+export function floodExpandCells(state: GameState, legend: PieceState): Pos[] {
+  const territory = new Set(
+    mosasaurZoneCells(state, legend).map((p) => posKey(p.c, p.r)),
+  );
+  const out = new Map<string, Pos>();
+  for (const key of territory) {
+    const [c0, r0] = key.split(',').map(Number) as [number, number];
+    for (const [dc, dr] of DIRS8) {
+      const c = c0 + dc;
+      const r = r0 + dr;
+      if (!inBounds(c, r, state.mode)) continue;
+      const k = posKey(c, r);
+      if (territory.has(k) || out.has(k)) continue;
+      if (terrainAt(c, r, state.mode) === 'bay') continue; // bẫy bất khả xâm phạm
+      if (isWaterCell(state, c, r)) continue; // sông / nước dâng của con khác
+      out.set(k, { c, r });
+    }
+  }
+  return [...out.values()].sort((a, b) => a.r - b.r || a.c - b.c);
 }
 
 // ============================================================
@@ -562,7 +606,8 @@ export function teleportDestinations(state: GameState, passenger: PieceState): P
       if (t === 'hang' || t === 'bay') continue;
       if (pieceAt(state, c, r)) continue; // đích phải trống (không ăn quân)
       if (isWaterCell(state, c, r) !== passengerInWater) continue;
-      if (passengerExhausted && isAnyForest(state, c, r)) continue;
+      // v0.11.2: rừng ngập nước bành trướng coi như đã biến mất.
+      if (passengerExhausted && isAnyForest(state, c, r) && !isWaterCell(state, c, r)) continue;
       out.push({ c, r });
     }
   }
@@ -778,11 +823,11 @@ export function skillActionsFor(state: GameState, legend: PieceState): SkillActi
       break;
     }
     case 'thuong-long': {
-      // v0.11.1: dâng nước được CHỌN nhánh sông bất kỳ để mở rộng —
-      // vòng ô đất kề nhánh đó thành nước dâng/vùng diệt.
+      // v0.11.2: BÀNH TRƯỚNG VÙNG NƯỚC DẦN — mỗi ô kề vùng nước của nó
+      // (trừ bẫy) là một hành động dâng nước riêng, dâng đúng 1 ô/lượt.
       if (left('dang-nuoc')) {
-        for (const branch of ['L', 'R'] as RiverBranch[]) {
-          out.push({ type: 'skill', at, skill: 'dang-nuoc', branch });
+        for (const target of floodExpandCells(state, legend)) {
+          out.push({ type: 'skill', at, skill: 'dang-nuoc', target });
         }
       }
       break;
@@ -896,7 +941,11 @@ export function generateLegendActions(state: GameState): Action[] {
   for (const p of state.pieces) {
     if (p.side !== side || p.kind !== 'normal') continue;
     if (isImmobilized(state, p)) continue;
-    if (altarOwnerAt(p.c, p.r, state.mode) === side) {
+    // v0.11.2: tế đàn ngập nước bành trướng thì mất tác dụng hiến tế.
+    if (
+      altarOwnerAt(p.c, p.r, state.mode) === side &&
+      !isWaterCell(state, p.c, p.r)
+    ) {
       out.push({ type: 'sacrifice', at: { c: p.c, r: p.r } });
     }
   }

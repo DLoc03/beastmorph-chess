@@ -1,6 +1,6 @@
 {
   "_ghi_chu": "Mọi con số cân bằng nằm ở đây. Engine KHÔNG được code cứng các số này. Khóa có hậu tố _CONFIRM là giá trị mặc định tạm, chờ anh Hùng xác nhận.",
-  "version": "0.11.1",
+  "version": "0.11.2",
   "board": {
     "cols": 9,
     "rows": 11,
@@ -407,12 +407,11 @@
         "_v06": "v0.6 (chốt Nguyen 2026-12-08): Thương Long KHÔNG còn bất động — trượt CHÉO THẲNG không giới hạn ô, CHỈ trong vùng nước (sông chưa đóng băng + ô nước dâng); không lên bờ; bị quân đứng trong nước chặn như quân trượt thường (không nhảy qua). Ăn quân là MỘT PHẦN của nước đi, tối đa 1 quân/lượt: (a) đáp xuống ô nước có quân địch, hoặc (b) ĐỚP LÊN BỜ — từ ô nước cuối nó đứng, ăn 1 quân địch trên ô ĐẤT tiếp giáp (8 hướng kề) với ô nước đó. Vùng diệt + dâng nước giữ nguyên 100%."
       },
       "spawn": "ô giữa (hàng 5) của một nhánh sông chưa đóng băng, ô trống",
-      "killZone": "mọi quân KHÁC (thường + thần thú, cả hai phe, không ngoại lệ trừ BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng / hào quang Rùa) đứng trên bất kỳ ô nào của NHÁNH SÔNG nó đang ở đều bị tiêu diệt — kiểm tra khi nó xuất hiện và sau mọi hành động",
+      "killZone": "mọi quân KHÁC (thường + thần thú, cả hai phe, không ngoại lệ trừ BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng / hào quang Rùa) đứng trên bất kỳ ô nào thuộc VÙNG NƯỚC của nó (nhánh sông nó đang ở + các ô nước đã bành trướng) đều bị tiêu diệt — kiểm tra khi nó xuất hiện và sau mọi hành động",
       "flood": {
-        "uses": 1,
-        "effect": "v0.11.1: CHỌN nhánh sông bất kỳ để mở rộng — vòng ô ĐẤT kề (8 hướng) nhánh đó thành nước dâng thuộc vùng diệt tới khi nó rời bàn; nước dâng DẬP TẮT mọi ô cháy trong phạm vi dâng (quân trên ô bị ngập vẫn bị vùng nước diệt như thường, trừ bảo vệ tuyệt đối)"
+        "effect": "v0.11.2 (Nguyen đính chính 2026-12-15): BÀNH TRƯỚNG VÙNG NƯỚC DẦN — mỗi lượt Thương Long có thể dâng nước thêm ĐÚNG 1 ô kề (8 hướng) vùng nước của nó (sông gốc + nước đã bành trướng), bành trướng về bất kỳ phía nào kể cả lấn sang sân đối thủ; dâng nước tốn lượt của nó, không giới hạn số lần trong thời gian sống. CHỈ Ô BẪY bất khả xâm phạm; mọi địa hình khác bị ngập đều mất tác dụng trong lúc ngập — rừng tạo mất +1, rừng NGUYÊN THỦY Thần Thoại cũng biến mất khi ngập (tác động duy nhất được phép lên rừng nguyên thủy, từ Thương Long) và trở về như cũ khi nước rút; hang ngập được thành nước (quân vào hang ngập thuộc vùng diệt, chết đuối trước khi tính thắng trừ bảo vệ tuyệt đối). Quân đứng trên ô vừa dâng chết đuối cả hai phe trừ bảo vệ tuyệt đối. Nước bành trướng tồn tại khi nó còn trên bàn, rời bàn thì rút hết; nước dâng DẬP TẮT ô cháy bị ngập."
       },
-      "_v1111": "Ma Mút đóng băng cả hai nhánh thì Thương Long đứng trên băng, không bị diệt; vùng diệt nhánh nó ở vẫn hoạt động."
+      "_v0112": "Ma Mút Băng XUẤT HIỆN thì mọi Thương Long trên bàn (cả hai phe) bị TIÊU DIỆT ngay và toàn bộ vùng nước bành trướng biến mất theo (bảo vệ tuyệt đối vẫn là ngoại lệ duy nhất theo luật lõi). Ngược lại, khi Ma Mút đang sống hai nhánh sông đóng băng nên Thương Long không triệu hồi được."
     },
     "ma-mut-bang": {
       "move": {
@@ -428,7 +427,7 @@
         "startRadius": 1,
         "maxRadius": 4,
         "growPerMoveTurn": 1,
-        "effect": "v0.11.1 thiết kế lại: khi xuất hiện đóng băng CẢ HAI nhánh sông thành cầu băng đi qua được và đóng băng rừng (rừng tự nhiên + rừng tạo mất +1 cấp trong lúc nó sống). Vùng băng quanh nó bán kính bắt đầu 1, mỗi lượt nó DI CHUYỂN tăng +1 trần 4, đứng yên không tăng. Quân trong vùng cả hai phe — trừ chính Ma Mút, thần thú bay (Chim Lạc Việt/Phượng Hoàng/Rồng) và Đế Giang — không di chuyển/dùng kỹ năng được; quân thường giảm 1 cấp hiệu dụng (huy hiệu -1). Thần thú không bay trong vùng bị đóng băng nhưng không trừ cấp. Ra khỏi vùng hoặc Ma Mút rời bàn thì tan băng, hồi cấp, sông tan băng."
+        "effect": "v0.11.1 thiết kế lại: khi xuất hiện đóng băng CẢ HAI nhánh sông thành cầu băng đi qua được và đóng băng rừng (rừng tự nhiên + rừng tạo mất +1 cấp trong lúc nó sống). Vùng băng quanh nó bán kính bắt đầu 1, mỗi lượt nó DI CHUYỂN tăng +1 trần 4, đứng yên không tăng. Quân trong vùng cả hai phe — trừ chính Ma Mút, thần thú bay (Chim Lạc Việt/Phượng Hoàng/Rồng) và Đế Giang — không di chuyển/dùng kỹ năng được; quân thường giảm 1 cấp hiệu dụng (huy hiệu -1). Thần thú không bay trong vùng bị đóng băng nhưng không trừ cấp. Ra khỏi vùng hoặc Ma Mút rời bàn thì tan băng, hồi cấp, sông tan băng. Khi Ma Mút XUẤT HIỆN, mọi Thương Long trên bàn (cả hai phe) bị tiêu diệt ngay, vùng nước bành trướng của chúng biến mất theo (trừ bảo vệ tuyệt đối)."
       }
     },
     "nguu-loc": {

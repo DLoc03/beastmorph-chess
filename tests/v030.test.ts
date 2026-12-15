@@ -525,7 +525,9 @@ describe('D — lửa Rồng kéo dài: ô cháy 2 ply (v0.3)', () => {
         ],
       },
     );
-    const s2 = applyAction(s, { type: 'skill', at: { c: 1, r: 5 }, skill: 'dang-nuoc', branch: 'L' });
+    const s2 = applyAction(s, {
+      type: 'skill', at: { c: 1, r: 5 }, skill: 'dang-nuoc', target: { c: 0, r: 4 },
+    });
     expect(s2.burning.some((b) => b.c === 0 && b.r === 4)).toBe(false); // đã dập
     expect(s2.burning.some((b) => b.c === 5 && b.r === 5)).toBe(true); // ngoài vùng — còn cháy
     expect(s2.pieces.some((p) => p.slug === 'meo')).toBe(false); // chết vì vùng nước dâng

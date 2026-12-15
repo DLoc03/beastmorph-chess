@@ -2,6 +2,27 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.11.2] — 2026-12-15
+
+**Thương Long bành trướng vùng nước dần (Nguyen đính chính thiết kế):**
+
+1. **Dâng nước thiết kế lại** (16🔮, sống 8): bỏ cơ chế chọn nhánh sông
+   của v0.11.1. Mỗi lượt Thương Long có thể dâng nước thêm **đúng 1 ô**
+   kề vùng nước của nó (sông gốc + nước đã bành trướng), bành trướng về
+   bất kỳ phía nào kể cả lấn sang sân đối thủ; dâng nước tốn lượt,
+   không giới hạn số lần trong thời gian sống. Chỉ **ô bẫy** bất khả
+   xâm phạm — rừng tạo, rừng nguyên thủy Thần Thoại, tế đàn, hang bị
+   ngập đều mất tác dụng trong lúc ngập (rừng nguyên thủy trở về như
+   cũ khi nước rút); quân trên ô vừa dâng chết đuối cả hai phe trừ bảo
+   vệ tuyệt đối. Nước bành trướng tồn tại khi nó còn trên bàn.
+2. **Ma Mút Băng khắc Thương Long:** Ma Mút xuất hiện thì mọi Thương
+   Long trên bàn (cả hai phe) bị tiêu diệt ngay, vùng nước bành trướng
+   biến mất theo (trừ bảo vệ tuyệt đối). Khi Ma Mút đang sống, hai
+   nhánh sông đóng băng nên Thương Long không triệu hồi được.
+3. Bot định giá vùng nước bành trướng + ưu tiên ô dâng lấn sân địch;
+   cẩm nang/drawer/chỉ dẫn từng bước/thông báo cập nhật. Sửa kèm: hào
+   quang Rùa trên draft còn sót bán kính 1, nay đúng 2 như luật v0.11.1.
+
 ## [0.11.1] — 2026-12-15
 
 **Đợt cân bằng dàn thần thú cũ (Nguyen chốt đưa lên live):**

@@ -1529,10 +1529,10 @@ export function createGame(view: BoardView): GameController {
         return skillNames.has('dang-nuoc')
           ? {
               step: 1,
-              total: 1,
-              title: 'Chọn nhánh sông để dâng nước mở rộng',
+              total: 2,
+              title: 'Bấm Dâng nước để bành trướng vùng nước thêm 1 ô',
               detail:
-                'Bấm Dâng nước Trái/Phải theo góc nhìn của bạn: vòng ô đất kề nhánh đó thành nước dâng/vùng diệt, dùng 1 lần và hết lượt. Hoặc bấm ô nước sáng để bơi/bắt quân; nó chỉ di chuyển trong nước, cắn được quân địch ở ô đất kề ô nước cuối.',
+                'Sau đó chọn ô sáng vàng kề vùng nước của nó — dâng về bất kỳ phía nào, kể cả lấn sang sân đối thủ; chỉ ô bẫy không ngập được, địa hình bị ngập mất tác dụng, quân trên ô đó chết đuối cả hai phe trừ bảo vệ tuyệt đối. Dâng nước hết lượt, mỗi lượt một ô. Hoặc bấm ô nước sáng để bơi/bắt quân; nó chỉ di chuyển trong nước, cắn được quân địch ở ô đất kề ô nước cuối.',
             }
           : {
               step: 1,
@@ -1736,15 +1736,13 @@ export function createGame(view: BoardView): GameController {
       for (const [skill, list] of bySkill) {
         const label = SKILL_LABELS[skill] ?? skill;
         if (skill === 'dang-nuoc') {
-          for (const a of list) {
-            const b = document.createElement('button');
-            b.dataset.skill = skill;
-            b.dataset.branch = a.branch ?? '';
-            // A2 (v0.5): nhãn nhánh theo GÓC NHÌN người bấm (Đỏ thấy ngược trái/phải)
-            b.textContent = `${label} ${branchLabelForView(a.branch)} (1 lần)`;
-            b.addEventListener('click', () => void doSkill(a));
-            skillbar.appendChild(b);
-          }
+          // v0.11.2: bành trướng vùng nước dần — bấm nút mở luồng chọn
+          // ô dâng (1 ô/lượt, không giới hạn số lần).
+          const b = document.createElement('button');
+          b.dataset.skill = skill;
+          b.textContent = `${label} (bành trướng 1 ô)`;
+          b.addEventListener('click', () => startFloodTargeting(p));
+          skillbar.appendChild(b);
         } else if (skill === 'phun-lua' && fireChoice && fireChoice.c === p.c && fireChoice.r === p.r) {
           // v0.6.1: đang mở LỰA CHỌN phun lửa — 3 lựa chọn (Đốt xung quanh /
           // Đường thẳng DỌC / Đường thẳng NGANG), dùng lựa chọn nào thì các
@@ -2222,7 +2220,10 @@ export function createGame(view: BoardView): GameController {
                     q.side === p.side &&
                     Math.max(Math.abs(q.c - p.c), Math.abs(q.r - p.r)) <= 1,
                 )
-              : hasNguuLocBonus(state, p) || isNaturalForest(state, p.c, p.r)),
+              : hasNguuLocBonus(state, p) ||
+                // v0.11.2: rừng nguyên thủy ngập nước thì mất +1.
+                (isNaturalForest(state, p.c, p.r) &&
+                  !isWaterCell(state, p.c, p.r))),
           form,
           // v0.9.0: huy hiệu đuôi thế mạng trên token Hồ Ly.
           tailsLeft: p.slug === 'ho-ly' ? (p.tailsLeft ?? 3) : undefined,
@@ -2582,6 +2583,35 @@ export function createGame(view: BoardView): GameController {
    * trừ quân trong hang; xuyên cả bảo vệ tuyệt đối; không đổi quân địch).
    * Bấm quân đích = đổi chỗ ngay, tốn lượt của Hồ Ly.
    */
+  /**
+   * v0.11.2: kỹ năng Dâng nước của Thương Long — bước 2 chọn ô kề vùng
+   * nước của nó để bành trướng thêm 1 ô (trừ ô bẫy). Bấm ô sáng vàng =
+   * dâng ngay, hết lượt; quân trên ô đó chết đuối cả hai phe trừ bảo
+   * vệ tuyệt đối, địa hình bị ngập mất tác dụng trong lúc ngập.
+   */
+  function startFloodTargeting(legend: PieceState): void {
+    if (animating || state.winner) return;
+    const actions = legalActions(state).filter(
+      (a): a is SkillAction =>
+        a.type === 'skill' &&
+        a.skill === 'dang-nuoc' &&
+        a.at.c === legend.c &&
+        a.at.r === legend.r,
+    );
+    if (actions.length === 0) {
+      showToast('Không còn ô nào dâng nước được lúc này.');
+      return;
+    }
+    targetingGuide = {
+      step: 2,
+      total: 2,
+      title: 'Chọn ô dâng nước bành trướng',
+      detail:
+        'Bấm ô sáng vàng kề vùng nước của Thương Long: ô đó thành nước thuộc vùng diệt, lấn dần về phía bạn chọn kể cả sân đối thủ. Chỉ ô bẫy không ngập được; rừng/tế đàn/hang bị ngập mất tác dụng, quân trên ô đó chết đuối cả hai phe trừ bảo vệ tuyệt đối. Dâng nước hết lượt.',
+    };
+    startCellTargeting(actions);
+  }
+
   function startSwapTargeting(legend: PieceState): void {
     if (animating || state.winner) return;
     const actions = legalActions(state).filter(
@@ -3143,8 +3173,8 @@ export function createGame(view: BoardView): GameController {
     // A2 (v0.5): nhật ký cũng ghi nhánh/hướng THEO GÓC NHÌN của người vừa
     // bấm (người đọc nhật ký ở ghế Đỏ thấy đúng phía họ đã chọn trên màn hình).
     const detail =
-      action.skill === 'dang-nuoc' && action.branch
-          ? ` nhánh ${branchLabelForView(action.branch)}`
+      action.skill === 'dang-nuoc' && action.target
+          ? ` ô (${action.target.c},${action.target.r})`
           : action.skill === 'phun-lua'
             ? action.mode === 'duong-thang'
               ? action.dir === 'ngang'

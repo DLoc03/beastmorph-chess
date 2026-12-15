@@ -956,12 +956,12 @@ describe('D3 — Thương Long', () => {
     expect(piece(s2, 1, 5).slug).toBe('thuong-long'); // chính nó không sao
   });
 
-  it('dâng nước: ô đất kề nhánh thành nước + mọi quân đang đứng đó bị diệt (kể cả Chuột); nước rút khi nó rời bàn', () => {
+  it('dâng nước bành trướng 1 ô/lượt (v0.11.2): ô kề vùng nước thành nước, quân trên ô chết đuối; nước rút khi nó rời bàn', () => {
     const s = lstate(
       [
         ...SPARE,
-        ['chuot', 'o', 0, 5], // đất kề sông nhánh L — Chuột cũng bị diệt, không ngoại lệ
-        ['ho', 'm', 1, 3], // đất kề sông, quân mình — cũng bị diệt
+        ['chuot', 'o', 0, 5], // đất kề sông nhánh L — dâng ô này thì Chuột chết đuối
+        ['ho', 'm', 1, 3], // đất kề sông, quân mình — dâng ô này cũng chết
         ['meo', 'o', 8, 2],
       ],
       [['thuong-long', 'm', 1, 5, { lifetimeLeft: 2 }]],
@@ -969,20 +969,21 @@ describe('D3 — Thương Long', () => {
     );
     expect(isWaterCell(s, 0, 5)).toBe(false);
     const acts = skillsFrom(s, 1, 5).filter((a) => a.skill === 'dang-nuoc');
-    // v0.11.1: chọn được cả hai nhánh sông để mở rộng
-    expect(acts.map((a) => a.branch).sort()).toEqual(['L', 'R']);
-    let cur = applyAction(s, acts.find((a) => a.branch === 'L')!); // cuối lượt: Thương Long còn 1, nước vẫn dâng
+    // Mỗi ô kề vùng nước (trừ bẫy) là một hành động dâng riêng
+    expect(acts.length).toBeGreaterThan(2);
+    expect(acts.every((a) => a.target)).toBe(true);
+    const flood05 = acts.find((a) => a.target?.c === 0 && a.target?.r === 5)!;
+    let cur = applyAction(s, flood05);
     expect(isWaterCell(cur, 0, 5)).toBe(true);
-    expect(isWaterCell(cur, 1, 3)).toBe(true);
+    expect(isWaterCell(cur, 1, 3)).toBe(false); // chỉ dâng đúng 1 ô
     expect(cur.pieces.some((p) => p.slug === 'chuot' && p.side === 'o')).toBe(false);
-    expect(cur.pieces.some((p) => p.slug === 'ho')).toBe(false);
+    expect(cur.pieces.some((p) => p.slug === 'ho')).toBe(true);
     expect(cur.pieces.some((p) => p.slug === 'thuong-long')).toBe(true);
     // Đỏ đi 1 nước, Xanh đi 1 nước → cuối lượt Xanh Thương Long hết hạn → nước rút
     cur = applyAction(cur, { type: 'move', from: { c: 8, r: 2 }, to: { c: 8, r: 3 } });
     cur = applyAction(cur, { type: 'move', from: { c: 0, r: 10 }, to: { c: 0, r: 9 } });
     expect(cur.pieces.some((p) => p.slug === 'thuong-long')).toBe(false);
     expect(isWaterCell(cur, 0, 5)).toBe(false);
-    expect(isWaterCell(cur, 1, 3)).toBe(false);
   });
 
   it('quân bước vào ô nước dâng (thuộc vùng diệt) cũng bị diệt', () => {
@@ -1001,7 +1002,7 @@ describe('D3 — Thương Long', () => {
     expect(s2.lostPieces.o).toContain('chuot');
   });
 
-  it('Ma Mút xuất hiện đóng băng cả hai nhánh: Thương Long đứng trên băng, không bị diệt (v0.11.1)', () => {
+  it('Ma Mút xuất hiện: đóng băng cả hai nhánh + TIÊU DIỆT Thương Long (v0.11.2)', () => {
     const s = lstate(
       SPARE,
       [['thuong-long', 'm', 1, 5]],
@@ -1014,7 +1015,7 @@ describe('D3 — Thương Long', () => {
     const s2 = applyAction(s, summon);
     expect(s2.frozen.L).toBe(true);
     expect(s2.frozen.R).toBe(true);
-    expect(s2.pieces.some((p) => p.slug === 'thuong-long')).toBe(true);
+    expect(s2.pieces.some((p) => p.slug === 'thuong-long')).toBe(false);
   });
 });
 

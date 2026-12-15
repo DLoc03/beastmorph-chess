@@ -366,6 +366,23 @@ function orderScore(state: GameState, a: Action, at: Map<string, PieceState>): n
       // Phun lửa là nước tấn công diện rộng — ưu tiên vừa; còn lại thấp.
       if (a.skill === 'hon-mang') return 400;
       if (a.skill === 'phun-lua') return 300;
+      // v0.11.2: dâng nước bành trướng — ô có quân địch (chết đuối) và
+      // ô lấn về phía hang/sân địch được duyệt trước; ô có quân nhà
+      // đứng là tự hại, trừ nặng.
+      if (a.skill === 'dang-nuoc' && a.target) {
+        const foeDen = denCell(foe, state.mode);
+        const dist =
+          Math.abs(a.target.c - foeDen.c) + Math.abs(a.target.r - foeDen.r);
+        const occupant = at.get(posKey(a.target.c, a.target.r));
+        let occBonus = 0;
+        if (occupant) {
+          if (occupant.side === state.turn) occBonus = -400;
+          else if (occupant.kind === 'legend')
+            occBonus = 300 + (legendDef(occupant.slug)?.cost ?? 0) * 20;
+          else occBonus = 250 + (pieceDef(occupant.slug)?.rank ?? 0) * 60;
+        }
+        return 180 - dist * 9 + occBonus;
+      }
       // v0.8.0: dịch chuyển của Chim Lạc Việt — chở quân cấp cao tới gần
       // hang địch được duyệt trước (hàng nghìn tổ hợp, thứ tự rất quan trọng).
       if (a.skill === 'dich-chuyen' && a.passenger && a.target) {
@@ -563,6 +580,7 @@ function pruneWideActions(
     { pred: (a) => a.type === 'skill' && a.skill === 'dich-chuyen', cap: 20, count: 0 },
     { pred: (a) => a.type === 'skill' && a.skill === 'hoan-doi', cap: 16, count: 0 },
     { pred: (a) => a.type === 'skill' && a.skill === 'dao-hang', cap: 12, count: 0 },
+    { pred: (a) => a.type === 'skill' && a.skill === 'dang-nuoc', cap: 12, count: 0 },
     { pred: isQuietTransform, cap: 10, count: 0 },
   ];
   for (const a of actions) {
@@ -662,8 +680,15 @@ function isTactical(state: GameState, a: Action, at: Map<string, PieceState>): b
       const target = at.get(posKey(a.to.c, a.to.r));
       return target !== undefined && target.side !== state.turn;
     }
-    case 'skill':
-      return a.skill === 'phun-lua' || a.skill === 'hon-mang';
+    case 'skill': {
+      if (a.skill === 'phun-lua' || a.skill === 'hon-mang') return true;
+      // v0.11.2: dâng nước lên ô có quân địch = nước diệt quân.
+      if (a.skill === 'dang-nuoc' && a.target) {
+        const target = at.get(posKey(a.target.c, a.target.r));
+        return target !== undefined && target.side !== state.turn;
+      }
+      return false;
+    }
     default:
       return false;
   }
@@ -671,6 +696,13 @@ function isTactical(state: GameState, a: Action, at: Map<string, PieceState>): b
 
 /** Giá trị thô của nạn nhân cho delta pruning trong quiescence. */
 function victimValue(state: GameState, a: Action, at: Map<string, PieceState>): number {
+  if (a.type === 'skill' && a.skill === 'dang-nuoc' && a.target) {
+    const target = at.get(posKey(a.target.c, a.target.r));
+    if (!target) return 0;
+    return target.kind === 'legend'
+      ? (legendDef(target.slug)?.cost ?? 0) * 55
+      : (pieceDef(target.slug)?.rank ?? 0) * 100;
+  }
   if (a.type === 'move' || a.type === 'transform' || a.type === 'burrow') {
     const target = at.get(posKey(a.to.c, a.to.r));
     if (!target) return 0;
@@ -706,9 +738,9 @@ function tacticalActions(state: GameState, at: Map<string, PieceState>): Action[
       for (const a of legendMoveActions(state, p)) {
         if (isTactical(state, a, at)) out.push(a);
       }
-      if (p.slug === 'rong') {
+      if (p.slug === 'rong' || p.slug === 'thuong-long') {
         for (const a of skillActionsFor(state, p)) {
-          if (a.skill === 'phun-lua') out.push(a);
+          if (isTactical(state, a, at)) out.push(a);
         }
       }
       continue;

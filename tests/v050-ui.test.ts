@@ -96,29 +96,22 @@ const SPARE: P[] = [
 ];
 
 describe('A2 — nhãn nhánh/hướng theo góc nhìn (v0.5)', () => {
-  it('Thương Long dâng nước chọn nhánh (v0.11.1): ghế Xanh thấy L=Trái/R=Phải; ghế Đỏ NGƯỢC lại', async () => {
-    // Góc nhìn Xanh (mặc định)
-    const g1 = buildFreshGame();
-    g1.game.loadState(bmState(SPARE, [['thuong-long', 'o', 4, 5]], 'o'));
+  it('Thương Long dâng nước bành trướng (v0.11.2): nút Dâng nước mở bước chọn ô dâng', async () => {
+    const g = buildFreshGame();
+    g.game.loadState(bmState(SPARE, [['thuong-long', 'o', 1, 5]], 'o'));
     await tick();
-    tokAt(g1.view, 5, 4).click();
-    const bar1 = $('skillbar')!;
-    const lBtn1 = bar1.querySelector('button[data-branch="L"]') as HTMLButtonElement;
-    const rBtn1 = bar1.querySelector('button[data-branch="R"]') as HTMLButtonElement;
-    expect(lBtn1.textContent).toContain('Trái');
-    expect(rBtn1.textContent).toContain('Phải');
-
-    // Góc nhìn Đỏ (bàn lật 180°): cùng nút dataset.branch="L" nhưng nhãn là "Phải"
-    const g2 = buildFreshGame();
-    g2.view.setViewSide('o');
-    g2.game.loadState(bmState(SPARE, [['thuong-long', 'o', 4, 5]], 'o'));
+    tokAt(g.view, 5, 1).click();
+    const bar = $('skillbar')!;
+    const btn = bar.querySelector(
+      'button[data-skill="dang-nuoc"]',
+    ) as HTMLButtonElement;
+    expect(btn).not.toBeNull();
+    expect(btn.textContent).toContain('bành trướng 1 ô');
+    expect(bar.textContent).toContain('Bước 1/2');
+    btn.click();
     await tick();
-    tokAt(g2.view, 5, 4).click();
-    const bar2 = $('skillbar')!;
-    const lBtn2 = bar2.querySelector('button[data-branch="L"]') as HTMLButtonElement;
-    const rBtn2 = bar2.querySelector('button[data-branch="R"]') as HTMLButtonElement;
-    expect(lBtn2.textContent).toContain('Phải');
-    expect(rBtn2.textContent).toContain('Trái');
+    expect(bar.textContent).toContain('Bước 2/2');
+    expect(bar.textContent).toContain('Chọn ô dâng nước bành trướng');
   });
 
   it('Rồng phun lửa (v0.6.1): nút ghi còn 1 lần; lựa chọn có đủ 3 lựa chọn + ghi rõ khóa chéo — ở góc nhìn Đỏ', async () => {

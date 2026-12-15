@@ -493,7 +493,7 @@ export interface SacrificeAction {
 /**
  * Nước dùng kỹ năng bá chủ: bá chủ tại ô `at` dùng kỹ năng `skill`. Tốn trọn 1 lượt.
  * Khóa kỹ năng v0.2: 'phun-lua' (Rồng — 2 chế độ CHỌN 1, xem `mode`),
- * 'dang-nuoc' (Thương long, `branch` = nhánh của chính nó — dâng nước quanh nhánh),
+ * 'dang-nuoc' (Thương long, `target` = ô dâng nước bành trướng thêm 1 ô),
  * 'dong-bang-song' (Ma mút, `branch` — diệt mọi quân trên sông của nhánh + đóng băng).
  * v0.8.0: 'dich-chuyen' (Chim Lạc Việt — `passenger` + `target`).
  * v0.9.0: 'hoan-doi' (Hồ Ly — `target` = ô quân đổi chỗ), 'dao-hang'
@@ -529,6 +529,8 @@ export interface SkillAction {
   passenger?: Pos;
   // v0.9.0: 'hoan-doi' (Hồ Ly Chín Đuôi) dùng `target` = ô của quân bị đổi
   // chỗ (v0.11.0: chỉ quân ĐỒNG MINH).
+  // v0.11.2: 'dang-nuoc' (Thương Long) dùng `target` = ô kề vùng nước
+  // của nó được dâng thành nước (bành trướng 1 ô/lượt, trừ ô bẫy).
   /**
    * Chỉ 'dao-hang' (Địa Long, v0.11.0): ô MIỆNG VÀO do người chơi chọn
    * tự do; `target` là ô MIỆNG ĐÍCH. Cả hai miệng là ô đất bất kỳ trừ

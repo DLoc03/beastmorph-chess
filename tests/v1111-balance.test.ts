@@ -4,7 +4,7 @@
 //    sông + rừng mất +1; vùng băng lan tỏa bán kính 1→4 theo lượt
 //    di chuyển, cả hai phe, -1 cấp quân thường, thần thú bay +
 //    Đế Giang + bảo vệ tuyệt đối miễn nhiễm.
-// 2. Thương Long chọn nhánh dâng nước, sống 8. 3. T-Rex sống 7.
+// 2. Thương Long sống 8 (dâng nước sửa ở v0.11.2). 3. T-Rex sống 7.
 // 4. Rùa bảo hộ bán kính 2 (5×5). 5. Phượng bay 8 hướng qua sông.
 // 6. Rồng bay 8 hướng, dải thẳng cháy trục trung tâm.
 // 7. Ngưu Lộc rừng 5×5, giá 18🔮.
@@ -155,18 +155,8 @@ describe('v0.11.1 — Ma Mút Băng: Kỷ Băng Hà + vùng băng lan tỏa', ()
 });
 
 describe('v0.11.1 — Thương Long / T-Rex / Rùa', () => {
-  it('Thương Long sống 8, dâng nước chọn được nhánh xa (R) trong khi đứng nhánh L', () => {
+  it('Thương Long sống 8 giá 16 (dâng nước bành trướng xem tests/v112)', () => {
     expect(legendDef('thuong-long')).toMatchObject({ cost: 16, lifetime: 8 });
-    const s = bm([...SPARE(), L('thuong-long', 'm', 1, 5, 8), P('meo', 'o', 8, 5)]);
-    const acts = legalActions(s).filter(
-      (a) => a.type === 'skill' && a.skill === 'dang-nuoc',
-    );
-    expect(acts.map((a) => (a.type === 'skill' ? a.branch : '')).sort()).toEqual(['L', 'R']);
-    const floodR = acts.find((a) => a.type === 'skill' && a.branch === 'R')!;
-    const s2 = applyAction(s, floodR);
-    expect(isWaterCell(s2, 8, 5)).toBe(true); // vòng đất kề nhánh R thành nước
-    expect(find(s2, 'meo', 'o')).toBeUndefined(); // trong vùng diệt nhánh R
-    expect(isWaterCell(s2, 0, 5)).toBe(false); // nhánh L không dâng
   });
 
   it('T-Rex sống 7 giá 20', () => {

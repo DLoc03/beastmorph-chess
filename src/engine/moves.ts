@@ -141,9 +141,12 @@ export function mammothAlive(state: GameState): boolean {
 export function hasNguuLocBonus(state: GameState, piece: PieceState): boolean {
   if (piece.kind !== 'normal') return false;
   const key = posKey(piece.c, piece.r);
-  const inOwnForest = (state.legendForests ?? []).some(
-    (f) => f.side === piece.side && f.cells.includes(key),
-  );
+  // v0.11.2: ô rừng tạo bị nước bành trướng ngập thì mất +1 trong lúc ngập.
+  const inOwnForest =
+    !isFloodedCell(state, piece.c, piece.r) &&
+    (state.legendForests ?? []).some(
+      (f) => f.side === piece.side && f.cells.includes(key),
+    );
   if (inOwnForest) return true;
   return stateIndex(state).auraSources['nguu-loc'].some(
     (p) =>
@@ -172,7 +175,14 @@ export function effectiveRank(state: GameState, piece: PieceState): number {
   // +1 cấp của ô rừng. Bonus đứng kề Ngưu Lộc không phải ô rừng nên
   // vẫn còn (diễn giải — báo Nguyen).
   const forestFrozen = mammothAlive(state);
-  if (!forestFrozen && isNaturalForest(state, piece.c, piece.r)) {
+  // v0.11.2: rừng nguyên thủy bị nước Thương Long ngập thì biến mất
+  // trong lúc ngập (tác động duy nhất được phép lên nó) — mất +1,
+  // nước rút thì trở về như cũ.
+  if (
+    !forestFrozen &&
+    !isFloodedCell(state, piece.c, piece.r) &&
+    isNaturalForest(state, piece.c, piece.r)
+  ) {
     bonus = Math.max(bonus, forestRankBonus(state.mode));
   }
   if (hasNguuLocBonus(state, piece)) {
@@ -351,7 +361,9 @@ function transformLand(
   // v0.7.0 (PLAN-v070 mục E1) + v0.8.0 (Ngưu Lộc): quân biến hình KHÔNG di
   // chuyển vào ô RỪNG (tự nhiên lẫn rừng tạo) và KHÔNG ăn được quân đang
   // đứng trong rừng — một check duy nhất ở ô đích xử lý cả hai.
-  if (isAnyForest(state, c, r)) return null;
+  // v0.11.2: rừng ngập nước bành trướng coi như biến mất — chỉ còn
+  // rào cản môi trường nước/đất xét ô đó.
+  if (isAnyForest(state, c, r) && !isWaterCell(state, c, r)) return null;
   if (envBlocked(state, piece, form, c, r)) return null; // rào cản nước↔đất (v0.2)
   const occ = pieceAt(state, c, r);
   if (!occ) return 'empty';
@@ -373,7 +385,7 @@ function sliderPassable(
   r: number,
 ): boolean {
   if (terrainAt(c, r, state.mode) === 'hang') return false;
-  if (isAnyForest(state, c, r)) return false; // v0.7.0+v0.8.0: biến hình không trượt qua/vào rừng (tự nhiên + rừng tạo)
+  if (isAnyForest(state, c, r) && !isWaterCell(state, c, r)) return false; // v0.7.0+v0.8.0 (+v0.11.2 rừng ngập coi như mất)
   if (envBlocked(state, piece, form, c, r)) return false;
   return true;
 }
@@ -524,7 +536,7 @@ function damTargets(state: GameState, piece: PieceState): Pos[] {
       mid.side !== piece.side &&
       mid.kind === 'normal' &&
       !isAbsolutelyProtected(state, mid) &&
-      !isAnyForest(state, mid.c, mid.r) // v0.7.0+v0.8.0: quân trong rừng miễn ăn bởi biến hình (cả nhảy Đam)
+      !(isAnyForest(state, mid.c, mid.r) && !isWaterCell(state, mid.c, mid.r)) // v0.7.0+v0.8.0 (+v0.11.2 rừng ngập coi như mất)
     ) {
       const c2 = piece.c + dc * 2;
       const r2 = piece.r + dr * 2;

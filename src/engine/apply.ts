@@ -69,6 +69,8 @@ import { getWinner } from './win';
 import {
   DEFAULT_RNG_SEED,
   chaosRandomStep,
+  isCreatedForest,
+  isNaturalForest,
   otherSide,
   pieceAt,
   posKey,
@@ -301,7 +303,8 @@ function auraProtectedInDraft(d: Draft, piece: PieceState): boolean {
       p.kind === 'legend' &&
       p.slug === 'rua-co-dai' &&
       p.side === piece.side &&
-      Math.max(Math.abs(p.c - piece.c), Math.abs(p.r - piece.r)) <= 1,
+      // v0.11.1: bán kính bảo hộ 2 ô (v0.11.2 sửa bản draft còn sót 1).
+      Math.max(Math.abs(p.c - piece.c), Math.abs(p.r - piece.r)) <= 2,
   );
 }
 
@@ -2062,6 +2065,55 @@ function applySummon(state: GameState, action: SummonAction): GameState {
       d.frozen[branch] = true;
       d.frozenBy[branch] = legend.id;
     }
+    // v0.11.2 (Nguyen chốt 2026-12-15): Ma Mút xuất hiện thì mọi
+    // Thương Long trên bàn (CẢ HAI PHE) bị TIÊU DIỆT ngay, toàn bộ
+    // vùng nước bành trướng của chúng biến mất theo (removePiece →
+    // legendLeave rút nước + sự kiện nước rút). Ngoại lệ duy nhất:
+    // BẢO VỆ TUYỆT ĐỐI theo luật lõi — con được bảo vệ sống sót trên
+    // băng/nước của nó, ghi rõ trong thông báo.
+    const mosasaurs = d.pieces.filter(
+      (p) => p.kind === 'legend' && p.slug === 'thuong-long',
+    );
+    const slainMosasaurs: PieceState[] = [];
+    const sparedMosasaurs: PieceState[] = [];
+    for (const m of mosasaurs) {
+      if (protectedInDraft(d, m)) {
+        sparedMosasaurs.push({ ...m });
+        continue;
+      }
+      slainMosasaurs.push({ ...m });
+      removePiece(d, m, { lost: false });
+    }
+    if (slainMosasaurs.length > 0 || sparedMosasaurs.length > 0) {
+      pushLegendEvent(d, {
+        kind: 'mammoth-kills-mosasaur',
+        side,
+        legendSlug: legend.slug,
+        legendId: legend.id,
+        title: `KỶ BĂNG HÀ TIÊU DIỆT THƯƠNG LONG`,
+        lines: [
+          ...(slainMosasaurs.length > 0
+            ? [
+                `${legendRef(legend)} xuất hiện — bị tiêu diệt: ${slainMosasaurs.map(pieceRef).join(', ')}. Vùng nước bành trướng của chúng biến mất.`,
+              ]
+            : []),
+          ...(sparedMosasaurs.length > 0
+            ? [
+                `Được bảo vệ tuyệt đối nên sống sót: ${sparedMosasaurs.map(pieceRef).join(', ')}.`,
+              ]
+            : []),
+        ],
+        highlights: [
+          hl(legend.c, legend.r, 'source', 'Ma Mút Băng vừa xuất hiện'),
+          ...slainMosasaurs.map((p) =>
+            hl(p.c, p.r, 'harm', 'Thương Long bị Kỷ Băng Hà tiêu diệt'),
+          ),
+          ...sparedMosasaurs.map((p) =>
+            hl(p.c, p.r, 'protected', 'Được bảo vệ tuyệt đối'),
+          ),
+        ],
+      });
+    }
     const frozenNow = d.pieces.filter(
       (p) =>
         p.id !== legend.id &&
@@ -2154,6 +2206,9 @@ function applySacrifice(state: GameState, action: SacrificeAction): GameState {
   }
   if (altarOwnerAt(piece.c, piece.r, state.mode) !== piece.side) {
     throw new Error('Quân hiến tế phải đang đứng trên tế đàn của mình.');
+  }
+  if (isWaterCell(state, piece.c, piece.r)) {
+    throw new Error('Tế đàn đang ngập nước bành trướng, mất tác dụng hiến tế.');
   }
   if (isImmobilized(state, piece)) {
     throw new Error('Quân này đang bị đứng im (kiệt sức / đóng băng), không hiến tế được.');
@@ -2411,47 +2466,59 @@ function applySkill(state: GameState, action: SkillAction): GameState {
     }
     case 'dang-nuoc': {
       useSkill('dang-nuoc');
-      // v0.11.1: chọn nhánh sông bất kỳ để mở rộng.
-      const branch = action.branch ?? legendBranch(state, legend)!;
-      // Các ô ĐẤT kề (8 hướng) với bất kỳ ô sông nào của nhánh → thành nước dâng.
-      const cellKeys = new Set<string>();
-      for (const cell of riverCells(branch, state.mode)) {
-        for (let dc = -1; dc <= 1; dc++) {
-          for (let dr = -1; dr <= 1; dr++) {
-            const c = cell.c + dc;
-            const r = cell.r + dr;
-            if (!inBounds(c, r, state.mode)) continue;
-            const t = terrainAt(c, r, state.mode);
-            if (t === 'song' || t === 'hang') continue;
-            if (d.floods.some((f) => f.cells.includes(posKey(c, r)))) continue;
-            cellKeys.add(posKey(c, r));
-          }
-        }
-      }
-      // Mọi quân đang đứng trên các ô bị dâng bị tiêu diệt ngay (không ngoại lệ
-      // trừ BẢO VỆ TUYỆT ĐỐI) — sau đó vùng diệt ở transition() giữ các ô này "nóng".
-      // v0.9.0: Hồ Ly trên ô bị ngập xét đuôi thế mạng, ô thoát ngoài vùng dâng.
+      // v0.11.2 (Nguyen đính chính 2026-12-15): BÀNH TRƯỚNG VÙNG NƯỚC
+      // DẦN — dâng đúng 1 ô kề vùng nước của nó (target đã kiểm hợp lệ
+      // ở skillActionsFor/floodExpandCells: kề 8 hướng, không phải bẫy,
+      // chưa là nước). Địa hình bị ngập mất tác dụng trong lúc ngập
+      // (rừng tạo/rừng nguyên thủy mất +1, tế đàn mất hiến tế/xuất
+      // hiện — xét ở moves.ts/legends.ts theo ô nước dâng); hang ngập
+      // thành nước thuộc vùng diệt. Quân đứng trên ô vừa dâng chết
+      // đuối cả hai phe trừ BẢO VỆ TUYỆT ĐỐI; Hồ Ly xét đuôi thế mạng,
+      // ô thoát ngoài toàn bộ vùng nước của Thương Long.
+      const target = action.target!;
+      const key = posKey(target.c, target.r);
+      const zoneKeys = new Set(
+        mosasaurZoneCells(state, legend).map((p) => posKey(p.c, p.r)),
+      );
+      zoneKeys.add(key);
       const floodVictims: PieceState[] = [];
       const floodProtected: PieceState[] = [];
-      for (const key of cellKeys) {
-        const [c, r] = key.split(',').map(Number) as [number, number];
-        const occ = draftPieceAt(d, c, r);
-        if (!occ) continue;
+      const occ = draftPieceAt(d, target.c, target.r);
+      if (occ) {
         if (protectedInDraft(d, occ)) {
           floodProtected.push({ ...occ });
-          continue;
+        } else {
+          floodVictims.push({ ...occ });
+          destroyPiece(d, occ, zoneKeys, {
+            attacker: { ...dl },
+            cause: 'nước bành trướng Thương Long',
+          });
         }
-        floodVictims.push({ ...occ });
-        destroyPiece(d, occ, cellKeys, {
-          attacker: { ...dl },
-          cause: 'nước dâng Thương Long',
-        });
       }
-      const extinguished = d.burning.filter((b) =>
-        cellKeys.has(posKey(b.c, b.r)),
+      const extinguished = d.burning.filter(
+        (b) => b.c === target.c && b.r === target.r,
       ).length;
-      d.burning = d.burning.filter((b) => !cellKeys.has(posKey(b.c, b.r)));
-      d.floods = [...d.floods, { legendId: legend.id, cells: [...cellKeys] }];
+      d.burning = d.burning.filter(
+        (b) => !(b.c === target.c && b.r === target.r),
+      );
+      d.floods = d.floods.some((f) => f.legendId === legend.id)
+        ? d.floods.map((f) =>
+            f.legendId === legend.id ? { ...f, cells: [...f.cells, key] } : f,
+          )
+        : [...d.floods, { legendId: legend.id, cells: [key] }];
+      const territorySize = zoneKeys.size;
+      const submerged: string[] = [];
+      if (isNaturalForest(state, target.c, target.r)) {
+        submerged.push('rừng nguyên thủy biến mất trong lúc ngập');
+      } else if (isCreatedForest(state, target.c, target.r)) {
+        submerged.push('rừng tạo mất +1 cấp trong lúc ngập');
+      }
+      if (terrainAt(target.c, target.r, state.mode) === 'hang') {
+        submerged.push('hang ngập thành nước thuộc vùng diệt');
+      }
+      if (altarOwnerAt(target.c, target.r, state.mode)) {
+        submerged.push('tế đàn mất tác dụng trong lúc ngập');
+      }
       {
         const outcome = areaOutcome(d, floodVictims, floodProtected);
         pushLegendEvent(d, {
@@ -2459,21 +2526,18 @@ function applySkill(state: GameState, action: SkillAction): GameState {
           side: dl.side,
           legendSlug: dl.slug,
           legendId: dl.id,
-          branch,
-          title: `THƯƠNG LONG ${SIDE_NAME[dl.side].toUpperCase()} DÂNG NƯỚC`,
+          title: `THƯƠNG LONG ${SIDE_NAME[dl.side].toUpperCase()} DÂNG NƯỚC BÀNH TRƯỚNG`,
           lines: [
-            `${legendRef(dl)} dâng nước nhánh {branch}: ${cellKeys.size} ô đất thành nước (vùng diệt).`,
+            `${legendRef(dl)} dâng nước ô (${target.c},${target.r}) — vùng nước nay ${territorySize} ô, lấn thêm một bước.`,
             ...outcome.lines,
-            ...(extinguished > 0
-              ? [`Dập tắt ${extinguished} ô cháy.`]
+            ...(submerged.length > 0
+              ? [`Địa hình bị ngập: ${submerged.join('; ')}.`]
               : []),
+            ...(extinguished > 0 ? ['Dập tắt ô cháy bị ngập.'] : []),
           ],
           highlights: [
             hl(dl.c, dl.r, 'source', 'Thương Long vừa dâng nước'),
-            ...[...cellKeys].map((key) => {
-              const [c, r] = key.split(',').map(Number) as [number, number];
-              return hl(c, r, 'neutral', 'Ô nước dâng');
-            }),
+            hl(target.c, target.r, 'neutral', 'Ô nước vừa bành trướng'),
             ...outcome.highlights,
           ],
         });
