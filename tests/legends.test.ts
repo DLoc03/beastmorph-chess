@@ -105,9 +105,9 @@ const SPARE: P[] = [
 // ============================================================
 
 describe('cấu hình thần thú v0.2 (rules.json)', () => {
-  it('tồn tại mới: Rùa 8, Ma Mút 6, Thương Long 6, Phượng 5, T-Rex 5, Rồng 5; giá 🔮 giữ nguyên', () => {
+  it('tồn tại: Rùa 8, Ma Mút 8 (v0.10.9), Thương Long 6, Phượng 5, T-Rex 5, Rồng 5; giá 🔮 giữ nguyên', () => {
     expect(legendDef('rua-co-dai')).toMatchObject({ cost: 12, lifetime: 8 });
-    expect(legendDef('ma-mut-bang')).toMatchObject({ cost: 15, lifetime: 6 });
+    expect(legendDef('ma-mut-bang')).toMatchObject({ cost: 15, lifetime: 8 });
     expect(legendDef('thuong-long')).toMatchObject({ cost: 16, lifetime: 6 });
     expect(legendDef('phuong-hoang')).toMatchObject({ cost: 18, lifetime: 5 });
     expect(legendDef('t-rex')).toMatchObject({ cost: 20, lifetime: 5 });

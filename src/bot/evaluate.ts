@@ -71,7 +71,7 @@ const W_RANK = 100;
  */
 const LEGEND_VALUE: Record<string, { base: number; perTurn: number }> = {
   'rua-co-dai': { base: 380, perTurn: 30 }, // tươi ≈ 620 (+ hào quang chấm ở quân được bảo vệ)
-  'dia-long': { base: 460, perTurn: 30 }, // ≈ 700 (+ cặp hang chấm riêng)
+  'dia-long': { base: 490, perTurn: 34 }, // v0.10.9: 18🔮/sống 7, đi 3 ô xuyên quân ≈ 728 + đào hang (+ cặp hang chấm riêng)
   'ma-mut-bang': { base: 450, perTurn: 32 }, // ≈ 642 + đóng băng sông chưa dùng
   'thuong-long': { base: 470, perTurn: 35 }, // ≈ 680 + dâng nước chưa dùng
   'nguu-loc': { base: 430, perTurn: 32 }, // ≈ 654 (+ rừng chấm riêng)
@@ -90,7 +90,7 @@ const SKILL_OPTION = {
   fire: 220, // lửa Rồng chưa phun (một lần duy nhất, diện rộng toàn bàn)
   freezeRiver: 105, // đóng băng sông Ma Mút chưa dùng
   flood: 90, // dâng nước Thương Long chưa dùng
-  burrowUndug: 45, // Địa Long chưa đào hang (đào tốn lượt, cặp hang chấm riêng)
+  burrowUndug: 45, // Địa Long chưa đào hang (đào tốn lượt nhưng đích toàn bàn, cặp hang chấm riêng)
   tail: 48, // mỗi đuôi thế mạng còn lại của Hồ Ly
   swallowAura: 80, // vùng nuốt chửng kề Đế Giang (địch không dám áp sát)
   chaosExpectationTypical: -260, // kỳ vọng Hỗn Mang điển hình (âm) trong giá tươi Đế Giang
@@ -619,6 +619,19 @@ function isHanging(ctx: EvalCtx, p: PieceState, protectedNow: boolean): boolean 
       if (q.slug === 'thuong-long' && ctx.grid.river[r * cols + c]) return true;
     }
   }
+  // v0.10.9: Địa Long ăn tới 3 ô thẳng/chéo xuyên quân (đường đất liền)
+  // — quân nằm trên tia của nó cũng là quân treo.
+  for (const [dc, dr] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]] as const) {
+    for (let step = 1; step <= 3; step++) {
+      const c = p.c + dc * step;
+      const r = p.r + dr * step;
+      if (c < 0 || c >= cols || r < 0 || r >= rows) break;
+      if (ctx.grid.river[r * cols + c]) break; // sông chặn tia (băng xấp xỉ như sông ở đây)
+      const q = ctx.pieceGrid[r * cols + c];
+      if (q && q.side === foe && q.kind === 'legend' && q.slug === 'dia-long' &&
+          !ctx.state.rooted.includes(q.id)) return true;
+    }
+  }
   return false;
 }
 
@@ -734,7 +747,23 @@ export function evaluate(state: GameState, side: Side): number {
         Math.abs(b.a.c - foeDenOfOwner.c) + Math.abs(b.a.r - foeDenOfOwner.r),
         Math.abs(b.b.c - foeDenOfOwner.c) + Math.abs(b.b.r - foeDenOfOwner.r),
       );
-      score += sign * (34 + Math.max(0, 10 - nearest) * 3);
+      // v0.10.9: miệng đích toàn bàn — cặp càng dài (nối hai vùng xa)
+      // càng giá trị, nhưng địch chui nhờ được nên không chấm quá tay.
+      const span = Math.abs(b.a.c - b.b.c) + Math.abs(b.a.r - b.b.r);
+      score += sign * (40 + Math.max(0, 10 - nearest) * 4 + Math.min(42, span * 2));
+    }
+    // v0.10.9: quân đang chờ tại miệng hang sắp chui sang miệng kia
+    // (kể cả ăn quân chặn) — quyền chọn dịch chuyển cho phe của quân chờ.
+    for (const w of state.burrowWaiting ?? []) {
+      const piece = state.pieces.find((p) => p.id === w.pieceId);
+      if (!piece) continue;
+      const foeDenOfWaiter = ctx.grid.dens[otherSide(piece.side)];
+      const exitDist =
+        Math.abs(w.exit.c - foeDenOfWaiter.c) + Math.abs(w.exit.r - foeDenOfWaiter.r);
+      const rank = piece.kind === 'legend' ? 7 : (pieceDef(piece.slug)?.rank ?? 0);
+      score +=
+        (piece.side === side ? 1 : -1) *
+        (26 + rank * 5 + Math.max(0, 9 - exitDist) * 4);
     }
     for (const burn of state.burning ?? []) {
       score += (burn.owner === side ? 1 : -1) * 6;

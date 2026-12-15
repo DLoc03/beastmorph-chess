@@ -58,7 +58,7 @@ Chơi được trên cả máy tính và điện thoại (giao diện mobile đ�
   lần/người, mỗi phe tối đa 1 thần thú trên bàn. Từ v0.2, thần thú **không
   phân cấp, không Uy lực, không vòng khắc chế hệ** (hệ chỉ là nhãn): trong tầm
   tấn công ăn được mọi quân, năng lực riêng có thể hại cả quân mình. Tồn tại:
-  Rùa 8, Ma Mút 6, Thương Long 6, Phượng 5, T-Rex 5, Rồng 5 lượt. Panel
+  Rùa 8, Ma Mút 8, Thương Long 6, Phượng 5, T-Rex 5, Rồng 5 lượt. Panel
   **THẦN THÚ TRÊN BÀN** (v0.3) liệt kê thần thú đang sống kèm số lượt tồn
   tại còn lại (v0.5: khi chơi online chỉ hiện thần thú của chính người xem;
   badge đếm ngược **pulse** khi còn ≤2 lượt), bấm vào một mục để chọn thần

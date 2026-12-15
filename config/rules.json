@@ -1,6 +1,6 @@
 {
   "_ghi_chu": "Mọi con số cân bằng nằm ở đây. Engine KHÔNG được code cứng các số này. Khóa có hậu tố _CONFIRM là giá trị mặc định tạm, chờ anh Hùng xác nhận.",
-  "version": "0.10.8",
+  "version": "0.10.9",
   "board": {
     "cols": 9,
     "rows": 11,
@@ -261,7 +261,7 @@
       "name": "Ma mút băng",
       "element": "bang",
       "cost": 15,
-      "lifetime": 6
+      "lifetime": 8
     },
     "thuong-long": {
       "name": "Thương long",
@@ -308,8 +308,8 @@
     "dia-long": {
       "name": "Địa Long",
       "element": "dat",
-      "cost": 15,
-      "lifetime": 8
+      "cost": 18,
+      "lifetime": 7
     },
     "de-giang": {
       "name": "Đế Giang (Hỗn Độn)",
@@ -321,6 +321,7 @@
   "_v08_legends": "v0.8.0 (đợt thần thú 2, hồ sơ Nguyen KHÓA 2026-12-14): thêm Ngưu Lộc (16🔮, sống 7, bất động, tạo rừng 3×3 một lần khi triệu hồi) và Chim Lạc Việt (22🔮, sống 4 nếu chưa dùng kỹ năng, bay ≤3 ô mọi hướng không ăn quân, dịch chuyển 1 đồng minh rồi biến mất). Cả hai tầng thường, có ở Beastmorph + Thần Thoại, không có ở Cổ điển.",
   "_v09_legends": "v0.9.0 (đợt thần thú 3, hồ sơ Nguyen KHÓA 2026-12-09): thêm Hồ Ly Chín Đuôi (20🔮, sống 6, đi thẳng/ngang 2 ô + chéo 1 ô xuyên quân, HOÁN ĐỔI vị trí với bất kỳ quân nào cùng môi trường trừ quân trong hang — xuyên cả bảo vệ tuyệt đối; ĐUÔI THẾ MẠNG thoát chết tối đa 3 lần; ngoại lệ duy nhất: quân thường cấp ≥4 ăn được nó) và Địa Long (15🔮, sống 8, bò 1 ô 8 hướng trên đất, ĐÀO HANG tạo cặp miệng hang dùng chung cả hai phe). Cả hai tầng thường, có ở Beastmorph + Thần Thoại, không có ở Cổ điển.",
   "_v10_legends": "v0.10.0 (đợt thần thú cuối): thêm Đế Giang (Hỗn Độn) (30🔮, tồn tại 7 lượt, tầng cổ thần). Năng lực: ?",
+  "_v109_legends": "v0.10.9 (Địa Long thiết kế lại + Ma Mút Băng sống lâu hơn, Nguyen chốt 2026-12-15): Địa Long 18🔮, sống 7, di chuyển tối đa 3 ô thẳng/chéo XUYÊN mọi quân trên đất (không băng sông/nước dâng, không vào hang); ĐÀO HANG mỗi lượt được chọn đào cặp mới (miệng vào tại ô nó đứng, miệng đích BẤT KỲ ô đất nào trừ bẫy/hang chính/sông/nước dâng) hoặc giữ cặp cũ; quân vào miệng hang ĐỨNG CHỜ một lượt (bị ăn được), lượt sau của chủ chọn chui sang miệng kia (ăn luôn quân địch chặn cấp hiệu dụng bằng/thấp hơn; bị chặn bởi cấp cao hơn/thần thú/bảo vệ tuyệt đối/quân nhà) hoặc đi bình thường; địch chui nhờ được, hai chiều đối xứng. Ma Mút Băng sống 6→8 lượt, giá giữ 15🔮.",
   "legendCommon": {
     "immuneToNormalPieces": true,
     "canEnterDen": false,
@@ -480,17 +481,17 @@
     },
     "dia-long": {
       "move": {
-        "type": "crawl8",
-        "maxSteps": 1,
+        "type": "crawl8_through",
+        "maxSteps": 3,
+        "passThrough": true,
         "cannotEnter": [
           "song",
           "hang"
         ],
-        "effect": "v0.9.0 (hồ sơ KHÓA 2026-12-09): bò 1 ô theo 8 hướng trên đất, không xuống sông, không vào hang, ăn quân như thần thú thường."
+        "effect": "v0.10.9 (thiết kế lại, Nguyen chốt 2026-12-15): di chuyển tối đa 3 ô thẳng hoặc chéo (8 hướng), XUYÊN qua mọi quân cờ, ăn quân bằng đáp xuống ô đích như thần thú thường. Không băng qua ô sông/nước dâng (sông bất khả xâm phạm — băng sông của Ma Mút tính như đất), không vào hang chính; các ô trung gian trên đường đi cũng phải là đất."
       },
       "burrow": {
-        "radius": 5,
-        "effect": "Kỹ năng ĐÀO HANG (tốn lượt, đào lại được): tạo MỘT cặp miệng hang — miệng A tại ô Địa Long đang đứng, miệng B ở ô đất TRỐNG bất kỳ trong bán kính radius ô (khoảng cách Chebyshev); không đặt lên hang hai phe, đặt được lên ô bẫy/rừng/tế đàn. Đào cặp mới thì cặp cũ sập. Hang tồn tại chừng nào Địa Long còn sống; nó chết/hết hạn thì hang sập theo (quân đang đứng trên miệng hang không sao). LUẬT CHUI HANG: quân thường và quân biến hình kết thúc nước đi/biến hình trên miệng hang thì chui ra miệng kia NGAY và kết thúc nước đi; không ăn quân khi chui ra; miệng ra đang có quân đứng thì không chui được. Thần thú không chui lọt, trừ chính Địa Long. CẢ HAI PHE đều chui được (Nguyen chốt 2026-12-09). Miệng hang bị nước dâng của Thương Long phủ thì tạm không dùng được."
+        "effect": "Kỹ năng ĐÀO HANG (tốn lượt, mỗi lượt ĐƯỢC CHỌN đào cặp mới thay cặp cũ hoặc giữ cặp cũ để làm việc khác): miệng vào tại ô Địa Long đang đứng, miệng đích ở BẤT KỲ ô đất nào trên bàn trừ ô bẫy, hang chính và sông/nước dâng. Cặp hang tồn tại tới khi đào cặp mới hoặc Địa Long rời bàn (chết/hết hạn thì sập, quân đang chờ mất trạng thái chờ). LUẬT CHUI HANG: quân thường và quân biến hình (kể cả kiệt sức) đi vào một miệng hang thì ĐỨNG CHỜ tại miệng đó, lượt kết thúc và quân chờ BỊ ĂN ĐƯỢC như thường; lượt sau của chủ quân, quân chờ ĐƯỢC CHỌN chui sang miệng kia (hết lượt quân đó) hoặc đi bình thường từ miệng vào. Hai chiều đối xứng, CẢ HAI PHE đều chui được (địch chui nhờ). Quân địch chặn miệng đích cấp hiệu dụng CAO HƠN quân chờ thì không chui qua được; bằng hoặc thấp hơn thì chui sang và ĂN luôn quân chặn. Thần thú chặn, quân địch bảo vệ tuyệt đối chặn, hoặc quân đồng minh đứng miệng đích đều không chui qua được. Thần thú khác không chui được; chính Địa Long chui theo cùng luật chờ. Miệng hang bị nước dâng Thương Long phủ thì tạm không dùng được."
       }
     },
     "de-giang": {

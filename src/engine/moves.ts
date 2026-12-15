@@ -35,7 +35,12 @@ import {
   type PieceState,
   type Pos,
 } from './state';
-import { generateLegendActions, legendMoveActions, legendMoveTargets } from './legends';
+import {
+  burrowTeleportAction,
+  generateLegendActions,
+  legendMoveActions,
+  legendMoveTargets,
+} from './legends';
 
 /** Ô (c, r) có đang là NƯỚC thật không (sông chưa đóng băng, hoặc ô nước dâng). Ô băng tính như đất. */
 export function isWaterCell(state: GameState, c: number, r: number): boolean {
@@ -712,6 +717,12 @@ export function legalActions(state: GameState): Action[] {
   for (const p of state.pieces) {
     if (p.side !== state.turn) continue;
     if (isImmobilized(state, p)) continue;
+    // v0.10.9: quân đang chờ tại miệng hang được chọn CHUI sang miệng
+    // kia (hành động 'burrow') thay cho đi bình thường từ miệng vào.
+    if (isFullMode(state.mode)) {
+      const burrow = burrowTeleportAction(state, p);
+      if (burrow) out.push(burrow);
+    }
     if (p.kind === 'legend') {
       // Thần thú: hành động 'move' sinh ở legends.ts (T-Rex kèm chuỗi ăn trong `path`).
       out.push(...legendMoveActions(state, p));

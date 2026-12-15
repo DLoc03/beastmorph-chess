@@ -898,6 +898,12 @@ header{position:static}
   letter-spacing:.08em;font-weight:700;color:rgba(255,215,140,.97);pointer-events:none;
   text-shadow:0 0 4px rgba(60,30,0,.95);
 }
+/* v0.10.9: nhãn CHỜ CHUI ở đáy ô miệng vào đang có quân đứng chờ. */
+#board .cell .burrowov.waiting{box-shadow:inset 0 0 0 2px rgba(255,215,140,.85)}
+#board .cell .burrowov .waitinglbl{
+  left:50%;top:auto;bottom:2px;transform:translateX(-50%);white-space:nowrap;
+  padding:0 5px;border-radius:999px;background:rgba(60,35,0,.82);
+}
 /* v0.9.0: huy hiệu ĐUÔI THẾ MẠNG trên token Hồ Ly — viên vàng góc dưới-trái;
    hết đuôi thì xám hẳn để đối thủ biết đã hạ được. */
 #board .tok .tailbadge{

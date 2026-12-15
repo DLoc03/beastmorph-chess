@@ -21,6 +21,8 @@
 import {
   applyAction,
   boardProfile,
+  burrowTeleportInfo,
+  burrowWaitingFor,
   createdForestCells,
   createInitialState,
   deGiangGatePiece,
@@ -41,6 +43,7 @@ import {
   reviveCells,
   trapOwnerAt,
   type Action,
+  type BurrowAction,
   type ChaosEvent,
   type GameMode,
   type GameState,
@@ -1431,6 +1434,48 @@ export function createGame(view: BoardView): GameController {
   }
 
   /**
+   * v0.10.9: chỉ dẫn cho quân ĐANG CHỜ tại miệng hang — chọn chui sang
+   * miệng đích (nút Chui hang / bấm miệng đích) hoặc đi bình thường từ
+   * miệng vào; nếu miệng đích bị chặn cứng thì nêu rõ lý do chặn.
+   */
+  function burrowWaitGuide(p: PieceState): StepGuide | null {
+    const waiting = burrowWaitingFor(state, p.id);
+    if (!waiting) return null;
+    const info = burrowTeleportInfo(state, p);
+    const exit = waiting.exit;
+    if (info?.can) {
+      const blocker = info.blocker;
+      return {
+        step: 1,
+        total: 1,
+        title: `${pieceName(p.slug)} đang chờ tại miệng hang — chui sang (${exit.c},${exit.r}) hay đi thường?`,
+        detail: blocker
+          ? `Bấm nút Chui hang để sang (${exit.c},${exit.r}) và ăn luôn quân chặn ${pieceName(blocker.slug)} (cấp hiệu dụng ${info.blockerRank} ≤ cấp của quân chờ ${info.waiterRank}), hết lượt quân này; hoặc bấm ô sáng để đi bình thường từ miệng vào.`
+          : `Bấm nút Chui hang (hoặc bấm miệng đích (${exit.c},${exit.r})) để chui sang, hết lượt quân này; hoặc bấm ô sáng để đi bình thường từ miệng vào. Khi chờ, quân này bị ăn được như thường.`,
+      };
+    }
+    const reason =
+      info?.reason === 'flooded'
+        ? 'miệng hang đang bị nước dâng phủ, tạm không chui được'
+        : info?.reason === 'ally'
+          ? `miệng đích (${exit.c},${exit.r}) đang có quân nhà đứng`
+          : info?.reason === 'legend'
+            ? `miệng đích (${exit.c},${exit.r}) bị thần thú ${info.blocker ? pieceName(info.blocker.slug) : ''} chặn cứng`
+            : info?.reason === 'protected'
+              ? `quân chặn ở miệng đích (${exit.c},${exit.r}) được bảo vệ tuyệt đối`
+              : info?.reason === 'stronger'
+                ? `quân chặn ${info.blocker ? pieceName(info.blocker.slug) : ''} ở miệng đích (${exit.c},${exit.r}) cấp hiệu dụng ${info.blockerRank} cao hơn quân chờ ${info.waiterRank}`
+                : 'cặp hang không còn dùng được';
+    return {
+      step: 1,
+      total: 1,
+      title: `${pieceName(p.slug)} đang chờ nhưng chưa chui được — ${reason}`,
+      detail:
+        'Bấm ô sáng để đi bình thường từ miệng vào, hoặc đi quân khác và giữ trạng thái chờ tới lượt sau. Khi chờ, quân này bị ăn được như thường.',
+    };
+  }
+
+  /**
    * v0.10.5: chỉ dẫn ngay khi chọn một thần thú — bước đầu tiên của kỹ năng
    * chủ động, hoặc cách vận hành nếu kỹ năng là bị động/di chuyển.
    */
@@ -1540,14 +1585,21 @@ export function createGame(view: BoardView): GameController {
           detail:
             'Hoặc bấm ô sáng để Hồ Ly di chuyển/bắt quân. Đuôi thế mạng tự kích hoạt khi nó sắp bị diệt, tối đa 3 lần.',
         };
-      case 'dia-long':
+      case 'dia-long': {
+        const waitGuide = burrowWaitGuide(p);
+        if (waitGuide) return waitGuide;
+        const pair = (state.burrows ?? []).find((b) => b.legendId === p.id);
         return {
           step: 1,
           total: 2,
-          title: 'Bấm Đào hang để chọn miệng hang B',
-          detail:
-            'Miệng A là ô Địa Long đang đứng; hoặc bấm ô đất sáng để nó bò/bắt quân. Nó không xuống sông.',
+          title: pair
+            ? 'Giữ cặp hang cũ, đào cặp mới, hay di chuyển?'
+            : 'Bấm Đào hang để chọn miệng hang đích ở bất kỳ đâu',
+          detail: pair
+            ? `Cặp hang hiện tại (${pair.a.c},${pair.a.r}) ↔ (${pair.b.c},${pair.b.r}) vẫn dùng được hai chiều. Bấm Đào hang để đào cặp mới thay cặp cũ (quân đang chờ mất trạng thái chờ), hoặc bấm ô đất sáng để Địa Long đi tối đa 3 ô xuyên quân/bắt quân. Nó không băng sông.`
+            : 'Miệng vào là ô Địa Long đang đứng; miệng đích chọn ở bất kỳ ô đất nào trừ bẫy, hang chính và sông. Hoặc bấm ô đất sáng để nó đi tối đa 3 ô xuyên quân/bắt quân. Nó không băng sông.',
         };
+      }
       case 'de-giang':
         return {
           step: 1,
@@ -1759,7 +1811,7 @@ export function createGame(view: BoardView): GameController {
           // (miệng A là ô nó đang đứng; đào mới thì cặp cũ sập).
           const b = document.createElement('button');
           b.dataset.skill = skill;
-          b.textContent = `${label} (miệng A tại ô đang đứng)`;
+          b.textContent = `${label} (miệng vào tại ô đang đứng, đích bất kỳ đâu)`;
           b.addEventListener('click', () => startDigTargeting(p));
           skillbar.appendChild(b);
         } else {
@@ -1770,6 +1822,18 @@ export function createGame(view: BoardView): GameController {
           b.addEventListener('click', () => void doSkill(list[0]!));
           skillbar.appendChild(b);
         }
+      }
+      // v0.10.9: Địa Long đang chờ tại miệng hang → nút Chui hang.
+      const burrowAct = legalActions(state).find(
+        (a): a is BurrowAction =>
+          a.type === 'burrow' && a.from.c === p.c && a.from.r === p.r,
+      );
+      if (burrowAct) {
+        const b = document.createElement('button');
+        b.dataset.skill = 'chui-hang';
+        b.textContent = `Chui hang sang (${burrowAct.to.c},${burrowAct.to.r})`;
+        b.addEventListener('click', () => void doBurrow(burrowAct));
+        skillbar.appendChild(b);
       }
       show();
       return;
@@ -1793,23 +1857,44 @@ export function createGame(view: BoardView): GameController {
       show();
       return;
     }
-    // Quân thường đang chọn đứng trên tế đàn mình → nút Hiến tế
+    // v0.10.9: quân thường đang chờ tại miệng hang → chỉ dẫn chọn chui
+    // sang hay đi thường + nút Chui hang khi miệng đích không bị chặn.
+    const waitGuide = burrowWaitGuide(p);
     const sac = legalActions(state).find(
       (a) => a.type === 'sacrifice' && a.at.c === p.c && a.at.r === p.r,
     );
+    if (waitGuide) {
+      appendStepGuide(skillbar, waitGuide);
+      const burrowAct = legalActions(state).find(
+        (a): a is BurrowAction =>
+          a.type === 'burrow' && a.from.c === p.c && a.from.r === p.r,
+      );
+      if (burrowAct) {
+        const b = document.createElement('button');
+        b.dataset.skill = 'chui-hang';
+        b.textContent = `Chui hang sang (${burrowAct.to.c},${burrowAct.to.r})`;
+        b.addEventListener('click', () => void doBurrow(burrowAct));
+        skillbar.appendChild(b);
+      }
+    }
+    // Quân thường đang chọn đứng trên tế đàn mình → nút Hiến tế
     if (sac) {
       const rank = rules.pieces[p.slug]?.rank ?? 0;
-      appendStepGuide(skillbar, {
-        step: 1,
-        total: 1,
-        title: `Quân đang đứng trên tế đàn — bấm Hiến tế nếu muốn đổi lấy +${rank}🔮`,
-        detail: 'Hiến tế làm quân rời bàn và kết thúc lượt; hoặc bấm ô sáng để đi như thường.',
-      });
+      if (!waitGuide) {
+        appendStepGuide(skillbar, {
+          step: 1,
+          total: 1,
+          title: `Quân đang đứng trên tế đàn — bấm Hiến tế nếu muốn đổi lấy +${rank}🔮`,
+          detail: 'Hiến tế làm quân rời bàn và kết thúc lượt; hoặc bấm ô sáng để đi như thường.',
+        });
+      }
       const b = document.createElement('button');
       b.className = 'sac-btn';
       b.textContent = `Hiến tế ${pieceName(p.slug)} (+${rank}🔮)`;
       b.addEventListener('click', () => void doSacrifice());
       skillbar.appendChild(b);
+    }
+    if (waitGuide || sac) {
       show();
       return;
     }
@@ -2140,6 +2225,11 @@ export function createGame(view: BoardView): GameController {
         a: b.a,
         b: b.b,
       })),
+      // v0.10.9: nhãn CHỜ CHUI tại miệng vào đang có quân đứng chờ.
+      burrowWaiting: (state.burrowWaiting ?? []).flatMap((w) => {
+        const piece = state.pieces.find((p) => p.id === w.pieceId);
+        return piece ? [{ c: w.entry.c, r: w.entry.r, side: piece.side }] : [];
+      }),
       // v0.10.6: vị trí Rùa để board vẽ vòm mai đá phủ 3×3 quanh mỗi con.
       turtles: state.pieces
         .filter((p) => p.kind === 'legend' && p.slug === 'rua-co-dai')
@@ -2463,8 +2553,8 @@ export function createGame(view: BoardView): GameController {
   }
 
   /**
-   * v0.9.0: kỹ năng Đào hang của Địa Long — ô sáng vàng là mọi ô miệng B
-   * hợp lệ trong bán kính cho phép (miệng A là ô Địa Long đang đứng).
+   * v0.10.9: kỹ năng Đào hang của Địa Long — ô sáng vàng là mọi ô miệng
+   * đích hợp lệ trên toàn bàn (miệng vào là ô Địa Long đang đứng).
    * Bấm ô = đào ngay; cặp hang cũ của nó (nếu có) sập.
    */
   function startDigTargeting(legend: PieceState): void {
@@ -2480,12 +2570,11 @@ export function createGame(view: BoardView): GameController {
       showToast('Không đào hang được ở vị trí này.');
       return;
     }
-    const radius = legendDetailNumber('dia-long', 'burrow', 'radius') ?? 5;
     targetingGuide = {
       step: 2,
       total: 2,
-      title: `Chọn miệng hang B trong bán kính ${radius} ô`,
-      detail: `Miệng A là ô Địa Long đang đứng (${legend.c},${legend.r}). Bấm ô đất sáng vàng đang trống, không phải hang; cả hai phe đều chui được, đào cặp mới thì cặp cũ sập và hết lượt.`,
+      title: 'Chọn miệng hang đích ở bất kỳ đâu trên bàn',
+      detail: `Miệng vào là ô Địa Long đang đứng (${legend.c},${legend.r}). Bấm ô đất sáng vàng bất kỳ trừ bẫy, hang chính và sông/nước dâng — kể cả ô đang có quân đứng chặn. Cả hai phe đều chui được hai chiều; đào cặp mới thì cặp cũ sập, quân đang chờ mất trạng thái chờ và hết lượt của Địa Long.`,
     };
     startCellTargeting(actions);
   }
@@ -2637,6 +2726,7 @@ export function createGame(view: BoardView): GameController {
       legendForests: s.legendForests ?? [],
       forestOrigins: s.forestOrigins ?? base.forestOrigins,
       burrows: s.burrows ?? [],
+      burrowWaiting: s.burrowWaiting ?? [],
       rngState: s.rngState ?? base.rngState,
       chaosEvents: s.chaosEvents ?? [],
       legendEvents: s.legendEvents ?? [],
@@ -2777,19 +2867,11 @@ export function createGame(view: BoardView): GameController {
     // đứng lại là `endAt` (ô nước); nhật ký + hoạt họa đi theo `endAt`.
     const endPos =
       action.type === 'move' && action.endAt ? action.endAt : to;
-    // v0.9.0: quân kết thúc nước đi trên miệng hang thì chui ra miệng kia —
-    // vị trí cuối thật trong state mới khác ô đích là dấu hiệu đã chui hang.
-    const finalPiece = next.pieces.find((p) => p.id === moving.id);
-    const tunneledTo =
-      finalPiece &&
-      (finalPiece.c !== endPos.c || finalPiece.r !== endPos.r) &&
-      (before.burrows ?? []).some(
-        (b) =>
-          (b.a.c === endPos.c && b.a.r === endPos.r) ||
-          (b.b.c === endPos.c && b.b.r === endPos.r),
-      )
-        ? { c: finalPiece.c, r: finalPiece.r }
-        : null;
+    // v0.10.9: quân kết thúc nước đi trên miệng hang thì ĐỨNG CHỜ tại
+    // miệng đó (nhật ký ghi rõ; sự kiện burrow-wait hiện thẻ thông báo).
+    const waitingNow = (next.burrowWaiting ?? []).some(
+      (w) => w.pieceId === moving.id,
+    );
     // v0.9.0: Hồ Ly bị "ăn" nhưng thoát bằng đuôi thì nhật ký không ghi hạ.
     const capturedGone = capturedList.filter(
       (p) => !next.pieces.some((q) => q.id === p.id),
@@ -2803,9 +2885,7 @@ export function createGame(view: BoardView): GameController {
               ? ` hạ thần thú ${pieceName(capturedGone[0].slug)}`
               : ` ăn ${pieceName(capturedGone[0].slug)}`
             : '') +
-        (tunneledTo
-          ? ` — chui hang ra (${tunneledTo.c},${tunneledTo.r})`
-          : ''),
+        (waitingNow ? ' — vào hang đứng chờ' : ''),
     );
     audio.play(capturedGone.length > 0 ? 'capture' : 'move');
     // Animation: đi thường 1 đoạn; ăn chuỗi T-Rex trượt qua từng ô đáp của path
@@ -2818,8 +2898,6 @@ export function createGame(view: BoardView): GameController {
       if (prev.c !== to.c || prev.r !== to.r) await view.animateMove(prev, to);
     } else {
       await view.animateMove(from, endPos);
-      // Chui hang: trượt tiếp từ miệng vào tới miệng ra cho dễ theo dõi.
-      if (tunneledTo) await view.animateMove(endPos, tunneledTo);
     }
     syncBoard();
     noteActionEvents(before, next);
@@ -2858,23 +2936,15 @@ export function createGame(view: BoardView): GameController {
     // v0.5.1 (E3): ghi hình vừa biến thành cho quân này — syncBoard ngay
     // dưới sẽ dựng figure quân đích và giữ suốt thời gian kiệt sức.
     lastFormByPieceId.set(moving.id, form);
-    // v0.9.0: biến hình đáp lên miệng hang thì chui ra miệng kia ngay.
-    const finalPiece = next.pieces.find((p) => p.id === moving.id);
-    const tunneledTo =
-      finalPiece &&
-      (finalPiece.c !== to.c || finalPiece.r !== to.r) &&
-      (before.burrows ?? []).some(
-        (b) =>
-          (b.a.c === to.c && b.a.r === to.r) ||
-          (b.b.c === to.c && b.b.r === to.r),
-      )
-        ? { c: finalPiece.c, r: finalPiece.r }
-        : null;
+    // v0.10.9: biến hình đáp lên miệng hang thì ĐỨNG CHỜ tại miệng.
+    const waitingNow = (next.burrowWaiting ?? []).some(
+      (w) => w.pieceId === moving.id,
+    );
     logLine(
       `${SIDE_LABEL[moving.side]} · ${pieceName(moving.slug)} ` +
         `biến hình ${formShortName(form)} (${from.c},${from.r}) → (${to.c},${to.r})` +
         (captured ? ` ăn ${pieceName(captured.slug)}` : '') +
-        (tunneledTo ? ` — chui hang ra (${tunneledTo.c},${tunneledTo.r})` : ''),
+        (waitingNow ? ' — vào hang đứng chờ' : ''),
     );
     // v0.2: thông báo biến hình trên màn hình + tiếng transformation.mp3
     showTransformBanner(
@@ -2882,7 +2952,6 @@ export function createGame(view: BoardView): GameController {
     );
     audio.play('transformation');
     await view.animateMove(from, to);
-    if (tunneledTo) await view.animateMove(to, tunneledTo);
     syncBoard();
     noteActionEvents(before, next);
     // v0.2.1: huy hiệu + nhãn hình chỉ hiện THOÁNG QUA (~1,2s) cùng thông báo
@@ -3040,6 +3109,49 @@ export function createGame(view: BoardView): GameController {
     if (recordHistory) advanceGame();
   }
 
+  /** v0.10.9: quân đang chờ chui sang miệng đích (ăn luôn quân chặn nếu có). */
+  async function doBurrow(
+    action: BurrowAction,
+    recordHistory = true,
+    presetNext?: GameState,
+  ): Promise<void> {
+    if (animating || state.winner) return;
+    const moving = pieceAt(state, action.from.c, action.from.r);
+    if (!moving) return;
+    if (online && !presetNext) {
+      submitOnline(action);
+      return;
+    }
+    const blocker = pieceAt(state, action.to.c, action.to.r);
+    let next: GameState;
+    try {
+      next = presetNext ?? applyAction(state, action);
+    } catch {
+      return;
+    }
+    const before = state;
+    animating = true;
+    if (recordHistory) pushHistory();
+    state = next;
+    const blockerGone =
+      blocker && !next.pieces.some((p) => p.id === blocker.id)
+        ? blocker
+        : null;
+    logLine(
+      `${SIDE_LABEL[moving.side]} · ${pieceName(moving.slug)} chui hang ` +
+        `(${action.from.c},${action.from.r}) → (${action.to.c},${action.to.r})` +
+        (blockerGone ? ` ăn luôn quân chặn ${pieceName(blockerGone.slug)}` : ''),
+    );
+    audio.play(blockerGone ? 'capture' : 'move');
+    await view.animateMove(action.from, action.to);
+    syncBoard();
+    noteActionEvents(before, next);
+    animating = false;
+    renderHud();
+    renderBanner();
+    if (recordHistory) advanceGame();
+  }
+
   async function doSacrifice(
     at?: Pos,
     recordHistory = true,
@@ -3155,6 +3267,7 @@ export function createGame(view: BoardView): GameController {
     else if (a.type === 'transform') await doTransform(a.from, a.to, a.form, false);
     else if (a.type === 'summon') await doSummon(a, false);
     else if (a.type === 'skill') await doSkill(a, false);
+    else if (a.type === 'burrow') await doBurrow(a, false);
     else if (a.type === 'sacrifice') await doSacrifice(a.at, false);
     else if (a.type === 'pass') {
       // v0.3: bot bí nước → pass như người (lịch sử đã push ở đầu applyBotPlan)
@@ -3294,7 +3407,10 @@ export function createGame(view: BoardView): GameController {
     targetsFor: (c, r) =>
       legalActions(state)
         .filter(
-          (a): a is MoveAction => a.type === 'move' && a.from.c === c && a.from.r === r,
+          (a): a is MoveAction | BurrowAction =>
+            (a.type === 'move' || a.type === 'burrow') &&
+            a.from.c === c &&
+            a.from.r === r,
         )
         .map((a) => a.to),
     onMove: (from, to) => {
@@ -3308,6 +3424,37 @@ export function createGame(view: BoardView): GameController {
           a.to.r === to.r,
       );
       cands.sort((a, b) => (b.path?.length ?? 0) - (a.path?.length ?? 0));
+      // v0.10.9: bấm miệng đích của quân đang chờ mà không trùng nước đi
+      // thường nào → chui hang (nút Chui hang trên thanh kỹ năng là
+      // đường chính, bấm ô là đường tắt).
+      if (cands.length === 0) {
+        const burrowAct = legalActions(state).find(
+          (a): a is BurrowAction =>
+            a.type === 'burrow' &&
+            a.from.c === from.c &&
+            a.from.r === from.r &&
+            a.to.c === to.c &&
+            a.to.r === to.r,
+        );
+        if (burrowAct) {
+          const mover0 = pieceAt(state, from.c, from.r);
+          if (
+            mover0 &&
+            !isAbsolutelyProtected(state, mover0) &&
+            isBurningCell(to.c, to.r) &&
+            !burnConfirm(`burrow:${from.c},${from.r}>${to.c},${to.r}`)
+          ) {
+            const tok = view.cells[from.r]?.[from.c]?.querySelector('.tok') as
+              | HTMLElement
+              | null;
+            tok?.click();
+            burnArm = `burrow:${from.c},${from.r}>${to.c},${to.r}`;
+            return;
+          }
+          void doBurrow(burrowAct);
+          return;
+        }
+      }
       // v0.3 — CẢNH BÁO Ô CHÁY: ô đích (hoặc bất kỳ ô đáp nào trong chuỗi ăn
       // T-Rex) đang cháy và quân đi KHÔNG được bảo vệ tuyệt đối → toast cảnh
       // báo ở lần bấm 1, bấm LẦN 2 mới đi thật. Sau cảnh báo, chọn lại quân
@@ -3585,6 +3732,8 @@ export function createGame(view: BoardView): GameController {
         await doSummon(action, false, next);
       } else if (action.type === 'skill') {
         await doSkill(action, false, next);
+      } else if (action.type === 'burrow') {
+        await doBurrow(action, false, next);
       } else if (action.type === 'sacrifice') {
         await doSacrifice(action.at, false, next);
       } else if (action.type === 'pass') {

@@ -28,6 +28,7 @@ import {
   legendDef,
   legendDetailNumber,
   maxLegendsOnBoard,
+  pieceDef,
   riverBranchAt,
   riverCells,
   terrainAt,
@@ -38,7 +39,9 @@ import {
   pieceAt,
   posKey,
   type Action,
+  type BurrowAction,
   type BurrowState,
+  type BurrowWaiting,
   type GameState,
   type MoveAction,
   type PieceState,
@@ -47,6 +50,7 @@ import {
   type SkillAction,
 } from './state';
 import {
+  effectiveRank,
   isAbsolutelyProtected,
   isImmobilized,
   isWaterCell,
@@ -282,11 +286,29 @@ export function legendMoveTargets(state: GameState, piece: PieceState): Pos[] {
       }
       return out;
     }
-    case 'dia-long':
+    case 'dia-long': {
+      // v0.10.9 (thiết kế lại): tối đa maxSteps ô thẳng/chéo (8 hướng),
+      // XUYÊN qua mọi quân cờ — mỗi ô đáp xét độc lập, quân ở ô trung
+      // gian không chặn tia. Nhưng đường đi phải là ĐẤT liền: ô trung
+      // gian là sông/nước dâng hoặc hang chính thì tia dừng tại đó
+      // (không băng sông, không vào hang — băng sông tính như đất).
+      const maxSteps = legendDetailNumber('dia-long', 'move', 'maxSteps') ?? 3;
+      const out: Pos[] = [];
+      for (const [dc, dr] of DIRS8) {
+        for (let s = 1; s <= maxSteps; s++) {
+          const c = piece.c + dc * s;
+          const r = piece.r + dr * s;
+          if (!inBounds(c, r, state.mode)) break;
+          if (terrainAt(c, r, state.mode) === 'hang') break;
+          if (isWaterCell(state, c, r)) break;
+          if (classifyLanding(state, piece, c, r) !== null) out.push({ c, r });
+        }
+      }
+      return out;
+    }
     case 'de-giang': {
-      // v0.9.0 Địa Long bò 1 ô 8 hướng trên đất; v0.10.0 Đế Giang LĂN
-      // 1 ô 8 hướng cùng luật đáp đất (không xuống sông, không vào hang),
-      // ăn quân như thần thú thường.
+      // v0.10.0 Đế Giang LĂN 1 ô 8 hướng, đáp đất (không xuống sông,
+      // không vào hang), ăn quân như thần thú thường.
       const out: Pos[] = [];
       for (const [dc, dr] of DIRS8) {
         const c = piece.c + dc;
@@ -578,7 +600,7 @@ export function swapTargets(state: GameState, legend: PieceState): PieceState[] 
 }
 
 // ============================================================
-// Địa Long (v0.9.0) — kỹ năng ĐÀO HANG + luật chui hang
+// Địa Long (v0.9.0; thiết kế lại v0.10.9) — ĐÀO HANG + chờ/chui hang
 // ============================================================
 
 /** Cặp miệng hang mà ô (c, r) là một trong hai miệng, nếu có. */
@@ -604,34 +626,132 @@ export function burrowExit(
 }
 
 /**
- * Mọi ô MIỆNG B hợp lệ khi Địa Long đào hang tại vị trí hiện tại (hồ sơ
- * KHÓA 2026-12-09): ô đất TRỐNG trong bán kính burrow.radius (Chebyshev)
- * quanh nó; không đặt lên hang hai phe, đặt được lên ô bẫy/rừng/tế đàn.
- * Một ô chỉ là miệng của tối đa một cặp: ô đang là miệng của cặp khác
- * (kể cả cặp cũ của chính nó — đào lại là cặp cũ sập, nhưng miệng B mới
- * không trùng miệng cũ để tránh nhập nhằng khi trình diễn) không chọn
- * được; Địa Long đang đứng trên miệng của cặp KHÁC thì không đào được
- * (miệng A sẽ trùng miệng của cặp kia).
+ * Mọi ô MIỆNG B hợp lệ khi Địa Long đào hang tại vị trí hiện tại
+ * (v0.10.9): BẤT KỲ ô đất nào trên bàn, trừ ô bẫy, hang chính và
+ * sông/nước dâng (kể cả ô đang có quân đứng — quân đó thành quân chặn
+ * miệng đích theo luật chui hang). Một ô chỉ là miệng của tối đa một
+ * cặp: ô đang là miệng của cặp KHÁC không chọn được, và Địa Long đang
+ * đứng trên miệng của cặp khác thì không đào được (miệng A sẽ trùng
+ * miệng của cặp kia); miệng của cặp cũ của chính nó chọn lại được
+ * (đào cặp mới thay cặp cũ).
  */
 export function burrowMouthCells(state: GameState, legend: PieceState): Pos[] {
   const occupying = burrowAt(state, legend.c, legend.r);
   if (occupying && occupying.legendId !== legend.id) return [];
-  const radius = legendDetailNumber('dia-long', 'burrow', 'radius') ?? 5;
   const out: Pos[] = [];
-  for (let dc = -radius; dc <= radius; dc++) {
-    for (let dr = -radius; dr <= radius; dr++) {
-      if (dc === 0 && dr === 0) continue; // miệng B khác miệng A
-      const c = legend.c + dc;
-      const r = legend.r + dr;
-      if (!inBounds(c, r, state.mode)) continue;
-      if (terrainAt(c, r, state.mode) === 'hang') continue;
+  for (let r = 0; r < boardRows(state.mode); r++) {
+    for (let c = 0; c < boardCols(state.mode); c++) {
+      if (c === legend.c && r === legend.r) continue; // miệng B khác miệng A
+      const t = terrainAt(c, r, state.mode);
+      if (t === 'hang' || t === 'bay') continue;
       if (isWaterCell(state, c, r)) continue; // chỉ ô đất (sông/nước dâng không đào được)
-      if (pieceAt(state, c, r)) continue; // miệng B phải trống lúc đào
-      if (burrowAt(state, c, r)) continue; // một ô — một miệng duy nhất
+      const existing = burrowAt(state, c, r);
+      if (existing && existing.legendId !== legend.id) continue;
       out.push({ c, r });
     }
   }
   return out;
+}
+
+/** Trạng thái chờ chui hang của quân `pieceId`, nếu có (v0.10.9). */
+export function burrowWaitingFor(
+  state: GameState,
+  pieceId: string,
+): BurrowWaiting | undefined {
+  return (state.burrowWaiting ?? []).find((w) => w.pieceId === pieceId);
+}
+
+export type BurrowBlockReason =
+  | 'flooded'
+  | 'ally'
+  | 'legend'
+  | 'protected'
+  | 'stronger';
+
+export interface BurrowTeleportInfo {
+  waiting: BurrowWaiting;
+  pair: BurrowState;
+  exit: Pos;
+  /** Quân đang đứng tại miệng đích, nếu có. */
+  blocker?: PieceState;
+  /** Chui sang được không (trống, hoặc ăn được quân chặn). */
+  can: boolean;
+  /** Lý do bị chặn cứng khi `can` = false. */
+  reason?: BurrowBlockReason;
+  /** Cấp so sánh của quân chờ tại ô đích (quân biến hình: cấp gốc loài). */
+  waiterRank: number;
+  /** Cấp hiệu dụng của quân chặn tại miệng đích, nếu là quân thường. */
+  blockerRank?: number;
+}
+
+/**
+ * Xét nước CHUI HANG của một quân đang chờ (v0.10.9): hai miệng bị nước
+ * dâng phủ thì tạm không dùng được; miệng đích trống thì chui sang;
+ * quân đồng minh / thần thú / quân địch bảo vệ tuyệt đối chặn cứng;
+ * quân địch thường cấp hiệu dụng CAO HƠN quân chờ chặn được, bằng/thấp
+ * hơn thì bị ăn khi chui sang. So cấp theo cấp hiệu dụng TẠI Ô ĐÍCH
+ * (rừng +1 tính cho cả hai phía theo phe của từng quân; miệng đích B
+ * không nằm trên bẫy) — riêng quân chờ vào hang bằng biến hình dùng cấp
+ * GỐC của loài. Chính Địa Long chờ chui thì ăn quân thường chặn như
+ * thần thú ăn quân (không so cấp). Trả null nếu quân không đang chờ
+ * hoặc cặp hang không còn/không khớp vị trí.
+ */
+export function burrowTeleportInfo(
+  state: GameState,
+  piece: PieceState,
+): BurrowTeleportInfo | null {
+  const waiting = burrowWaitingFor(state, piece.id);
+  if (!waiting) return null;
+  if (waiting.entry.c !== piece.c || waiting.entry.r !== piece.r) return null;
+  const pair = (state.burrows ?? []).find((b) => b.legendId === waiting.legendId);
+  if (!pair) return null;
+  const mouths = [pair.a, pair.b];
+  const entryOk = mouths.some((m) => m.c === waiting.entry.c && m.r === waiting.entry.r);
+  const exitOk = mouths.some((m) => m.c === waiting.exit.c && m.r === waiting.exit.r);
+  if (!entryOk || !exitOk) return null;
+  const exit = waiting.exit;
+  const blocker = pieceAt(state, exit.c, exit.r);
+  const waiterRank =
+    piece.kind === 'legend'
+      ? Infinity
+      : waiting.transformed
+        ? (pieceDef(piece.slug)?.rank ?? 0)
+        : effectiveRank(state, { ...piece, c: exit.c, r: exit.r });
+  const base: BurrowTeleportInfo = {
+    waiting,
+    pair,
+    exit,
+    blocker,
+    can: false,
+    waiterRank,
+    blockerRank:
+      blocker && blocker.kind === 'normal'
+        ? effectiveRank(state, blocker)
+        : undefined,
+  };
+  if (isWaterCell(state, waiting.entry.c, waiting.entry.r) || isWaterCell(state, exit.c, exit.r)) {
+    return { ...base, reason: 'flooded' };
+  }
+  if (!blocker) return { ...base, can: true };
+  if (blocker.side === piece.side) return { ...base, reason: 'ally' };
+  if (blocker.kind === 'legend') return { ...base, reason: 'legend' };
+  if (isAbsolutelyProtected(state, blocker)) return { ...base, reason: 'protected' };
+  if ((base.blockerRank ?? 0) > waiterRank) return { ...base, reason: 'stronger' };
+  return { ...base, can: true };
+}
+
+/** Hành động chui hang hợp lệ của quân đang chờ, hoặc null nếu bị chặn/không chờ. */
+export function burrowTeleportAction(
+  state: GameState,
+  piece: PieceState,
+): BurrowAction | null {
+  const info = burrowTeleportInfo(state, piece);
+  if (!info || !info.can) return null;
+  return {
+    type: 'burrow',
+    from: { c: piece.c, r: piece.r },
+    to: { c: info.exit.c, r: info.exit.r },
+  };
 }
 
 /** Mọi hành động kỹ năng hợp lệ của một thần thú (v0.2). */
@@ -712,9 +832,11 @@ export function skillActionsFor(state: GameState, legend: PieceState): SkillActi
       break;
     }
     case 'dia-long': {
-      // v0.9.0: ĐÀO HANG — mỗi ô miệng B hợp lệ là một hành động riêng
-      // (target = ô miệng B; miệng A là ô Địa Long đang đứng). Đào cặp
-      // mới thì cặp cũ sập (apply.ts xử lý). Không giới hạn số lần đào.
+      // v0.10.9: ĐÀO HANG — mỗi ô miệng B hợp lệ (bất kỳ ô đất nào trừ
+      // bẫy/hang/sông) là một hành động riêng (target = ô miệng B; miệng
+      // A là ô Địa Long đang đứng). Mỗi lượt được CHỌN đào cặp mới (cặp
+      // cũ sập, quân đang chờ mất trạng thái chờ) hoặc giữ cặp cũ để đi/
+      // chui/làm việc khác. Không giới hạn số lần đào.
       for (const mouthB of burrowMouthCells(state, legend)) {
         out.push({ type: 'skill', at, skill: 'dao-hang', target: mouthB });
       }

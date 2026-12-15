@@ -5,8 +5,9 @@
 //   toàn bàn cùng môi trường trừ quân trong hang, xuyên bảo vệ
 //   tuyệt đối; ĐUÔI THẾ MẠNG thoát chết tối đa 3 lần; ngoại lệ
 //   duy nhất: quân thường cấp ≥4 ăn được nó.
-// - Địa Long 15🔮/8: bò 1 ô 8 hướng; ĐÀO HANG cặp miệng A/B bán
-//   kính 5, cả hai phe chui được, hang theo mạng của nó.
+// - Địa Long (v0.9.0: 15🔮/8 bò 1 ô; v0.10.9 thiết kế lại 18🔮/7
+//   đi 3 ô xuyên quân, đào đích toàn bàn, chờ một lượt rồi chui):
+//   cả hai phe chui được, hang theo mạng của nó.
 // ============================================================
 import { describe, expect, it } from 'vitest';
 import {
@@ -105,8 +106,8 @@ describe('v0.9.0 — roster + giá + tầng', () => {
     expect(fox.tailsLeft).toBe(3);
 
     const afterWorm = applyAction(s, summonsOf(s, 'dia-long')[0]!);
-    expect(afterWorm.spirit.m).toBe(15);
-    expect(findPiece(afterWorm, 'dia-long')!.lifetimeLeft).toBe(8);
+    expect(afterWorm.spirit.m).toBe(12); // v0.10.9: giá 18🔮
+    expect(findPiece(afterWorm, 'dia-long')!.lifetimeLeft).toBe(7);
   });
 });
 
@@ -464,28 +465,31 @@ describe('Hồ Ly — Hoán Đổi', () => {
 });
 
 describe('Địa Long — di chuyển + đào hang', () => {
-  it('bò 1 ô 8 hướng trên đất, không xuống sông, ăn như thần thú', () => {
+  it('v0.10.9: đi tối đa 3 ô thẳng/chéo xuyên quân, không băng sông, ăn như thần thú', () => {
     const worm = L('dia-long', 'm', 3, 5);
     const s = bm([worm, P('voi', 'o', 3, 4), P('voi', 'm', 0, 10), P('meo', 'o', 0, 0)]);
     const moves = movesForPiece(s, worm);
     expect(has(moves, 3, 4)).toBe(true); // ăn Voi
+    expect(has(moves, 3, 2)).toBe(true); // thẳng 3 xuyên qua Voi
     expect(has(moves, 4, 6)).toBe(true); // chéo
     expect(has(moves, 2, 5)).toBe(false); // sông
-    expect(has(moves, 3, 3)).toBe(false); // 2 ô
+    expect(has(moves, 0, 5)).toBe(false); // sau sông — không băng qua
+    expect(has(moves, 3, 1)).toBe(false); // thẳng 4 — quá tầm
   });
 
-  it('miệng B: bán kính Chebyshev 5, ô đất trống, trừ hang, được lên bẫy', () => {
+  it('v0.10.9: miệng đích bất kỳ ô đất toàn bàn, trừ bẫy/hang/sông; ô có quân vẫn đào được', () => {
     const worm = L('dia-long', 'm', 4, 7);
     const s = bm([worm, P('meo', 'o', 4, 3), P('voi', 'm', 0, 10), P('voi', 'o', 0, 0)]);
     const cells = burrowMouthCells(s, worm);
-    expect(has(cells, 4, 2)).toBe(true); // cách 5 thẳng
-    expect(has(cells, 0, 2)).toBe(true); // Chebyshev (4,5) = 5
-    expect(has(cells, 4, 1)).toBe(false); // cách 6
+    expect(has(cells, 4, 2)).toBe(true);
+    expect(has(cells, 0, 2)).toBe(true); // xa toàn bàn
+    expect(has(cells, 0, 0)).toBe(true); // góc xa, đang có quân
     expect(has(cells, 4, 10)).toBe(false); // hang Xanh
-    expect(has(cells, 4, 9)).toBe(true); // bẫy Xanh — đặt được
+    expect(has(cells, 4, 9)).toBe(false); // bẫy Xanh — v0.10.9 trừ bẫy
+    expect(has(cells, 4, 1)).toBe(false); // bẫy Đỏ
     expect(has(cells, 2, 5)).toBe(false); // sông
-    expect(has(cells, 4, 3)).toBe(false); // đang có quân
-    expect(has(cells, 4, 7)).toBe(false); // chính miệng A
+    expect(has(cells, 4, 3)).toBe(true); // đang có quân — vẫn đào được
+    expect(has(cells, 4, 7)).toBe(false); // chính miệng vào
   });
 
   it('đào hang tạo cặp A/B; đào lại cặp cũ sập; chết/hết hạn hang sập', () => {
@@ -567,7 +571,7 @@ describe('Địa Long — luật chui hang', () => {
     });
   };
 
-  it('quân thường bước vào miệng hang chui ra miệng kia — cả hai phe', () => {
+  it('v0.10.9: quân thường vào miệng hang ĐỨNG CHỜ, lượt sau chui sang — cả hai phe', () => {
     const worm = L('dia-long', 'm', 0, 9);
     const meo = P('meo', 'm', 4, 8);
     const s = withBurrow([worm, meo, P('voi', 'm', 0, 10), P('voi', 'o', 0, 0)]);
@@ -576,9 +580,16 @@ describe('Địa Long — luật chui hang', () => {
       from: { c: 4, r: 8 },
       to: { c: 4, r: 7 },
     });
-    expect([findPiece(after, 'meo', 'm')!.c, findPiece(after, 'meo', 'm')!.r]).toEqual([4, 2]);
+    // Đứng chờ tại miệng vào, chưa chui ngay.
+    expect([findPiece(after, 'meo', 'm')!.c, findPiece(after, 'meo', 'm')!.r]).toEqual([4, 7]);
+    expect(after.burrowWaiting.map((w) => w.pieceId)).toEqual([meo.id]);
+    const afterBurrow = applyAction(
+      { ...after, turn: 'm' },
+      { type: 'burrow', from: { c: 4, r: 7 }, to: { c: 4, r: 2 } },
+    );
+    expect([findPiece(afterBurrow, 'meo', 'm')!.c, findPiece(afterBurrow, 'meo', 'm')!.r]).toEqual([4, 2]);
 
-    // Phe Đỏ dùng hang của Xanh.
+    // Phe Đỏ dùng hang của Xanh (chui nhờ chiều ngược).
     const worm2 = L('dia-long', 'm', 0, 9);
     const meoO = P('meo', 'o', 4, 1);
     const s2 = withBurrow([worm2, meoO, P('voi', 'm', 0, 10), P('voi', 'o', 0, 0)], {
@@ -589,10 +600,15 @@ describe('Địa Long — luật chui hang', () => {
       from: { c: 4, r: 1 },
       to: { c: 4, r: 2 },
     });
-    expect([findPiece(after2, 'meo', 'o')!.c, findPiece(after2, 'meo', 'o')!.r]).toEqual([4, 7]);
+    expect([findPiece(after2, 'meo', 'o')!.c, findPiece(after2, 'meo', 'o')!.r]).toEqual([4, 2]);
+    const after2Burrow = applyAction(
+      { ...after2, turn: 'o' },
+      { type: 'burrow', from: { c: 4, r: 2 }, to: { c: 4, r: 7 } },
+    );
+    expect([findPiece(after2Burrow, 'meo', 'o')!.c, findPiece(after2Burrow, 'meo', 'o')!.r]).toEqual([4, 7]);
   });
 
-  it('nước ăn quân đáp lên miệng hang và trượt Xe biến hình vào miệng hang đều chui', () => {
+  it('nước ăn quân đáp lên miệng hang và trượt Xe biến hình vào miệng hang đều đứng chờ', () => {
     const worm = L('dia-long', 'm', 0, 9);
     const cho = P('cho', 'm', 4, 8);
     const meoO = P('meo', 'o', 4, 7);
@@ -602,7 +618,8 @@ describe('Địa Long — luật chui hang', () => {
       from: { c: 4, r: 8 },
       to: { c: 4, r: 7 },
     });
-    expect([findPiece(after, 'cho')!.c, findPiece(after, 'cho')!.r]).toEqual([4, 2]);
+    expect([findPiece(after, 'cho')!.c, findPiece(after, 'cho')!.r]).toEqual([4, 7]);
+    expect(after.burrowWaiting.map((w) => w.pieceId)).toEqual([cho.id]);
     expect(after.lostPieces.o).toContain('meo');
 
     const worm2 = L('dia-long', 'm', 0, 9);
@@ -617,11 +634,12 @@ describe('Địa Long — luật chui hang', () => {
       form: 'xe',
     });
     const meoAfter = findPiece(after2, 'meo', 'm')!;
-    expect([meoAfter.c, meoAfter.r]).toEqual([4, 2]);
+    expect([meoAfter.c, meoAfter.r]).toEqual([4, 7]); // chờ tại miệng, chưa chui
+    expect(after2.burrowWaiting[0]).toMatchObject({ pieceId: meo.id, transformed: true });
     expect(after2.exhausted).toContain(meoAfter.id);
   });
 
-  it('miệng ra bị chặn thì không chui; thần thú khác không chui lọt; Địa Long tự chui được', () => {
+  it('chặn miệng đích theo cấp; thần thú khác không chui lọt; Địa Long tự chui được', () => {
     const worm = L('dia-long', 'm', 0, 9);
     const meo = P('meo', 'm', 4, 8);
     const blocker = P('meo', 'o', 4, 2);
@@ -632,6 +650,13 @@ describe('Địa Long — luật chui hang', () => {
       to: { c: 4, r: 7 },
     });
     expect([findPiece(after, 'meo', 'm')!.c, findPiece(after, 'meo', 'm')!.r]).toEqual([4, 7]);
+    // Mèo chặn cấp bằng (2 = 2) → chui sang ăn luôn quân chặn.
+    const afterBurrow = applyAction(
+      { ...after, turn: 'm' },
+      { type: 'burrow', from: { c: 4, r: 7 }, to: { c: 4, r: 2 } },
+    );
+    expect(findPiece(afterBurrow, 'meo', 'o')).toBeUndefined();
+    expect([findPiece(afterBurrow, 'meo', 'm')!.c, findPiece(afterBurrow, 'meo', 'm')!.r]).toEqual([4, 2]);
 
     const worm2 = L('dia-long', 'm', 0, 9);
     const rong = L('rong', 'm', 4, 8);
@@ -642,6 +667,7 @@ describe('Địa Long — luật chui hang', () => {
       to: { c: 4, r: 7 },
     });
     expect([findPiece(after2, 'rong')!.c, findPiece(after2, 'rong')!.r]).toEqual([4, 7]);
+    expect(after2.burrowWaiting).toHaveLength(0); // thần thú khác không chờ/chui
 
     const worm3 = L('dia-long', 'm', 4, 8);
     const s3 = withBurrow([worm3, P('voi', 'm', 0, 10), P('voi', 'o', 0, 0)]);
@@ -650,10 +676,16 @@ describe('Địa Long — luật chui hang', () => {
       from: { c: 4, r: 8 },
       to: { c: 4, r: 7 },
     });
-    expect([findPiece(after3, 'dia-long')!.c, findPiece(after3, 'dia-long')!.r]).toEqual([4, 2]);
+    // Địa Long vào miệng hang của mình cũng đứng chờ như mọi quân.
+    expect([findPiece(after3, 'dia-long')!.c, findPiece(after3, 'dia-long')!.r]).toEqual([4, 7]);
+    const after3Burrow = applyAction(
+      { ...after3, turn: 'm' },
+      { type: 'burrow', from: { c: 4, r: 7 }, to: { c: 4, r: 2 } },
+    );
+    expect([findPiece(after3Burrow, 'dia-long')!.c, findPiece(after3Burrow, 'dia-long')!.r]).toEqual([4, 2]);
   });
 
-  it('miệng hang bị nước dâng phủ thì tạm không dùng được (cả vào lẫn ra)', () => {
+  it('miệng hang bị nước dâng phủ thì tạm không chui được (chờ vẫn ghi)', () => {
     // Miệng ra bị ngập.
     const worm = L('dia-long', 'm', 0, 9);
     const meo = P('meo', 'm', 4, 8);
@@ -681,7 +713,7 @@ describe('Địa Long — luật chui hang', () => {
     expect([findPiece(after2, 'chuot')!.c, findPiece(after2, 'chuot')!.r]).toEqual([4, 7]);
   });
 
-  it('miệng vào đang cháy: chết trước khi chui; miệng ra đang cháy: chui xong bị thiêu', () => {
+  it('miệng vào đang cháy: chết khi vào; miệng đích đang cháy: chui sang bị thiêu', () => {
     const worm = L('dia-long', 'm', 0, 9);
     const meo = P('meo', 'm', 4, 8);
     const s = withBurrow([worm, meo, P('voi', 'm', 0, 10), P('voi', 'o', 0, 0)], {
@@ -699,16 +731,21 @@ describe('Địa Long — luật chui hang', () => {
     const s2 = withBurrow([worm2, meo2, P('voi', 'm', 0, 10), P('voi', 'o', 0, 0)], {
       burning: [{ c: 4, r: 2, owner: 'o', turnsLeft: 2 }],
     });
-    const after2 = applyAction(s2, {
+    const waited2 = applyAction(s2, {
       type: 'move',
       from: { c: 4, r: 8 },
       to: { c: 4, r: 7 },
     });
+    expect(findPiece(waited2, 'meo', 'm')).toBeDefined(); // chờ tại miệng vào
+    const after2 = applyAction(
+      { ...waited2, turn: 'm' },
+      { type: 'burrow', from: { c: 4, r: 7 }, to: { c: 4, r: 2 } },
+    );
     expect(findPiece(after2, 'meo', 'm')).toBeUndefined();
     expect(after2.lostPieces.m).toContain('meo');
   });
 
-  it('hoán đổi/dịch chuyển đặt quân lên miệng hang KHÔNG kích hoạt chui hang', () => {
+  it('hoán đổi/dịch chuyển đặt quân lên miệng hang KHÔNG kích hoạt chờ chui', () => {
     // Hồ Ly đứng trên miệng A, hoán đổi với Mèo địch → Mèo ở lại miệng A.
     const worm = L('dia-long', 'm', 0, 9);
     const fox = L('ho-ly', 'm', 4, 7);
@@ -719,6 +756,7 @@ describe('Địa Long — luật chui hang', () => {
       skillsOf(s, 'hoan-doi').find((a) => a.target?.c === 0 && a.target?.r === 0)!,
     );
     expect([findPiece(after, 'meo', 'o')!.c, findPiece(after, 'meo', 'o')!.r]).toEqual([4, 7]);
+    expect(after.burrowWaiting).toHaveLength(0);
 
     // Chim Lạc dịch chuyển đồng minh đáp xuống miệng hang → ở lại miệng.
     const worm2 = L('dia-long', 'm', 0, 9);
@@ -730,12 +768,13 @@ describe('Địa Long — luật chui hang', () => {
     )!;
     const after2 = applyAction(s2, tele);
     expect([findPiece(after2, 'meo', 'm')!.c, findPiece(after2, 'meo', 'm')!.r]).toEqual([4, 7]);
+    expect(after2.burrowWaiting).toHaveLength(0);
   });
 
-  it('Hồ Ly thoát đuôi xuống miệng ra chặn luôn nước chui hang của kẻ tấn công', () => {
+  it('Hồ Ly thoát đuôi xuống miệng đích chặn cứng nước chui của kẻ tấn công', () => {
     // Cặp hang A(4,7) ↔ B(3,6) kề nhau; Hồ Ly ở miệng A bị Chó ăn,
     // mọi ô thoát bị chặn trừ miệng B → thoát xuống miệng B, Chó đáp
-    // miệng A nhưng miệng ra đã có Hồ Ly đứng → không chui được.
+    // miệng A đứng chờ nhưng miệng đích có thần thú Hồ Ly → chặn cứng.
     const worm = L('dia-long', 'm', 0, 9);
     const fox = L('ho-ly', 'o', 4, 7);
     const cho = P('cho', 'm', 4, 8);
@@ -752,11 +791,18 @@ describe('Địa Long — luật chui hang', () => {
     });
     expect([findPiece(after, 'ho-ly')!.c, findPiece(after, 'ho-ly')!.r]).toEqual([3, 6]);
     expect([findPiece(after, 'cho')!.c, findPiece(after, 'cho')!.r]).toEqual([4, 7]);
+    expect(after.burrowWaiting.map((w) => w.pieceId)).toEqual([cho.id]);
+    expect(() =>
+      applyAction(
+        { ...after, turn: 'm' },
+        { type: 'burrow', from: { c: 4, r: 7 }, to: { c: 3, r: 6 } },
+      ),
+    ).toThrow();
   });
 });
 
 describe('v0.9.0 — Thần Thoại + bot', () => {
-  it('chui hang hoạt động trên bàn Thần Thoại; miệng B đặt được lên rừng tự nhiên', () => {
+  it('chờ + chui hang hoạt động trên bàn Thần Thoại; miệng đích đặt được lên rừng tự nhiên', () => {
     const worm = L('dia-long', 'm', 0, 11);
     const s2 = mythic(
       [worm, P('meo', 'm', 5, 10), P('voi', 'm', 0, 12), P('voi', 'o', 0, 0)],
@@ -767,7 +813,12 @@ describe('v0.9.0 — Thần Thoại + bot', () => {
       from: { c: 5, r: 10 },
       to: { c: 5, r: 9 },
     });
-    expect([findPiece(after, 'meo', 'm')!.c, findPiece(after, 'meo', 'm')!.r]).toEqual([5, 3]);
+    expect([findPiece(after, 'meo', 'm')!.c, findPiece(after, 'meo', 'm')!.r]).toEqual([5, 9]);
+    const afterBurrow = applyAction(
+      { ...after, turn: 'm' },
+      { type: 'burrow', from: { c: 5, r: 9 }, to: { c: 5, r: 3 } },
+    );
+    expect([findPiece(afterBurrow, 'meo', 'm')!.c, findPiece(afterBurrow, 'meo', 'm')!.r]).toEqual([5, 3]);
 
     // Đào miệng B lên ô rừng tự nhiên (3,5) được phép.
     const worm2 = L('dia-long', 'm', 5, 7);

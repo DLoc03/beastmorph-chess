@@ -281,19 +281,26 @@ describe('v0.10.5 — thông báo khả năng chủ động của thần thú', 
       wormState,
       skill(wormState, 'dao-hang', (a) => a.target?.c === 4 && a.target?.r === 3),
     );
-    expect(eventOf(worm, 'dia-long-dig').lines.join(' ')).toContain('B (4,3)');
+    expect(eventOf(worm, 'dia-long-dig').lines.join(' ')).toContain('miệng đích (4,3)');
   });
 });
 
 describe('v0.10.5 — sự kiện bị động lớn', () => {
-  it('chui hang, chết ô cháy, thần thú hết hạn đều có thông báo', () => {
+  it('vào hang chờ + chui hang, chết ô cháy, thần thú hết hạn đều có thông báo', () => {
     const burrowState = bm(
       [P('meo', 'm', 4, 8), P('voi', 'm', 0, 10), P('voi', 'o', 0, 0)],
       { burrows: [{ legendId: 'worm', side: 'm', a: { c: 4, r: 7 }, b: { c: 4, r: 2 } }] },
     );
-    const burrow = applyAction(burrowState, {
+    // v0.10.9: vào miệng hang đứng chờ trước (burrow-wait), lượt sau
+    // của chủ mới chui sang (burrow-transit).
+    const waited = applyAction(burrowState, {
       type: 'move', from: { c: 4, r: 8 }, to: { c: 4, r: 7 },
     });
+    expect(eventOf(waited, 'burrow-wait').lines.join(' ')).toContain('(4,2)');
+    const burrow = applyAction(
+      { ...waited, turn: 'm' },
+      { type: 'burrow', from: { c: 4, r: 7 }, to: { c: 4, r: 2 } },
+    );
     expect(eventOf(burrow, 'burrow-transit').lines.join(' ')).toContain('(4,2)');
 
     const burnState = bm(

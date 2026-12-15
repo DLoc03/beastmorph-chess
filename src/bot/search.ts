@@ -203,17 +203,44 @@ function orderScore(state: GameState, a: Action): number {
           ? 220 + worth * 3 + dist * 4
           : 120 + worth * 2;
       }
-      // v0.9.0: đào hang của Địa Long — miệng B càng gần hang địch và cặp
-      // hang càng dài (nối hai vùng xa nhau) càng được duyệt trước.
+      // v0.10.9: đào hang của Địa Long — miệng đích toàn bàn: càng gần
+      // hang địch, cặp càng dài, càng gần đồng minh mạnh (quân sẽ chui)
+      // càng được duyệt trước; đích có quân nhà đứng chặn thì trừ điểm,
+      // đích có quân địch yếu đứng chặn thì cộng (chui sang ăn luôn).
       if (a.skill === 'dao-hang' && a.target) {
         const foeDen = denCell(foe, state.mode);
         const distDen =
           Math.abs(a.target.c - foeDen.c) + Math.abs(a.target.r - foeDen.r);
         const span =
           Math.abs(a.target.c - a.at.c) + Math.abs(a.target.r - a.at.r);
-        return 160 - distDen * 6 + span * 5;
+        let allyNear = 0;
+        for (const p of state.pieces) {
+          if (p.kind !== 'normal' || p.side !== state.turn) continue;
+          const d = Math.max(
+            Math.abs(p.c - a.target.c),
+            Math.abs(p.r - a.target.r),
+          );
+          if (d <= 2) allyNear += (pieceDef(p.slug)?.rank ?? 0) * (3 - d);
+        }
+        const occupant = pieceAt(state, a.target.c, a.target.r);
+        let occBonus = 0;
+        if (occupant) {
+          if (occupant.side === state.turn) occBonus = -50;
+          else if (occupant.kind === 'legend') occBonus = -35;
+          else occBonus = 45 - (pieceDef(occupant.slug)?.rank ?? 0) * 6;
+        }
+        return 170 - distDen * 7 + span * 5 + allyNear * 3 + occBonus;
       }
       return 100;
+    }
+    case 'burrow': {
+      // v0.10.9: chui hang — ăn quân chặn được ưu tiên như nước ăn,
+      // chui trống ưu tiên theo độ gần hang địch của miệng đích.
+      const target = pieceAt(state, a.to.c, a.to.r);
+      if (target) return (pieceDef(target.slug)?.rank ?? 0) * 100 + 950;
+      const foeDen = denCell(foe, state.mode);
+      const dist = Math.abs(a.to.c - foeDen.c) + Math.abs(a.to.r - foeDen.r);
+      return 320 - dist * 12;
     }
     case 'sacrifice':
       return -100; // hiến tế thường bất lợi tức thời — để tìm kiếm tự phán quyết
@@ -256,6 +283,12 @@ function isBurnSuicidal(state: GameState, a: Action): boolean {
       return cells.some((p) => hitsBurn(p.c, p.r));
     }
     case 'transform': {
+      const mover = pieceAt(state, a.from.c, a.from.r);
+      if (!mover || isAbsolutelyProtected(state, mover)) return false;
+      return hitsBurn(a.to.c, a.to.r);
+    }
+    case 'burrow': {
+      // v0.10.9: chui sang miệng đích đang cháy cũng bị thiêu.
       const mover = pieceAt(state, a.from.c, a.from.r);
       if (!mover || isAbsolutelyProtected(state, mover)) return false;
       return hitsBurn(a.to.c, a.to.r);
@@ -306,7 +339,8 @@ function burnSafeActions(state: GameState, actions: Action[]): Action[] {
  * lượt). Chỉ giữ K ứng viên điểm orderScore cao nhất của mỗi loại cho
  * bot xét; engine/UI/người chơi vẫn thấy TOÀN BỘ hành động hợp lệ.
  * v0.9.0: thêm hoán đổi của Hồ Ly (toàn bàn — tới ~30 ứng viên) và đào
- * hang của Địa Long (bán kính 5 — tới ~100 ô miệng B).
+ * hang của Địa Long (v0.10.9 miệng đích toàn bàn — tới ~85 ô miệng B,
+ * giữ top 16 theo orderScore: gần hang địch/đồng minh mạnh).
  */
 function pruneWideActions(state: GameState, actions: Action[]): Action[] {
   const wide: { pred: (a: Action) => boolean; cap: number; count: number }[] = [

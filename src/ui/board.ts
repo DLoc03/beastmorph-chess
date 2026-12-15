@@ -290,6 +290,8 @@ export interface BoardView {
       a: { c: number; r: number };
       b: { c: number; r: number };
     }[];
+    /** v0.10.9: ô miệng vào đang có quân ĐỨNG CHỜ chui hang (nhãn CHỜ). */
+    burrowWaiting?: readonly { c: number; r: number; side: Side }[];
     /**
      * v0.10.6: vị trí các RÙA CỔ ĐẠI đang trên bàn — board vẽ VÒM MAI ĐÁ
      * hologram phủ vùng 3×3 quanh mỗi Rùa (viền arc + vòng thành đất đá)
@@ -2088,6 +2090,8 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       a: { c: number; r: number };
       b: { c: number; r: number };
     }[];
+    /** v0.10.9: ô miệng vào đang có quân ĐỨNG CHỜ chui hang (nhãn CHỜ). */
+    burrowWaiting?: readonly { c: number; r: number; side: Side }[];
     turtles?: readonly { c: number; r: number; side: Side }[];
     chaosGuards?: readonly {
       c: number;
@@ -2143,7 +2147,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
         const ov = document.createElement('div');
         ov.className = `burrowov ${pair.side} ${m.cls}`;
         ov.title =
-          'Miệng hang của Địa Long — quân thường/quân biến hình kết thúc nước đi tại đây sẽ chui ra miệng kia (cả hai phe đều chui được; miệng ra có quân đứng hoặc bị nước dâng phủ thì không chui được)';
+          'Miệng hang của Địa Long — quân thường/quân biến hình đi vào đây sẽ ĐỨNG CHỜ một lượt (bị ăn được khi chờ), lượt sau của chủ quân mới chọn chui sang miệng kia hoặc đi thường; cả hai phe đều chui được hai chiều, miệng đích bị quân cấp cao hơn/thần thú/bảo vệ tuyệt đối/quân nhà chặn hoặc bị nước dâng phủ thì không chui qua được';
         const hole = document.createElement('i');
         ov.appendChild(hole);
         const lbl = document.createElement('span');
@@ -2152,6 +2156,20 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
         ov.appendChild(lbl);
         cell.appendChild(ov);
       }
+    }
+    // v0.10.9: nhãn CHỜ trên miệng vào đang có quân đứng chờ chui hang.
+    for (const w of effects.burrowWaiting ?? []) {
+      const cell = cells[w.r]?.[w.c];
+      if (!cell) continue;
+      const ov = document.createElement('div');
+      ov.className = `burrowov waiting ${w.side}`;
+      ov.title =
+        'Quân đang chờ tại miệng hang — lượt sau của chủ quân, nó chọn chui sang miệng kia (ăn luôn quân chặn cấp bằng/thấp hơn) hoặc đi bình thường; khi chờ nó bị ăn được như thường';
+      const lbl = document.createElement('span');
+      lbl.className = 'burrowlbl waitinglbl';
+      lbl.textContent = 'CHỜ CHUI';
+      ov.appendChild(lbl);
+      cell.appendChild(ov);
     }
     burningKeys = new Set(effects.burning.map((b) => posKey(b.c, b.r)));
     // v0.8.0: lớp RỪNG TẠO của Ngưu Lộc — tranh rừng nhuộm theo phe chủ

@@ -2,6 +2,38 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.10.9] — 2026-12-15
+
+**Địa Long thiết kế lại + Ma Mút Băng sống lâu hơn:**
+
+1. **Địa Long 18🔮, sống 7 lượt** (trước 15🔮/8): di chuyển tối đa 3 ô
+   thẳng hoặc chéo, XUYÊN qua mọi quân cờ, ăn quân bằng đáp xuống ô đích
+   như thần thú thường; không băng qua sông/nước dâng, không vào hang
+   chính, ô trung gian cũng phải là đất.
+2. **Đào hang đích toàn bàn:** mỗi lượt Địa Long được chọn đào cặp hang
+   mới (miệng vào tại ô nó đứng, miệng đích ở bất kỳ ô đất nào trừ bẫy,
+   hang chính và sông/nước dâng) hoặc giữ cặp cũ để làm việc khác. Cặp
+   hang tồn tại tới khi đào cặp mới hoặc Địa Long rời bàn.
+3. **Chờ một lượt rồi chui:** quân thường/quân biến hình (kể cả kiệt sức)
+   đi vào miệng hang thì đứng chờ tại miệng, bị ăn được như thường; lượt
+   sau của chủ quân chọn chui sang miệng kia (hết lượt quân đó) hoặc đi
+   bình thường. Hai chiều đối xứng, địch chui nhờ được, Địa Long tự chui
+   theo cùng luật chờ. Quân địch chặn miệng đích cấp hiệu dụng cao hơn
+   thì không chui qua được; bằng/thấp hơn thì chui sang ăn luôn quân
+   chặn. Thần thú/bảo vệ tuyệt đối/quân nhà chặn cứng. Nước dâng phủ
+   miệng hang thì tạm không chui được.
+4. **Ma Mút Băng sống 6 → 8 lượt**, giá giữ 15🔮.
+5. Bot định giá lại Địa Long theo giá/sống mới, chấm hạ tầng hang theo
+   độ dài cặp + quân đang chờ, cắt tỉa đào hang đích toàn bàn giữ top
+   ứng viên gần hang địch/đồng minh mạnh trong ngân sách nghĩ.
+
+Kiểm chứng: 501 test xanh (22 test mới v0.10.9 cho toàn bộ luật Địa Long
+mới + Ma Mút sống 8 + UI chờ/chui); tự chơi Khó vs Vừa 12 ván Beastmorph
+không crash — Địa Long được gọi 5 lần, đào hang 9 lần, Ma Mút gọi 11 lần,
+thời gian nghĩ Khó tối đa 353ms ở ngân sách rút 300ms; trình duyệt thật
+desktop 1366×600 + mobile chụp đào đích xa/quân chờ/chui ăn quân chặn;
+Worker deploy lại (engine đổi) + E2E online production PASS.
+
 ## [0.10.8] — 2026-12-15
 
 **Bot đánh giá thế cờ tốt hơn: biết tích linh khí gọi thần thú lớn, thủ

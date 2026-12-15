@@ -450,11 +450,17 @@ describe('Đế Giang — bị động nuốt chửng', () => {
         burrows: [{ legendId: worm.id, side: 'o', a: { c: 4, r: 2 }, b: { c: 4, r: 8 } }],
       },
     );
-    const after3 = applyAction(s3, {
+    // v0.10.9: vào miệng hang đứng chờ trước, lượt Đỏ sau mới chui sang.
+    const waited3 = applyAction(s3, {
       type: 'move',
       from: { c: 4, r: 1 },
       to: { c: 4, r: 2 },
     });
+    expect(findPiece(waited3, 'meo', 'o')).toBeDefined();
+    const after3 = applyAction(
+      { ...waited3, turn: 'o' },
+      { type: 'burrow', from: { c: 4, r: 2 }, to: { c: 4, r: 8 } },
+    );
     expect(findPiece(after3, 'meo', 'o')).toBeUndefined(); // chui ra (4,8) kề Đế Giang
   });
 

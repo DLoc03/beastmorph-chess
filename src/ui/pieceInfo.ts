@@ -77,9 +77,10 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
     'Bạn có dám triệu hồi một sinh vật mà đến bạn cũng không thể thao túng chứ?',
   ],
   'dia-long': [
-    'Di chuyển: bò 1 ô theo 8 hướng trên đất, không xuống sông, không vào hang; ăn quân như thần thú thường.',
-    'ĐÀO HANG (kỹ năng, tốn lượt, đào lại được): tạo MỘT cặp miệng hang — miệng A tại ô Địa Long đang đứng, miệng B ở ô đất trống bất kỳ trong bán kính 5 ô (không đặt lên hang hai phe; đặt được lên ô bẫy/rừng). Đào cặp mới thì cặp cũ sập; Địa Long chết hoặc hết hạn thì hang sập theo.',
-    'LUẬT CHUI HANG: quân thường và quân biến hình kết thúc nước đi trên miệng hang thì chui ra miệng kia NGAY và kết thúc nước đi (kể cả nước ăn quân đáp lên miệng hang, kể cả trượt Xe/Pháo vào miệng hang); không ăn quân khi chui ra; miệng ra đang có quân đứng thì không chui được. Thần thú không chui lọt, trừ chính Địa Long. CẢ HAI PHE đều chui được — đường hầm là hạ tầng hai lưỡi! Miệng hang bị nước dâng của Thương Long phủ thì tạm không dùng được.',
+    'Di chuyển: tối đa 3 ô thẳng hoặc chéo (8 hướng), XUYÊN qua mọi quân cờ, ăn quân bằng đáp xuống ô đích như thần thú thường. Không băng qua ô sông/nước dâng (sông bất khả xâm phạm), không vào hang chính; các ô trung gian trên đường đi cũng phải là đất.',
+    'ĐÀO HANG (kỹ năng, tốn lượt của Địa Long): mỗi lượt nó ĐƯỢC CHỌN đào cặp hang mới hoặc giữ cặp cũ để làm việc khác. Miệng vào tại ô Địa Long đang đứng; miệng đích ở BẤT KỲ ô đất nào trên bàn, trừ ô bẫy, hang chính và sông/nước dâng. Đào cặp mới thì cặp cũ sập; Địa Long chết hoặc hết hạn thì hang sập theo — quân đang chờ ở nguyên ô và mất trạng thái chờ.',
+    'LUẬT CHUI HANG: quân thường và quân biến hình (kể cả đang kiệt sức) đi vào một miệng hang thì ĐỨNG CHỜ tại miệng đó, lượt kết thúc và quân chờ BỊ ĂN ĐƯỢC như thường. Lượt sau của chủ quân, quân chờ ĐƯỢC CHỌN chui sang miệng kia (hết lượt quân đó) hoặc đi bình thường từ miệng vào. Hai chiều đối xứng — miệng đích cũng là miệng vào cho chiều ngược. CẢ HAI PHE đều chui được, địch chui nhờ được — đường hầm là hạ tầng hai lưỡi! Thần thú khác không chui lọt; chính Địa Long chui theo cùng luật chờ (đào xong nó chờ tại miệng vào).',
+    'CHẶN MIỆNG ĐÍCH: quân địch đứng tại miệng đích cấp hiệu dụng CAO HƠN quân chờ thì không chui qua được; bằng hoặc thấp hơn thì chui sang và ĂN luôn quân chặn (so cấp hiệu dụng tại ô đích, rừng +1 tính; quân chờ vào hang bằng biến hình dùng cấp gốc của loài). Thần thú đứng chặn, quân địch được bảo vệ tuyệt đối chặn, hoặc quân đồng minh đứng miệng đích đều không chui qua được. Miệng hang bị nước dâng của Thương Long phủ thì tạm không dùng được.',
   ],
 };
 
@@ -150,7 +151,7 @@ export const LEGEND_NOTES: string[] = [
   'Thần thú ăn quân thường bất kể cấp, và ăn lẫn nhau bằng cách đáp lên ô đối thủ. Hệ của thần thú chỉ là nhãn hiển thị — sức mạnh nằm ở năng lực riêng của từng loài.',
   'Thần thú không vào hang; bước vào bẫy của địch thì bị trói 1 lượt (không đi, không dùng kỹ năng). Lượt tồn tại chỉ trừ vào cuối mỗi lượt của chủ, không trừ khi ăn.',
   'Ngoại lệ ăn quân: Chim Lạc Việt không ăn được quân nào (chỉ bay đáp ô trống); Ngưu Lộc không di chuyển nên cũng không ăn quân.',
-  'Miệng hang của Địa Long là hạ tầng dùng chung: cả hai phe đều chui được, kể cả quân biến hình — hãy canh miệng hang phía nhà mình!',
+  'Miệng hang của Địa Long là hạ tầng dùng chung hai chiều: cả hai phe đều chui được (địch chui nhờ), kể cả quân biến hình — quân vào miệng hang phải chờ một lượt và bị ăn được khi chờ, nên hãy canh miệng hang phía nhà mình và chặn miệng đích bằng quân cấp cao hơn!',
 ];
 
 export interface CaptureEntry {

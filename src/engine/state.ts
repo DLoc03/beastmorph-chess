@@ -140,12 +140,14 @@ export interface LegendForest {
 }
 
 /**
- * CẶP MIỆNG HANG của Địa Long (v0.9.0): miệng A là ô Địa Long đứng khi đào,
- * miệng B là ô đất trống nó chọn trong bán kính burrow.radius. Hai miệng cố
- * định một khi đã đào (Địa Long đi khỏi miệng A thì miệng vẫn ở đó). Hang
- * tồn tại theo mạng của Địa Long: nó rời bàn hoặc đào cặp mới thì cặp cũ
- * sập. CẢ HAI PHE đều chui được (Nguyen chốt 2026-12-09) — `side` chỉ ghi
- * chủ hang để hiển thị/nhận diện, không giới hạn người dùng.
+ * CẶP MIỆNG HANG của Địa Long (v0.9.0; thiết kế lại v0.10.9): miệng A là ô
+ * Địa Long đứng khi đào, miệng B là ô đất bất kỳ trên bàn nó chọn (trừ
+ * bẫy/hang chính/sông/nước dâng). Hai miệng cố định một khi đã đào (Địa
+ * Long đi khỏi miệng A thì miệng vẫn ở đó) và ĐỐI XỨNG hai chiều: miệng
+ * nào cũng là miệng vào cho chiều ngược. Hang tồn tại theo mạng của Địa
+ * Long: nó rời bàn hoặc đào cặp mới thì cặp cũ sập. CẢ HAI PHE đều chui
+ * được (Nguyen chốt 2026-12-09, địch chui nhờ) — `side` chỉ ghi chủ hang
+ * để hiển thị/nhận diện, không giới hạn người dùng.
  */
 export type ChaosFace = 'heads' | 'tails';
 export type ChaosEffect =
@@ -278,6 +280,30 @@ export interface BurrowState {
   b: Pos;
 }
 
+/**
+ * QUÂN ĐANG CHỜ CHUI HANG (v0.10.9): quân thường/quân biến hình (kể cả
+ * kiệt sức) hoặc chính Địa Long kết thúc nước đi trên một miệng hang thì
+ * đứng chờ tại miệng đó — lượt kết thúc, quân chờ BỊ ĂN ĐƯỢC như thường.
+ * Lượt sau của chủ quân, quân chờ được chọn hành động 'burrow' chui sang
+ * miệng kia (ăn luôn quân địch chặn cấp hiệu dụng bằng/thấp hơn) hoặc đi
+ * bình thường từ miệng vào. Trạng thái chờ giữ tới khi quân hành động/rời
+ * ô/bị ăn, hoặc cặp hang bị đào thay/sập (khi đó quân ở nguyên ô, mất
+ * trạng thái chờ). `transformed` ghi quân vào hang bằng nước biến hình —
+ * khi so cấp với quân chặn, quân chờ biến hình dùng cấp GỐC của loài.
+ */
+export interface BurrowWaiting {
+  /** Id quân đang chờ tại miệng vào. */
+  pieceId: string;
+  /** Id con Địa Long chủ cặp hang. */
+  legendId: string;
+  /** Miệng vào — ô quân đang đứng chờ. */
+  entry: Pos;
+  /** Miệng đích — ô quân sẽ chui sang. */
+  exit: Pos;
+  /** Vào hang bằng nước biến hình (so cấp theo cấp gốc loài). */
+  transformed?: boolean;
+}
+
 export interface GameState {
   mode: GameMode;
   turn: Side;
@@ -381,6 +407,12 @@ export interface GameState {
    * dùng `?? []`.
    */
   burrows: readonly BurrowState[];
+  /**
+   * v0.10.9 — các quân ĐANG CHỜ tại miệng hang (xem BurrowWaiting).
+   * State nạp từ snapshot cũ có thể thiếu trường này — mọi nơi đọc đều
+   * dùng `?? []`.
+   */
+  burrowWaiting: readonly BurrowWaiting[];
   /** v0.10.0: trạng thái RNG mulberry32 (uint32) nằm trong state để online server-authoritative + test tất định. */
   rngState: number;
   /** v0.10.0: sự kiện Hỗn Mang của hành động tốn lượt gần nhất. */
@@ -513,8 +545,23 @@ export interface PassAction {
 }
 
 /**
+ * CHUI HANG (v0.10.9): quân đang chờ tại miệng vào `from` chui sang miệng
+ * đích `to` của cặp hang Địa Long — tốn trọn lượt của quân đó. Chỉ hợp lệ
+ * khi quân đang trong burrowWaiting, không bị đứng im, hai miệng không bị
+ * nước dâng phủ và miệng đích không bị chặn cứng (quân nhà / thần thú /
+ * bảo vệ tuyệt đối / quân địch cấp hiệu dụng cao hơn quân chờ). Quân địch
+ * chặn cấp bằng/thấp hơn bị ăn luôn khi chui sang.
+ */
+export interface BurrowAction {
+  type: 'burrow';
+  from: Pos;
+  to: Pos;
+}
+
+/**
  * Union hành động của engine. GĐ1 có 'move'; GĐ2 thêm 'transform';
- * GĐ3 thêm 'summon' | 'sacrifice' | 'skill' | 'convert'; v0.3 thêm 'pass'.
+ * GĐ3 thêm 'summon' | 'sacrifice' | 'skill' | 'convert'; v0.3 thêm 'pass';
+ * v0.10.9 thêm 'burrow' (chui hang sau một lượt chờ).
  */
 export type Action =
   | MoveAction
@@ -522,6 +569,7 @@ export type Action =
   | SummonAction
   | SacrificeAction
   | SkillAction
+  | BurrowAction
   | ConvertAction
   | PassAction;
 
@@ -632,6 +680,7 @@ export function createInitialState(
     forestOrigins,
     legendForests: [],
     burrows: [],
+    burrowWaiting: [],
     rngState: seed >>> 0,
     chaosEvents: [],
     legendEvents: [],
