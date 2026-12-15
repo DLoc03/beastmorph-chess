@@ -41,6 +41,7 @@ import {
   type ChaosEvent,
   type GameMode,
   type GameState,
+  type LegendEvent,
   type MoveAction,
   type PieceState,
   type Pos,
@@ -64,7 +65,13 @@ import { ancientLegendSlugs, elementName, pieceName, rules } from './rules';
 import { createSummonFx } from './summonfx';
 import { createCustomAudio } from './audio';
 import { createBook, type BookModal } from './book';
-import { chaosEventLogText, chaosEventsNotice } from './chaosNotice';
+import {
+  chaosEventLogText,
+  chaosEventsNotice,
+  chaosPreparationNotice,
+  type ChaosNoticeContent,
+  type ChaosPreparationContent,
+} from './chaosNotice';
 
 const SIDE_LABEL: Record<Side, string> = { m: 'Xanh', o: 'Đỏ' };
 const LEVEL_LABEL: Record<BotLevelKey, string> = { de: 'Dễ', vua: 'Vừa', kho: 'Khó' };
@@ -189,9 +196,17 @@ export function createGame(view: BoardView): GameController {
   const tfbEl = $('tfbanner');
   const tfbText = $('tfbText');
   const chaosNoticeEl = $('chaosNotice');
+  const chaosKickerEl = $('chaosKicker');
   const chaosTitleEl = $('chaosTitle');
   const chaosBodyEl = $('chaosBody');
   const chaosCloseBtn = $('chaosClose') as HTMLButtonElement | null;
+  const chaosStageEl = $('chaosStage');
+  const chaosStageKickerEl = $('chaosStageKicker');
+  const chaosStageTitleEl = $('chaosStageTitle');
+  const chaosStageBodyEl = $('chaosStageBody');
+  const chaosStageDetailEl = $('chaosStageDetail');
+  const chaosStageNextBtn = $('chaosStageNext') as HTMLButtonElement | null;
+  const chaosStageSkipBtn = $('chaosStageSkip') as HTMLButtonElement | null;
 
   const soundOn = (): boolean =>
     !sndBtn || sndBtn.getAttribute('aria-pressed') === 'true';
@@ -270,16 +285,14 @@ export function createGame(view: BoardView): GameController {
       chaosNoticeEl.classList.remove('show');
     }
     view.clearChaosHighlights();
+    view.clearChaosExecution();
     document
       .querySelectorAll('.erow.chaos-resource-flash')
       .forEach((el) => el.classList.remove('chaos-resource-flash'));
   }
   chaosCloseBtn?.addEventListener('click', hideChaosNotice);
 
-  function showChaosNotice(events: readonly ChaosEvent[]): void {
-    const notice = chaosEventsNotice(events);
-    if (!notice) return;
-    view.showChaosHighlights(notice.highlights);
+  function flashChaosResources(notice: ChaosNoticeContent): void {
     document
       .querySelectorAll('.erow.chaos-resource-flash')
       .forEach((el) => el.classList.remove('chaos-resource-flash'));
@@ -288,7 +301,29 @@ export function createGame(view: BoardView): GameController {
         .querySelector(`[data-resource="${resource.kind}-${resource.side}"]`)
         ?.classList.add('chaos-resource-flash');
     }
+  }
+
+  interface EventNoticeContent {
+    kicker: string;
+    title: string;
+    lines: string[];
+    highlights: ChaosNoticeContent['highlights'];
+    resources?: ChaosNoticeContent['resources'];
+    durationMs: number;
+  }
+
+  function showEventNotice(notice: EventNoticeContent): void {
+    view.showChaosHighlights(notice.highlights);
+    if (notice.resources) {
+      flashChaosResources({
+        title: notice.title,
+        lines: notice.lines,
+        highlights: notice.highlights,
+        resources: notice.resources,
+      });
+    }
     if (!chaosNoticeEl || !chaosTitleEl || !chaosBodyEl) return;
+    if (chaosKickerEl) chaosKickerEl.textContent = notice.kicker;
     chaosTitleEl.textContent = notice.title;
     chaosBodyEl.replaceChildren(
       ...notice.lines.map((line) => {
@@ -303,15 +338,319 @@ export function createGame(view: BoardView): GameController {
     void (chaosNoticeEl as HTMLElement).offsetWidth;
     chaosNoticeEl.classList.add('show');
     if (chaosNoticeTimer) clearTimeout(chaosNoticeTimer);
-    // 10 giây: đủ đọc vài dòng hậu quả; người chơi đóng sớm bằng nút ×.
-    chaosNoticeTimer = setTimeout(hideChaosNotice, 10000);
+    chaosNoticeTimer = setTimeout(hideChaosNotice, notice.durationMs);
+  }
+
+  function legendEventText(ev: LegendEvent, text: string): string {
+    return text.replaceAll('{branch}', branchLabelForView(ev.branch));
+  }
+
+  function legendEventsNotice(
+    events: readonly LegendEvent[],
+  ): EventNoticeContent | null {
+    if (events.length === 0) return null;
+    const hasTail = events.some(
+      (e) => e.kind === 'tail-escape' || e.kind === 'tail-death',
+    );
+    return {
+      kicker: 'THẦN THÚ VỪA THỰC THI KHẢ NĂNG',
+      title:
+        events.length === 1
+          ? legendEventText(events[0]!, events[0]!.title)
+          : 'CÁC HẬU QUẢ THẦN THÚ VỪA XẢY RA',
+      lines:
+        events.length === 1
+          ? events[0]!.lines.map((line) => legendEventText(events[0]!, line))
+          : events.flatMap((ev) => [
+              legendEventText(ev, ev.title),
+              ...ev.lines.map((line) => legendEventText(ev, line)),
+            ]),
+      highlights: events.flatMap((ev) => [...ev.highlights]),
+      durationMs: hasTail || events.length > 1 ? 8500 : 6000,
+    };
+  }
+
+  function showChaosNotice(
+    events: readonly ChaosEvent[],
+    isStage3 = false,
+    legendEvents: readonly LegendEvent[] = [],
+  ): void {
+    const notice = chaosEventsNotice(events);
+    const legendNotice = legendEventsNotice(legendEvents);
+    if (!notice) {
+      if (legendNotice) showEventNotice(legendNotice);
+      return;
+    }
+    showEventNotice({
+      kicker: isStage3
+        ? 'GIAI ĐOẠN 3/3 · HẬU QUẢ'
+        : 'ĐẾ GIANG VỪA TÁC ĐỘNG LÊN BÀN CỜ',
+      title: notice.title,
+      lines: [
+        ...notice.lines,
+        ...(legendNotice
+          ? legendEvents.flatMap((ev) => [
+              legendEventText(ev, ev.title),
+              ...ev.lines.map((line) => legendEventText(ev, line)),
+            ])
+          : []),
+      ],
+      highlights: [
+        ...notice.highlights,
+        ...(legendNotice?.highlights ?? []),
+      ],
+      resources: notice.resources,
+      durationMs: 10000,
+    });
+  }
+
+  // ——— v0.10.5: Đế Giang trình diễn 3 giai đoạn ———
+  // 1) Dialog giữa màn hình công bố mặt/hiệu ứng sắp xảy ra.
+  // 2) Dialog thu gọn xuống đáy, hiệu ứng diễn ra trực quan trên bàn
+  //    TRƯỚC khi state mới được đồng bộ (quân bị hại tan, quân bị ném bay,
+  //    quân hồi sinh hiện lên, thanh tài nguyên đổi).
+  // 3) Thẻ hậu quả chi tiết như v0.10.2.
+  // Dữ kiện Đế Giang lấy từ ChaosEvent; sự kiện thần thú kèm theo lấy từ
+  // LegendEvent mới của cùng hành động.
+  type ChaosStageAction = 'next' | 'skip' | 'timeout' | 'cancel';
+  let chaosStageGen = 0;
+  let chaosStageWaiter: ((action: ChaosStageAction) => void) | null = null;
+  let chaosStageTimer: ReturnType<typeof setTimeout> | null = null;
+  let chaosPendingOnline = false;
+  let chaosSkipNextOnline = false;
+
+  function chaosReducedMotion(): boolean {
+    try {
+      return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch {
+      return false;
+    }
+  }
+
+  function settleChaosStage(action: ChaosStageAction): void {
+    if (chaosStageTimer) clearTimeout(chaosStageTimer);
+    chaosStageTimer = null;
+    const waiter = chaosStageWaiter;
+    chaosStageWaiter = null;
+    waiter?.(action);
+  }
+
+  function waitChaosStage(
+    ms: number,
+    gen: number,
+  ): Promise<ChaosStageAction> {
+    if (gen !== chaosStageGen) return Promise.resolve('cancel');
+    return new Promise((resolve) => {
+      chaosStageWaiter = (action) => {
+        resolve(gen === chaosStageGen ? action : 'cancel');
+      };
+      chaosStageTimer = setTimeout(() => settleChaosStage('timeout'), ms);
+    });
+  }
+
+  function renderChaosStageSteps(stage: 1 | 2 | 3): void {
+    chaosStageEl
+      ?.querySelectorAll<HTMLElement>('[data-chaos-step]')
+      .forEach((el) => {
+        const n = Number(el.dataset.chaosStep);
+        el.classList.toggle('on', n === stage);
+        el.classList.toggle('done', n < stage);
+      });
+  }
+
+  function showChaosStage(
+    stage: 1 | 2,
+    prep: ChaosPreparationContent,
+  ): void {
+    if (!chaosStageEl) return;
+    chaosStageEl.hidden = false;
+    chaosStageEl.classList.toggle('executing', stage === 2);
+    if (chaosStageKickerEl) {
+      chaosStageKickerEl.textContent =
+        stage === 1
+          ? 'GIAI ĐOẠN 1/3 · CHUẨN BỊ'
+          : 'GIAI ĐOẠN 2/3 · ĐANG THỰC HIỆN';
+    }
+    if (chaosStageTitleEl) {
+      chaosStageTitleEl.textContent =
+        stage === 1 ? prep.title : `ĐANG THỰC HIỆN · ${prep.effectLabel.toUpperCase()}`;
+    }
+    if (chaosStageBodyEl) chaosStageBodyEl.textContent = prep.line;
+    if (chaosStageDetailEl) chaosStageDetailEl.textContent = prep.detail;
+    if (chaosStageNextBtn) {
+      chaosStageNextBtn.disabled = false;
+      chaosStageNextBtn.textContent =
+        stage === 1 ? 'Thực hiện ngay' : 'Xem hậu quả';
+    }
+    if (chaosStageSkipBtn) chaosStageSkipBtn.disabled = false;
+    renderChaosStageSteps(stage);
+  }
+
+  function showChaosPendingOnline(): void {
+    chaosPendingOnline = true;
+    chaosSkipNextOnline = false;
+    if (!chaosStageEl) return;
+    chaosStageEl.hidden = false;
+    chaosStageEl.classList.remove('executing');
+    if (chaosStageKickerEl) {
+      chaosStageKickerEl.textContent = 'GIAI ĐOẠN 1/3 · CHUẨN BỊ';
+    }
+    if (chaosStageTitleEl) {
+      chaosStageTitleEl.textContent = 'ĐẾ GIANG CHUẨN BỊ PHÂN GIẢI';
+    }
+    if (chaosStageBodyEl) {
+      chaosStageBodyEl.textContent =
+        'Hỗn mang đang chuyển động — đang chờ máy chủ xác nhận mặt và hiệu ứng…';
+    }
+    if (chaosStageDetailEl) {
+      chaosStageDetailEl.textContent =
+        'Ngay khi máy chủ xác nhận, game sẽ công bố Đế Giang sắp làm gì rồi mới thực hiện trên bàn.';
+    }
+    if (chaosStageNextBtn) {
+      chaosStageNextBtn.disabled = true;
+      chaosStageNextBtn.textContent = 'Đang chờ xác nhận…';
+    }
+    if (chaosStageSkipBtn) chaosStageSkipBtn.disabled = false;
+    renderChaosStageSteps(1);
+  }
+
+  function hideChaosStage(): void {
+    if (chaosStageEl) {
+      chaosStageEl.hidden = true;
+      chaosStageEl.classList.remove('executing');
+    }
+  }
+
+  function cancelChaosStage(): void {
+    chaosStageGen += 1;
+    chaosPendingOnline = false;
+    chaosSkipNextOnline = false;
+    settleChaosStage('cancel');
+    hideChaosStage();
+    view.clearChaosExecution();
+  }
+
+  chaosStageNextBtn?.addEventListener('click', () => {
+    if (chaosPendingOnline) return;
+    settleChaosStage('next');
+  });
+  chaosStageSkipBtn?.addEventListener('click', () => {
+    if (chaosPendingOnline) {
+      // Online: hành động đã gửi, không hủy được; ghi nhớ để snapshot tới
+      // thì nhảy thẳng tới thẻ hậu quả.
+      chaosSkipNextOnline = true;
+      chaosPendingOnline = false;
+      hideChaosStage();
+      return;
+    }
+    settleChaosStage('skip');
+  });
+
+  /**
+   * Trình diễn một lần phân giải Đế Giang. `syncAftermath` là điểm duy nhất
+   * đồng bộ state mới + nhật ký + HUD, được gọi ở khoảnh khắc va chạm của
+   * giai đoạn 2 (hoặc ngay khi người chơi bỏ qua). Trả false nếu bị hủy bởi
+   * ván mới/nạp state/reconnect — nơi gọi không được chạy tiếp lượt cũ.
+   */
+  async function presentChaosSequence(
+    fresh: readonly ChaosEvent[],
+    syncAftermath: () => void,
+    legendEvents: readonly LegendEvent[] = [],
+  ): Promise<boolean> {
+    const flip = fresh.find((e) => e.kind === 'flip');
+    if (!flip) {
+      syncAftermath();
+      showChaosNotice(fresh, false, legendEvents);
+      return true;
+    }
+    const prep = chaosPreparationNotice(flip);
+    const notice = chaosEventsNotice(fresh);
+    if (!prep || !notice) {
+      syncAftermath();
+      showChaosNotice(fresh, true, legendEvents);
+      return true;
+    }
+
+    const gen = ++chaosStageGen;
+    const reduced = chaosReducedMotion();
+    let skipAll = chaosSkipNextOnline;
+    chaosSkipNextOnline = false;
+    chaosPendingOnline = false;
+    hideChaosNotice();
+
+    if (!skipAll) {
+      showChaosStage(1, prep);
+      audio.play('summon');
+      const action = await waitChaosStage(reduced ? 750 : 1550, gen);
+      if (action === 'cancel' || gen !== chaosStageGen) return false;
+      skipAll = action === 'skip';
+    }
+
+    if (!skipAll) {
+      showChaosStage(2, prep);
+      view.markChaosExecution(notice.highlights);
+      flashChaosResources(notice);
+      const charge = await waitChaosStage(reduced ? 260 : 540, gen);
+      if (charge === 'cancel' || gen !== chaosStageGen) return false;
+      skipAll = charge === 'skip';
+    }
+
+    if (!skipAll) {
+      const thrown =
+        flip.kind === 'flip' ? flip.detail.thrown : undefined;
+      if (thrown) {
+        audio.play('capture');
+        const thrownWait = waitChaosStage(reduced ? 300 : 780, gen);
+        const thrownAction = await Promise.race([
+          view
+            .animateChaosThrow(thrown.from, thrown.to, thrown.died)
+            .then(() => 'timeout' as ChaosStageAction),
+          thrownWait,
+        ]);
+        // Nếu animation kết thúc trước timer, gỡ waiter để nút bấm ở nhịp
+        // sau không resolve nhầm promise đã qua.
+        if (chaosStageTimer) clearTimeout(chaosStageTimer);
+        chaosStageTimer = null;
+        chaosStageWaiter = null;
+        if (thrownAction === 'cancel' || gen !== chaosStageGen) return false;
+        skipAll = thrownAction === 'skip';
+        view.impactChaosExecution(notice.highlights);
+      } else {
+        view.impactChaosExecution(notice.highlights);
+        audio.play(
+          notice.highlights.some((h) => h.kind === 'harm')
+            ? 'capture'
+            : 'transformation',
+        );
+        const impact = await waitChaosStage(reduced ? 300 : 740, gen);
+        if (impact === 'cancel' || gen !== chaosStageGen) return false;
+        skipAll = impact === 'skip';
+      }
+    }
+
+    if (gen !== chaosStageGen) return false;
+    syncAftermath();
+    view.clearChaosExecution();
+    const arrivals = notice.highlights
+      .filter((h) => h.kind === 'benefit')
+      .map((h) => ({ c: h.c, r: h.r }));
+    if (arrivals.length > 0) view.flashChaosArrivals(arrivals);
+
+    if (!skipAll) {
+      const settle = await waitChaosStage(reduced ? 180 : 430, gen);
+      if (settle === 'cancel' || gen !== chaosStageGen) return false;
+    }
+
+    hideChaosStage();
+    showChaosNotice(fresh, true, legendEvents);
+    return true;
   }
 
   // ——— Cẩm nang (v0.2): tạo lười ở lần mở đầu tiên ———
   let book: BookModal | null = null;
   function openBook(): void {
     book ??= createBook();
-    book.open('legend');
+    book.open('overview');
   }
 
   // Dựng sẵn các vạch của 2 thanh năng lượng (số vạch = energy.max trong rules.json;
@@ -353,11 +692,22 @@ export function createGame(view: BoardView): GameController {
   /** Chế độ chọn đích đang mở (triệu hồi / kỹ năng cần chọn ô): ô → hành động hoặc bước tiếp. */
   let targeting: { map: Map<string, Action | (() => void)> } | null = null;
   /**
-   * v0.8.0: dòng hướng dẫn riêng của bước chọn đích đang mở (chọn tâm rừng
-   * Ngưu Lộc / chọn quân + ô đích dịch chuyển Chim Lạc Việt); null = dùng
-   * câu mặc định. Dọn cùng targeting ở cancelTargeting/resetInteraction.
+   * v0.10.5: chỉ dẫn từng bước thống nhất cho mọi kỹ năng nhiều bước.
+   * `step/total` hiện thành huy hiệu "Bước x/y"; `title` là việc phải làm
+   * NGAY BÂY GIỜ; `detail` là điều kiện/hậu quả cần biết trước khi bấm.
+   * Dọn cùng targeting ở cancelTargeting/resetInteraction.
    */
-  let targetingHint: string | null = null;
+  interface StepGuide {
+    step: number;
+    total: number;
+    title: string;
+    detail: string;
+  }
+  let targetingGuide: StepGuide | null = null;
+
+  function guideText(guide: StepGuide): string {
+    return `Bước ${guide.step}/${guide.total} — ${guide.title}. ${guide.detail}`;
+  }
   /**
    * v0.8.0: các listener rê chuột xem trước rừng 3×3 đang gắn lên ô tâm
    * rừng ứng viên — gỡ sạch khi hủy/hoàn tất bước chọn tâm rừng.
@@ -558,7 +908,7 @@ export function createGame(view: BoardView): GameController {
         ? 'Biến hình chỉ có ở chế độ Beastmorph'
         : state.energy[state.turn] < MIN_TF_COST
           ? `Cần ít nhất ⚡${MIN_TF_COST} để biến hình`
-          : 'Biến hình: đi 1 nước theo cách của hình đã chọn (⚡ về 0 sau khi dùng)';
+          : 'Bước 1/3 — Bấm Biến hình, rồi chọn hình và ô đích (⚡ về 0 sau khi dùng)';
   }
 
   // ——— Nút ⓘ Thông tin ngoài bàn (v0.10.0, mọi khổ màn) ———
@@ -754,7 +1104,8 @@ export function createGame(view: BoardView): GameController {
         });
       } else {
         slot.classList.add('avail');
-        st.textContent = 'khả dụng';
+        st.textContent = 'bấm để triệu hồi';
+        slot.title = `Bước 1 — Bấm để bắt đầu triệu hồi ${def.name}; game sẽ chỉ dẫn từng bước tiếp theo.`;
         slot.disabled = !!state.winner || animating || botThinking;
         armLegendLongPress(slot, slug, side);
         slot.addEventListener('click', () => {
@@ -776,10 +1127,13 @@ export function createGame(view: BoardView): GameController {
       summonbar.hidden = true;
       return;
     }
-    const head = document.createElement('span');
-    head.className = 'sk-hint';
-    head.textContent = 'Phượng hoàng: hồi sinh kèm quân nào?';
-    summonbar.appendChild(head);
+    appendStepGuide(summonbar, {
+      step: 1,
+      total: 3,
+      title: 'Chọn quân thường đã mất để Phượng Hoàng hồi sinh kèm',
+      detail:
+        'Sau đó bạn sẽ chọn tế đàn cho Phượng Hoàng rồi chọn nơi đặt quân cờ hồi sinh. Chọn Không hồi sinh nếu chỉ muốn triệu hồi Phượng Hoàng.',
+    });
     const lost = [...new Set(state.lostPieces[state.turn])];
     for (const slug of lost) {
       const b = document.createElement('button');
@@ -809,7 +1163,7 @@ export function createGame(view: BoardView): GameController {
 
   function cancelSummonFlow(): void {
     summonFlow = null;
-    targetingHint = null;
+    targetingGuide = null;
     clearForestPreviewListeners();
     if (summonbar) summonbar.hidden = true;
     if (targeting) {
@@ -832,6 +1186,13 @@ export function createGame(view: BoardView): GameController {
         (slug === null ? !a.revive : a.revive?.species === slug),
     );
     if (slug === null) {
+      targetingGuide = {
+        step: 2,
+        total: 2,
+        title: 'Chọn tế đàn cho Phượng Hoàng xuất hiện',
+        detail:
+          'Bạn đã chọn không hồi sinh. Bấm một ô tế đàn sáng vàng của phe mình; triệu hồi tốn lượt và trừ linh khí ngay.',
+      };
       startCellTargeting(actions);
       return;
     }
@@ -847,6 +1208,12 @@ export function createGame(view: BoardView): GameController {
       map.set(k, () => pickReviveCell(a.at));
     }
     targeting = { map };
+    targetingGuide = {
+      step: 2,
+      total: 3,
+      title: 'Chọn tế đàn cho Phượng Hoàng xuất hiện',
+      detail: `Bấm một ô tế đàn sáng vàng của phe mình. Sau đó bạn sẽ chọn nơi đặt ${pieceName(slug)} hồi sinh.`,
+    };
     view.highlightCells(cells, true);
     renderSkillbar();
   }
@@ -879,6 +1246,12 @@ export function createGame(view: BoardView): GameController {
         cells.push(cell);
       }
       targeting = { map };
+      targetingGuide = {
+        step: 3,
+        total: 3,
+        title: 'Chọn nơi đặt quân cờ hồi sinh',
+        detail: `Bấm ô sáng vàng để đặt ${pieceName(slug)}: chỉ ô trống ở nửa bàn của phe mình, không phải sông/nước dâng và không trùng ô Phượng Hoàng. Quân này được bảo vệ tuyệt đối khi Phượng còn trên bàn.`,
+      };
       view.highlightCells(cells, true);
       renderSkillbar();
       return;
@@ -898,6 +1271,12 @@ export function createGame(view: BoardView): GameController {
         } satisfies SummonAction);
       }
       targeting = { map };
+      targetingGuide = {
+        step: 3,
+        total: 3,
+        title: 'Chọn nơi đặt quân cờ hồi sinh',
+        detail: `Bấm ô sáng vàng để đặt ${pieceName(slug)}: chỉ ô trống ở nửa bàn của phe mình, không phải sông/nước dâng và không trùng ô Phượng Hoàng. Quân này được bảo vệ tuyệt đối khi Phượng còn trên bàn.`,
+      };
       view.highlightCells(cells, true);
       renderSkillbar();
       return;
@@ -971,6 +1350,153 @@ export function createGame(view: BoardView): GameController {
     view.clearFirePreview();
   }
 
+  /** v0.10.5: huy hiệu Bước x/y + câu chỉ dẫn, dùng chung mọi luồng kỹ năng. */
+  function appendStepGuide(parent: HTMLElement, guide: StepGuide): void {
+    const badge = document.createElement('span');
+    badge.className = 'sk-step';
+    badge.textContent = `Bước ${guide.step}/${guide.total}`;
+    const hint = document.createElement('span');
+    hint.className = 'sk-hint sk-guide';
+    hint.textContent = `${guide.title}. ${guide.detail}`;
+    parent.append(badge, hint);
+  }
+
+  /**
+   * v0.10.5: chỉ dẫn ngay khi chọn một thần thú — bước đầu tiên của kỹ năng
+   * chủ động, hoặc cách vận hành nếu kỹ năng là bị động/di chuyển.
+   */
+  function legendSelectionGuide(
+    p: PieceState,
+    skillNames: ReadonlySet<string>,
+  ): StepGuide {
+    switch (p.slug) {
+      case 'rua-co-dai':
+        return {
+          step: 1,
+          total: 1,
+          title: 'Rùa Cổ Đại tự bảo vệ đồng minh đứng kề',
+          detail:
+            'Nó không di chuyển và không có nút kỹ năng; giữ đồng minh trong 8 ô quanh nó để được bảo vệ tuyệt đối.',
+        };
+      case 'ma-mut-bang':
+        return skillNames.has('dong-bang-song')
+          ? {
+              step: 1,
+              total: 1,
+              title: 'Chọn nhánh sông để đóng băng',
+              detail:
+                'Bấm nút Trái/Phải theo góc nhìn của bạn; kỹ năng dùng 1 lần, quân trên nhánh sông đó bị tiêu diệt trừ quân được bảo vệ tuyệt đối, rồi hết lượt.',
+            }
+          : {
+              step: 1,
+              total: 1,
+              title: 'Đóng băng sông đã dùng — bấm ô sáng để di chuyển hoặc bắt quân',
+              detail: 'Kẻ địch đứng kề Ma Mút Băng vẫn bị đóng băng bởi hào quang của nó.',
+            };
+      case 'thuong-long':
+        return skillNames.has('dang-nuoc')
+          ? {
+              step: 1,
+              total: 1,
+              title: 'Bấm Dâng nước để dâng nhánh sông của Thương Long',
+              detail:
+                'Kỹ năng dùng 1 lần và hết lượt; hoặc bấm ô nước sáng để bơi/bắt quân. Nó chỉ di chuyển trong nước, nhưng có thể cắn quân địch ở ô đất kề ô nước cuối.',
+            }
+          : {
+              step: 1,
+              total: 1,
+              title: 'Bấm ô nước sáng để Thương Long bơi hoặc bắt quân',
+              detail:
+                'Nó trượt thẳng/chéo không giới hạn trong nước, không lên đất; có thể cắn quân địch ở ô đất kề ô nước cuối.',
+            };
+      case 'phuong-hoang':
+        return {
+          step: 1,
+          total: 1,
+          title: 'Bấm ô sáng để Phượng Hoàng bay hoặc bắt quân',
+          detail:
+            'Quân đã hồi sinh cùng nó được bảo vệ tuyệt đối cho tới khi Phượng Hoàng rời bàn.',
+        };
+      case 't-rex':
+        return {
+          step: 1,
+          total: 1,
+          title: 'Bấm quân địch trong ô sáng để T-Rex bắt quân',
+          detail:
+            'Sau mỗi lần bắt, nếu còn quân địch trong tầm trượt 2 ô, T-Rex được bắt tiếp ngay trong cùng lượt.',
+        };
+      case 'rong':
+        return skillNames.has('phun-lua')
+          ? {
+              step: 1,
+              total: 2,
+              title: 'Bấm Phun lửa để chọn kiểu lửa',
+              detail:
+                'Hoặc bấm ô sáng để Rồng bay/bắt quân. Phun lửa chỉ dùng 1 lần trong lần triệu hồi này.',
+            }
+          : {
+              step: 1,
+              total: 1,
+              title: 'Phun lửa đã dùng — bấm ô sáng để Rồng bay hoặc bắt quân',
+              detail: 'Rồng bay tối đa 3 ô theo hướng ngang/dọc.',
+            };
+      case 'nguu-loc':
+        return {
+          step: 1,
+          total: 1,
+          title: 'Ngưu Lộc đứng yên giữ rừng đã tạo',
+          detail:
+            'Đồng minh trong rừng của nó hoặc đứng kề nó được +1 cấp hiệu dụng; rừng tan khi Ngưu Lộc rời bàn.',
+        };
+      case 'chim-lac-viet':
+        return skillNames.has('dich-chuyen')
+          ? {
+              step: 1,
+              total: 3,
+              title: 'Bấm Dịch chuyển để bắt đầu chở một đồng minh',
+              detail:
+                'Sau đó bạn sẽ chọn quân được chở rồi chọn ô đích; dùng xong Chim Lạc Việt biến mất. Hoặc bấm ô sáng để nó bay, nhưng nó không bắt quân.',
+            }
+          : {
+              step: 1,
+              total: 1,
+              title: 'Bấm ô sáng để Chim Lạc Việt bay',
+              detail: 'Nó bay tối đa 3 ô mọi hướng và không bắt quân.',
+            };
+      case 'ho-ly':
+        return {
+          step: 1,
+          total: 2,
+          title: 'Bấm Hoán Đổi để chọn quân đổi chỗ',
+          detail:
+            'Hoặc bấm ô sáng để Hồ Ly di chuyển/bắt quân. Đuôi thế mạng tự kích hoạt khi nó sắp bị diệt, tối đa 3 lần.',
+        };
+      case 'dia-long':
+        return {
+          step: 1,
+          total: 2,
+          title: 'Bấm Đào hang để chọn miệng hang B',
+          detail:
+            'Miệng A là ô Địa Long đang đứng; hoặc bấm ô đất sáng để nó bò/bắt quân. Nó không xuống sông.',
+        };
+      case 'de-giang':
+        return {
+          step: 1,
+          total: 1,
+          title: 'Chọn tự phân giải hoặc lăn Đế Giang',
+          detail:
+            'Bấm Hỗn Mang tự phân giải để xem dialog chuẩn bị, hiệu ứng trên bàn rồi hậu quả; hoặc bấm ô kề để lăn và mất lần phân giải lượt này.',
+        };
+      default:
+        return {
+          step: 1,
+          total: 1,
+          title: 'Bấm ô sáng để di chuyển hoặc dùng nút kỹ năng',
+          detail: 'Đọc điều kiện ở từng bước trước khi xác nhận.',
+        };
+    }
+  }
+
   // ——— Thanh kỹ năng / hiến tế (v0.2: còn Phun lửa, Dâng nước, Đóng băng sông) ———
   function renderSkillbar(): void {
     if (!skillbar) return;
@@ -987,17 +1513,19 @@ export function createGame(view: BoardView): GameController {
       return;
     }
     if (targeting) {
-      const hint = document.createElement('span');
-      hint.className = 'sk-hint';
-      hint.textContent =
-        targetingHint ??
-        (summonFlow
-          ? 'Đang triệu hồi Phượng — bấm ô sáng vàng trên bàn, hoặc bấm Hủy.'
-          : 'Đang chọn đích — bấm ô sáng vàng trên bàn, hoặc bấm Hủy.');
+      appendStepGuide(
+        skillbar,
+        targetingGuide ?? {
+          step: 1,
+          total: 1,
+          title: 'Chọn một ô sáng vàng trên bàn',
+          detail: 'Chỉ các ô sáng mới hợp lệ ở bước này; bấm Hủy để thoát mà không mất lượt.',
+        },
+      );
       const cancel = document.createElement('button');
       cancel.textContent = 'Hủy';
       cancel.addEventListener('click', () => cancelTargeting());
-      skillbar.append(hint, cancel);
+      skillbar.appendChild(cancel);
       show();
       return;
     }
@@ -1006,17 +1534,20 @@ export function createGame(view: BoardView): GameController {
     const humanGateTurn =
       !!gate && !animating && (!online || mySide === state.turn);
     if (humanGateTurn && gate && (!p || p.id !== gate.id)) {
-      const hint = document.createElement('span');
-      hint.className = 'sk-hint';
-      hint.textContent =
-        'Lượt này thuộc về Đế Giang — tự phân giải, hoặc chọn Đế Giang rồi bấm ô kề để lăn (lăn thì mất lần phân giải).';
+      appendStepGuide(skillbar, {
+        step: 1,
+        total: 1,
+        title: 'Lượt này thuộc về Đế Giang — chọn tự phân giải hoặc lăn chính nó',
+        detail:
+          'Bấm nút để xem dialog chuẩn bị, hiệu ứng trên bàn rồi hậu quả; hoặc chọn Đế Giang rồi bấm ô kề để lăn và mất lần phân giải.',
+      });
       const b = document.createElement('button');
       b.dataset.skill = 'hon-mang';
       b.textContent = 'Hỗn Mang tự phân giải';
       b.addEventListener('click', () =>
         void doSkill({ type: 'skill', at: { c: gate.c, r: gate.r }, skill: 'hon-mang' }),
       );
-      skillbar.append(hint, b);
+      skillbar.appendChild(b);
       show();
       return;
     }
@@ -1052,6 +1583,17 @@ export function createGame(view: BoardView): GameController {
         list.push(a);
         bySkill.set(a.skill, list);
       }
+      const fireChoiceOpen =
+        p.slug === 'rong' &&
+        !!fireChoice &&
+        fireChoice.c === p.c &&
+        fireChoice.r === p.r;
+      if (!fireChoiceOpen) {
+        appendStepGuide(
+          skillbar,
+          legendSelectionGuide(p, new Set(bySkill.keys())),
+        );
+      }
       for (const [skill, list] of bySkill) {
         const label = SKILL_LABELS[skill] ?? skill;
         if (skill === 'dong-bang-song') {
@@ -1070,11 +1612,13 @@ export function createGame(view: BoardView): GameController {
           // lựa chọn còn lại bị KHÓA (chỉ 1 lần phun mỗi lần triệu hồi).
           // Thanh kỹ năng tuân quy ước đứng v0.5.2 (chặn chiều cao + cuộn
           // nội bộ ở #skillbar trong board.css).
-          const hint = document.createElement('span');
-          hint.className = 'sk-hint';
-          hint.textContent =
-            'Phun lửa — chọn 1 trong 3 lựa chọn (chỉ dùng được 1 lần; chọn lựa chọn này sẽ khóa các lựa chọn còn lại):';
-          skillbar.appendChild(hint);
+          appendStepGuide(skillbar, {
+            step: 2,
+            total: 2,
+            title: 'Chọn 1 trong 3 kiểu phun lửa',
+            detail:
+              'Rê chuột hoặc focus để xem trước vùng cháy; bấm là phun ngay, dùng 1 lần và khóa hai kiểu còn lại. Quân được bảo vệ tuyệt đối sống sót.',
+          });
           for (const a of list) {
             const b = document.createElement('button');
             b.dataset.skill = skill;
@@ -1141,10 +1685,6 @@ export function createGame(view: BoardView): GameController {
           b.textContent = label;
           b.addEventListener('click', () => void doSkill(list[0]!));
           skillbar.appendChild(b);
-          const hint = document.createElement('span');
-          hint.className = 'sk-hint';
-          hint.textContent = 'hoặc bấm ô kề để lăn — lăn thì mất lần phân giải lượt này';
-          skillbar.appendChild(hint);
         } else if (skill === 'dao-hang') {
           // v0.9.0: Địa Long — bấm nút mở luồng chọn ô miệng hang B
           // (miệng A là ô nó đang đứng; đào mới thì cặp cũ sập).
@@ -1165,12 +1705,37 @@ export function createGame(view: BoardView): GameController {
       show();
       return;
     }
+    if (tfForm) {
+      const tier = rules.transform.tiers[tfForm];
+      appendStepGuide(skillbar, {
+        step: 3,
+        total: 3,
+        title: `Chọn ô đích cho ${pieceName(p.slug)} biến hình thành ${tier?.name ?? tfForm}`,
+        detail:
+          'Chỉ bấm ô sáng vàng; ô đích phải cùng môi trường đất/nước, không vào hang địch và không bắt thần thú. Sau nước này ⚡ về 0 và quân kiệt sức lượt kế.',
+      });
+      const cancel = document.createElement('button');
+      cancel.textContent = 'Hủy biến hình';
+      cancel.addEventListener('click', () => {
+        cancelTransformMode();
+        renderSkillbar();
+      });
+      skillbar.appendChild(cancel);
+      show();
+      return;
+    }
     // Quân thường đang chọn đứng trên tế đàn mình → nút Hiến tế
     const sac = legalActions(state).find(
       (a) => a.type === 'sacrifice' && a.at.c === p.c && a.at.r === p.r,
     );
     if (sac) {
       const rank = rules.pieces[p.slug]?.rank ?? 0;
+      appendStepGuide(skillbar, {
+        step: 1,
+        total: 1,
+        title: `Quân đang đứng trên tế đàn — bấm Hiến tế nếu muốn đổi lấy +${rank}🔮`,
+        detail: 'Hiến tế làm quân rời bàn và kết thúc lượt; hoặc bấm ô sáng để đi như thường.',
+      });
       const b = document.createElement('button');
       b.className = 'sac-btn';
       b.textContent = `Hiến tế ${pieceName(p.slug)} (+${rank}🔮)`;
@@ -1518,7 +2083,7 @@ export function createGame(view: BoardView): GameController {
     }
     if (!targeting) return;
     targeting = null;
-    targetingHint = null;
+    targetingGuide = null;
     clearForestPreviewListeners();
     view.clearHighlights();
     renderSkillbar();
@@ -1542,6 +2107,46 @@ export function createGame(view: BoardView): GameController {
     targeting = { map };
     view.highlightCells(cells, true);
     renderSkillbar();
+  }
+
+  /** v0.10.5: điều kiện ô xuất hiện riêng của từng loài khi triệu hồi. */
+  function summonGuide(species: string, step = 1, total = 1): StepGuide {
+    const def = rules.legends[species];
+    const name = def?.name ?? pieceName(species);
+    const cost = def ? ` Triệu hồi tốn ${def.cost}🔮 và hết lượt.` : ' Triệu hồi hết lượt.';
+    if (species === 'rua-co-dai') {
+      return {
+        step,
+        total,
+        title: `Chọn nơi ${name} xuất hiện`,
+        detail:
+          'Bấm ô sáng vàng: tế đàn trống của phe mình hoặc ô trống kề hang mình. Khi xuất hiện, Rùa đẩy lùi quân địch đứng kề.' +
+          cost,
+      };
+    }
+    if (species === 'thuong-long') {
+      return {
+        step,
+        total,
+        title: `Chọn ô giữa sông cho ${name} xuất hiện`,
+        detail:
+          'Bấm ô sáng vàng ở hàng giữa của một nhánh sông chưa đóng băng và đang trống.' + cost,
+      };
+    }
+    if (species === 'phuong-hoang') {
+      return {
+        step,
+        total,
+        title: 'Chọn tế đàn cho Phượng Hoàng xuất hiện',
+        detail: 'Bấm một ô tế đàn sáng vàng của phe mình.' + cost,
+      };
+    }
+    return {
+      step,
+      total,
+      title: `Chọn tế đàn cho ${name} xuất hiện`,
+      detail: 'Bấm một ô tế đàn sáng vàng đang trống của phe mình.' + cost,
+    };
   }
 
   function startSummonTargeting(species: string): void {
@@ -1583,8 +2188,13 @@ export function createGame(view: BoardView): GameController {
         map.set(k, () => pickForestSpawn(a.at));
       }
       targeting = { map };
-      targetingHint =
-        'Triệu hồi Ngưu Lộc — bấm ô sáng vàng để chọn nơi nó xuất hiện, hoặc bấm Hủy.';
+      targetingGuide = {
+        step: 1,
+        total: 2,
+        title: 'Chọn tế đàn cho Ngưu Lộc xuất hiện',
+        detail:
+          'Bấm một ô tế đàn sáng vàng đang trống của phe mình. Sau đó bạn sẽ chọn tâm rừng 3×3 mà nó tạo ra.',
+      };
       view.highlightCells(cells, true);
       renderSkillbar();
       return;
@@ -1592,6 +2202,7 @@ export function createGame(view: BoardView): GameController {
     const actions = legalActions(state).filter(
       (a): a is SummonAction => a.type === 'summon' && a.species === species && !a.revive,
     );
+    targetingGuide = summonGuide(species);
     startCellTargeting(actions);
   }
 
@@ -1631,10 +2242,13 @@ export function createGame(view: BoardView): GameController {
       }
     }
     targeting = { map };
-    const radius = legendDetailNumber('nguu-loc', 'forest', 'centerRadius') ?? 4;
-    targetingHint =
-      `Chọn TÂM RỪNG 3×3 trong bán kính ${radius} ô quanh Ngưu Lộc — ` +
-      'rê chuột lên ô sáng vàng để xem trước khu rừng, bấm để triệu hồi, hoặc bấm Hủy.';
+    targetingGuide = {
+      step: 2,
+      total: 2,
+      title: 'Chọn tâm rừng 3×3 ở bất kỳ đâu trên bàn',
+      detail:
+        'Không giới hạn khoảng cách quanh Ngưu Lộc. Rê chuột lên ô sáng vàng để xem trước khu rừng; bấm tâm để triệu hồi ngay. Chỉ ô đất thành rừng: ô sông/nước và hang không thành rừng, ô bẫy có thể bị rừng phủ nhưng bẫy thắng rừng.',
+    };
     view.highlightCells(centers, true);
     renderSkillbar();
   }
@@ -1673,8 +2287,13 @@ export function createGame(view: BoardView): GameController {
       map.set(k, () => pickTeleportPassenger(legend, passenger));
     }
     targeting = { map };
-    targetingHint =
-      'Dịch chuyển — bấm ô sáng vàng để chọn quân đồng minh được chở, hoặc bấm Hủy.';
+    targetingGuide = {
+      step: 2,
+      total: 3,
+      title: 'Chọn quân đồng minh được Chim Lạc Việt chở',
+      detail:
+        'Bấm quân sáng vàng: quân thường, quân đang biến hình/kiệt sức đều chở được; không chở thần thú. Sau đó bạn sẽ chọn ô đích.',
+    };
     view.highlightCells(cells, true);
     renderSkillbar();
   }
@@ -1704,9 +2323,13 @@ export function createGame(view: BoardView): GameController {
     }
     targeting = { map };
     const p = pieceAt(state, passenger.c, passenger.r);
-    targetingHint =
-      `Dịch chuyển ${p ? pieceName(p.slug) : 'quân đồng minh'} — bấm ô sáng vàng để chọn nơi đáp ` +
-      '(cùng môi trường, trừ hang/bẫy), hoặc bấm Hủy. Dùng xong Chim Lạc Việt biến mất.';
+    targetingGuide = {
+      step: 3,
+      total: 3,
+      title: `Chọn ô đích cho ${p ? pieceName(p.slug) : 'quân đồng minh'} đáp xuống`,
+      detail:
+        'Bấm ô sáng vàng cùng môi trường đất/nước với quân được chở; không đáp vào hang, bẫy hoặc ô địch đang đứng. Quân biến hình/kiệt sức không đáp vào rừng. Dùng xong Chim Lạc Việt biến mất và hết lượt.',
+    };
     view.highlightCells(cells, true);
     renderSkillbar();
   }
@@ -1730,9 +2353,13 @@ export function createGame(view: BoardView): GameController {
       showToast('Không có quân nào hoán đổi được lúc này.');
       return;
     }
-    targetingHint =
-      'Hoán đổi vị trí — bấm ô sáng vàng để chọn quân đổi chỗ với Hồ Ly ' +
-      '(bất kỳ quân nào cùng môi trường, trừ quân trong hang), hoặc bấm Hủy.';
+    targetingGuide = {
+      step: 2,
+      total: 2,
+      title: 'Chọn quân đổi chỗ với Hồ Ly',
+      detail:
+        'Bấm quân sáng vàng ở bất kỳ đâu trên bàn: phải cùng môi trường đất/nước với Hồ Ly và không ở trong hang. Hoán đổi xuyên bảo vệ tuyệt đối, tốn lượt và không giới hạn số lần.',
+    };
     startCellTargeting(actions);
   }
 
@@ -1755,10 +2382,12 @@ export function createGame(view: BoardView): GameController {
       return;
     }
     const radius = legendDetailNumber('dia-long', 'burrow', 'radius') ?? 5;
-    targetingHint =
-      `Đào hang — miệng A tại ô Địa Long đang đứng (${legend.c},${legend.r}); ` +
-      `bấm ô sáng vàng trong bán kính ${radius} ô để chọn miệng B, hoặc bấm Hủy. ` +
-      'Cả hai phe đều chui được; đào cặp mới thì cặp cũ sập.';
+    targetingGuide = {
+      step: 2,
+      total: 2,
+      title: `Chọn miệng hang B trong bán kính ${radius} ô`,
+      detail: `Miệng A là ô Địa Long đang đứng (${legend.c},${legend.r}). Bấm ô đất sáng vàng đang trống, không phải hang; cả hai phe đều chui được, đào cặp mới thì cặp cũ sập và hết lượt.`,
+    };
     startCellTargeting(actions);
   }
 
@@ -1768,8 +2397,20 @@ export function createGame(view: BoardView): GameController {
     tfmenu.innerHTML = '';
     const head = document.createElement('div');
     head.className = 'tft';
-    head.textContent = 'CHỌN HÌNH BIẾN HÌNH';
-    tfmenu.appendChild(head);
+    head.textContent = 'BƯỚC 2/3 — CHỌN HÌNH BIẾN HÌNH';
+    const guide = document.createElement('div');
+    guide.className = 'tf-guide';
+    guide.textContent =
+      `Đang có ⚡${energy}. Chọn một hình đủ ⚡; sau đó game sẽ sáng các ô đích hợp lệ để bạn chọn ở bước 3.`;
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'tf-cancel';
+    cancel.textContent = 'Hủy biến hình';
+    cancel.addEventListener('click', () => {
+      cancelTransformMode();
+      renderSkillbar();
+    });
+    tfmenu.append(head, guide, cancel);
     for (const [key, tier] of Object.entries(rules.transform.tiers)) {
       const enough = energy >= tier.cost;
       const wrap = document.createElement('span');
@@ -1788,6 +2429,7 @@ export function createGame(view: BoardView): GameController {
         closeTfMenu();
         view.showTransformTargets(key);
         refreshTfBtn();
+        renderSkillbar();
       });
       wrap.appendChild(b);
       if (!enough) {
@@ -1808,7 +2450,7 @@ export function createGame(view: BoardView): GameController {
 
   function resetInteraction(): void {
     targeting = null;
-    targetingHint = null;
+    targetingGuide = null;
     clearForestPreviewListeners();
     summonFlow = null;
     fireChoice = null;
@@ -1823,6 +2465,7 @@ export function createGame(view: BoardView): GameController {
     view.clearHighlights();
     view.clearSelection();
     view.drawer.close();
+    cancelChaosStage();
     hideChaosNotice();
     refreshInfoBtn();
   }
@@ -1893,6 +2536,7 @@ export function createGame(view: BoardView): GameController {
       burrows: s.burrows ?? [],
       rngState: s.rngState ?? base.rngState,
       chaosEvents: s.chaosEvents ?? [],
+      legendEvents: s.legendEvents ?? [],
     };
     history = [];
     logs = [];
@@ -1926,47 +2570,40 @@ export function createGame(view: BoardView): GameController {
     renderLog();
   }
 
-  /**
-   * v0.9.0: phát hiện ĐUÔI THẾ MẠNG vừa kích hoạt khi so state trước/sau
-   * một hành động (Hồ Ly còn sống nhưng số đuôi giảm) → ghi nhật ký, hiện
-   * băng rôn giữa bàn và vòng sáng tại ô nó thoát tới. Gọi ở mọi đường
-   * thay state bằng hành động thật (đi/biến hình/triệu hồi/kỹ năng/hiến
-   * tế/pass tự động — vùng diệt Thương Long cũng có thể kích hoạt đuôi);
-   * hoàn tác/nạp state không gọi (không phải hành động mới).
-   */
-  function noteTailEscapes(before: GameState, after: GameState): void {
-    for (const p of before.pieces) {
-      if (p.slug !== 'ho-ly' || p.kind !== 'legend') continue;
-      const now = after.pieces.find((q) => q.id === p.id);
-      if (!now) continue; // Hồ Ly chết thật — nhật ký hành động đã ghi
-      const tailsBefore = p.tailsLeft ?? 3;
-      const tailsNow = now.tailsLeft ?? 3;
-      if (tailsNow >= tailsBefore) continue;
-      logs.push(
-        `— Hồ Ly Chín Đuôi của ${SIDE_LABEL[p.side]} cắt đuôi thế mạng, ` +
-          `thoát sang (${now.c},${now.r}) — còn ${tailsNow} đuôi!`,
-      );
-      renderLog();
-      showTransformBanner(
-        `HỒ LY CHÍN ĐUÔI CẮT ĐUÔI THẾ MẠNG — THOÁT CHẾT! Còn ${tailsNow} đuôi.`,
-      );
-      view.flashTailEscape(now.c, now.r);
-    }
+  function freshChaosEvents(before: GameState, after: GameState): ChaosEvent[] {
+    const seen = new Set((before.chaosEvents ?? []).map((e) => e.id));
+    return (after.chaosEvents ?? []).filter((e) => !seen.has(e.id));
   }
 
+  function freshLegendEvents(before: GameState, after: GameState): LegendEvent[] {
+    const seen = new Set((before.legendEvents ?? []).map((e) => e.id));
+    return (after.legendEvents ?? []).filter((e) => !seen.has(e.id));
+  }
 
   /**
-   * v0.10.2: nhật ký + thẻ thông báo + highlight cho sự kiện Hỗn Mang mới.
-   * So id trước/sau nên convert/reconnect/nạp state không phát lại; snapshot
-   * online của cả hai ghế đều đi qua đây khi có hành động mới.
+   * v0.10.5: nhật ký + thẻ thông báo + highlight cho MỌI sự kiện thần thú
+   * mới của một hành động thật. So id trước/sau nên convert/reconnect/nạp
+   * state không phát lại; snapshot online của cả hai ghế đều đi qua đây.
    */
-  function noteChaosEvents(before: GameState, after: GameState): void {
-    const seen = new Set((before.chaosEvents ?? []).map((e) => e.id));
-    const fresh = (after.chaosEvents ?? []).filter((e) => !seen.has(e.id));
-    if (fresh.length === 0) return;
-    for (const ev of fresh) logs.push(`— ${chaosEventLogText(ev)}`);
+  function noteActionEvents(before: GameState, after: GameState): void {
+    const chaos = freshChaosEvents(before, after);
+    const legend = freshLegendEvents(before, after);
+    if (chaos.length === 0 && legend.length === 0) return;
+    for (const ev of legend) {
+      logs.push(`— ${legendEventText(ev, ev.logText)}`);
+    }
+    for (const ev of chaos) logs.push(`— ${chaosEventLogText(ev)}`);
     renderLog();
-    showChaosNotice(fresh);
+    for (const ev of legend) {
+      if (ev.kind === 'tail-escape') {
+        const escape = ev.highlights.find((h) => h.kind === 'benefit');
+        showTransformBanner(legendEventText(ev, ev.title));
+        if (escape) view.flashTailEscape(escape.c, escape.r);
+      } else if (ev.kind === 'tail-death') {
+        showTransformBanner(legendEventText(ev, ev.title));
+      }
+    }
+    showChaosNotice(chaos, false, legend);
   }
 
   async function doMove(
@@ -2056,8 +2693,7 @@ export function createGame(view: BoardView): GameController {
       if (tunneledTo) await view.animateMove(endPos, tunneledTo);
     }
     syncBoard();
-    noteTailEscapes(before, next);
-    noteChaosEvents(before, next);
+    noteActionEvents(before, next);
     animating = false;
     renderHud();
     renderBanner();
@@ -2119,8 +2755,7 @@ export function createGame(view: BoardView): GameController {
     await view.animateMove(from, to);
     if (tunneledTo) await view.animateMove(to, tunneledTo);
     syncBoard();
-    noteTailEscapes(before, next);
-    noteChaosEvents(before, next);
+    noteActionEvents(before, next);
     // v0.2.1: huy hiệu + nhãn hình chỉ hiện THOÁNG QUA (~1,2s) cùng thông báo
     // biến hình rồi token trở lại nguyên dạng thú (chỉ còn kiệt sức như cũ) —
     // KHÔNG còn huy hiệu bền trên token như v0.2.
@@ -2174,8 +2809,7 @@ export function createGame(view: BoardView): GameController {
       return view.cells[action.at.r]?.[action.at.c]?.querySelector('.tok') ?? null;
     });
     syncBoard();
-    noteTailEscapes(before, next);
-    noteChaosEvents(before, next);
+    noteActionEvents(before, next);
     animating = false;
     renderHud();
     renderBanner();
@@ -2239,11 +2873,35 @@ export function createGame(view: BoardView): GameController {
       action.skill !== 'hon-mang' && gone.length > 0
         ? ` — tiêu diệt ${gone.map((p) => pieceName(p.slug)).join(', ')}`
         : '';
-    logLine(`${SIDE_LABEL[side]} · ${name} dùng ${label}${detail}${goneText}`);
-    if (gone.length > 0 && action.skill !== 'hon-mang') audio.play('capture');
-    syncBoard();
-    noteTailEscapes(before, next);
-    noteChaosEvents(before, next);
+    if (action.skill === 'hon-mang') {
+      const fresh = freshChaosEvents(before, next);
+      const legendFresh = freshLegendEvents(before, next);
+      const completed = await presentChaosSequence(
+        fresh,
+        () => {
+          logLine(`${SIDE_LABEL[side]} · ${name} dùng ${label}${detail}`);
+          syncBoard();
+          renderEnergy();
+          for (const ev of legendFresh) {
+            logs.push(`— ${legendEventText(ev, ev.logText)}`);
+            if (ev.kind === 'tail-escape' || ev.kind === 'tail-death') {
+              showTransformBanner(legendEventText(ev, ev.title));
+              const escape = ev.highlights.find((h) => h.kind === 'benefit');
+              if (escape) view.flashTailEscape(escape.c, escape.r);
+            }
+          }
+          for (const ev of fresh) logs.push(`— ${chaosEventLogText(ev)}`);
+          renderLog();
+        },
+        legendFresh,
+      );
+      if (!completed) return;
+    } else {
+      logLine(`${SIDE_LABEL[side]} · ${name} dùng ${label}${detail}${goneText}`);
+      if (gone.length > 0) audio.play('capture');
+      syncBoard();
+      noteActionEvents(before, next);
+    }
     animating = false;
     renderHud();
     renderBanner();
@@ -2281,8 +2939,7 @@ export function createGame(view: BoardView): GameController {
     view.clearSelection();
     selected = null;
     syncBoard();
-    noteTailEscapes(before, next);
-    noteChaosEvents(before, next);
+    noteActionEvents(before, next);
     animating = false;
     renderHud();
     renderBanner();
@@ -2310,8 +2967,7 @@ export function createGame(view: BoardView): GameController {
       logLine(`${SIDE_LABEL[side]} không có nước đi khả dụng — bỏ qua lượt`);
       showToast(`${SIDE_LABEL[side]} không có nước đi khả dụng — bỏ qua lượt`);
       syncBoard();
-      noteTailEscapes(before, state);
-      noteChaosEvents(before, state);
+      noteActionEvents(before, state);
       renderHud();
       renderBanner();
     }
@@ -2378,8 +3034,7 @@ export function createGame(view: BoardView): GameController {
         /* ván đã đổi trong lúc máy nghĩ — bỏ qua */
       }
       syncBoard();
-      noteTailEscapes(before, state);
-      noteChaosEvents(before, state);
+      noteActionEvents(before, state);
     }
     if (gen !== botGen) return;
     botThinking = false;
@@ -2429,7 +3084,7 @@ export function createGame(view: BoardView): GameController {
       moveNo = moveMarks.pop() ?? 0;
     }
     targeting = null;
-    targetingHint = null;
+    targetingGuide = null;
     clearForestPreviewListeners();
     summonFlow = null;
     if (summonbar) summonbar.hidden = true;
@@ -2614,7 +3269,7 @@ export function createGame(view: BoardView): GameController {
         if (!burnConfirm(`cell:${c},${r}`)) return true;
       }
       targeting = null;
-      targetingHint = null;
+      targetingGuide = null;
       clearForestPreviewListeners();
       view.clearHighlights();
       if (typeof entry === 'function') {
@@ -2705,6 +3360,11 @@ export function createGame(view: BoardView): GameController {
     if (netPending) return;
     netPending = true;
     online.sendAction(action);
+    // v0.10.5: bấm phân giải online thì dialog chuẩn bị hiện NGAY, chưa cần
+    // chờ snapshot; mặt/hiệu ứng thật sẽ điền vào khi máy chủ xác nhận.
+    if (action.type === 'skill' && action.skill === 'hon-mang') {
+      showChaosPendingOnline();
+    }
     renderOnlineBar();
   }
 
@@ -2793,8 +3453,7 @@ export function createGame(view: BoardView): GameController {
         state = next;
         logLine(`${SIDE_LABEL[msg.lastMover]} không có nước đi khả dụng — bỏ qua lượt`);
         syncBoard();
-        noteTailEscapes(before, next);
-        noteChaosEvents(before, next);
+        noteActionEvents(before, next);
         renderHud();
       }
       // Các lượt bị máy chủ tự pass ngay sau hành động — ghi nhật ký như offline.
@@ -2988,6 +3647,7 @@ export function createGame(view: BoardView): GameController {
       onError: (message) => {
         // Lỗi từ máy chủ (nước lậu/sai lượt/phòng đầy…) — mở khóa chờ + báo lý do.
         netPending = false;
+        if (chaosPendingOnline) cancelChaosStage();
         showToast(message);
         setOnlineStatus(message);
         renderOnlineBar();
@@ -3146,6 +3806,7 @@ export function createGame(view: BoardView): GameController {
   tfBtn?.addEventListener('click', () => {
     if (tfForm !== null || (tfmenu && !tfmenu.hidden)) {
       cancelTransformMode();
+      renderSkillbar();
       return;
     }
     openTfMenu();

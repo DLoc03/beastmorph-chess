@@ -304,7 +304,8 @@ describe('v0.10.2 — thẻ thông báo + highlight trong game', () => {
       '<div id="banner" hidden><div id="bannerTitle"></div><div id="bannerReason"></div><button id="bannerNew"></button></div>' +
       '<div id="ngdlg" hidden><button id="ngStart"></button><button id="ngCancel"></button></div>' +
       '<div id="tfbanner" hidden><span id="tfbText"></span></div>' +
-      '<section id="chaosNotice" hidden><h2 id="chaosTitle"></h2><ul id="chaosBody"></ul><button id="chaosClose">×</button></section>' +
+       '<section id="chaosNotice" hidden><div id="chaosKicker"></div><h2 id="chaosTitle"></h2><ul id="chaosBody"></ul><button id="chaosClose">×</button></section>' +
+      '<div id="chaosStage" hidden><div id="chaosStageKicker"></div><h2 id="chaosStageTitle"></h2><p id="chaosStageBody"></p><p id="chaosStageDetail"></p><div id="chaosStageSteps"></div><button id="chaosStageNext"></button><button id="chaosStageSkip"></button></div>' +
       '<div id="tfmenu" hidden></div><div id="skillbar" hidden></div><div id="summonbar" hidden></div>' +
       '<button id="newGameBtn"></button><button id="undoBtn"></button><button id="tfBtn"></button>' +
       '<button id="convertBtn"></button><button id="infoBtn"></button><button id="skipBtn"></button>' +
@@ -327,6 +328,9 @@ describe('v0.10.2 — thẻ thông báo + highlight trong game', () => {
     expect(btn).toBeDefined();
     btn!.click();
     await new Promise((r) => setTimeout(r, 30));
+    // v0.10.5: bỏ qua hai giai đoạn trình diễn để tới thẻ hậu quả.
+    (document.getElementById('chaosStageSkip') as HTMLButtonElement).click();
+    await new Promise((r) => setTimeout(r, 80));
 
     const notice = document.getElementById('chaosNotice')!;
     expect(notice.hidden).toBe(false);

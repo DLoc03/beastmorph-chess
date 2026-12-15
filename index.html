@@ -94,9 +94,28 @@
 <div id="toast" hidden><i data-lucide="triangle-alert"></i><span id="toastText"></span></div>
 <!-- Thông báo biến hình giữa bàn -->
 <div id="tfbanner" hidden><i data-lucide="sparkles"></i><span id="tfbText"></span></div>
+<!-- v0.10.5: dialog giữa màn hình cho 2 giai đoạn đầu của Đế Giang:
+     chuẩn bị (công bố mặt/hiệu ứng) → thực hiện (thu gọn để xem bàn) -->
+<div id="chaosStage" hidden>
+  <section id="chaosStageCard" role="dialog" aria-modal="true" aria-labelledby="chaosStageTitle" aria-describedby="chaosStageBody">
+    <div class="chaos-stage-kicker" id="chaosStageKicker">GIAI ĐOẠN 1/3 · CHUẨN BỊ</div>
+    <h2 id="chaosStageTitle">ĐẾ GIANG CHUẨN BỊ PHÂN GIẢI</h2>
+    <p id="chaosStageBody">Hỗn mang đang chuyển động…</p>
+    <p id="chaosStageDetail"></p>
+    <ol class="chaos-stage-steps" aria-label="Tiến trình phân giải Đế Giang">
+      <li data-chaos-step="1" class="on"><span>1</span>Chuẩn bị</li>
+      <li data-chaos-step="2"><span>2</span>Thực hiện</li>
+      <li data-chaos-step="3"><span>3</span>Hậu quả</li>
+    </ol>
+    <div class="chaos-stage-actions">
+      <button id="chaosStageNext" type="button">Thực hiện ngay</button>
+      <button id="chaosStageSkip" type="button">Bỏ qua trình diễn</button>
+    </div>
+  </section>
+</div>
 <!-- v0.10.2: thẻ hậu quả Đế Giang — hiện cho cả hai người chơi khi phân giải/nuốt chửng -->
 <section id="chaosNotice" hidden role="status" aria-live="assertive" aria-labelledby="chaosTitle">
-  <div class="chaos-kicker">ĐẾ GIANG VỪA TÁC ĐỘNG LÊN BÀN CỜ</div>
+  <div class="chaos-kicker" id="chaosKicker">ĐẾ GIANG VỪA TÁC ĐỘNG LÊN BÀN CỜ</div>
   <h2 id="chaosTitle"></h2>
   <ul id="chaosBody"></ul>
   <button id="chaosClose" type="button" aria-label="Đóng thông báo Đế Giang">×</button>

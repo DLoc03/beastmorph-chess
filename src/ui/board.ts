@@ -295,6 +295,37 @@ export interface BoardView {
   /** v0.10.2: xóa highlight hậu quả Đế Giang khi đóng/hết hạn thông báo. */
   clearChaosHighlights: () => void;
   /**
+   * v0.10.5: đánh dấu quân/ô sắp chịu tác động trong giai đoạn THỰC HIỆN
+   * của Đế Giang (trước khi state mới được đồng bộ lên bàn).
+   */
+  markChaosExecution: (
+    cells: readonly {
+      c: number;
+      r: number;
+      kind: 'source' | 'harm' | 'benefit' | 'protected' | 'neutral';
+      label: string;
+    }[],
+  ) => void;
+  /** v0.10.5: khoảnh khắc va chạm — quân bị hại tan biến, vòng xung kích bung ra. */
+  impactChaosExecution: (
+    cells: readonly {
+      c: number;
+      r: number;
+      kind: 'source' | 'harm' | 'benefit' | 'protected' | 'neutral';
+      label: string;
+    }[],
+  ) => void;
+  /** v0.10.5: quân bị ném bay từ ô xuất phát tới ô đáp (ghost cố định theo viewport). */
+  animateChaosThrow: (
+    from: { c: number; r: number },
+    to: { c: number; r: number },
+    died: boolean,
+  ) => Promise<void>;
+  /** v0.10.5: quân hồi sinh/quân đáp sống sót hiện lên sau khi đồng bộ state mới. */
+  flashChaosArrivals: (cells: readonly { c: number; r: number }[]) => void;
+  /** v0.10.5: dọn class/ghost trình diễn thực hiện (highlight hậu quả vẫn giữ). */
+  clearChaosExecution: () => void;
+  /**
    * v0.8.0: xem trước khu rừng 3×3 sẽ tạo khi rê chuột/focus lên một ô tâm
    * rừng ứng viên lúc triệu hồi Ngưu Lộc (class 'forestprev' — xanh lá).
    * Thuần trình diễn như previewFireCells.
@@ -1576,6 +1607,155 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     }
   }
 
+  type ChaosExecCell = {
+    c: number;
+    r: number;
+    kind: 'source' | 'harm' | 'benefit' | 'protected' | 'neutral';
+    label: string;
+  };
+
+  function clearChaosExecutionImpl(): void {
+    board
+      .querySelectorAll(
+        '.tok.chaos-exec-source,.tok.chaos-exec-target,.tok.chaos-exec-protected,.tok.chaos-exec-dissolve,.tok.chaos-exec-arrive',
+      )
+      .forEach((tok) =>
+        tok.classList.remove(
+          'chaos-exec-source',
+          'chaos-exec-target',
+          'chaos-exec-protected',
+          'chaos-exec-dissolve',
+          'chaos-exec-arrive',
+        ),
+      );
+    board.querySelectorAll('.chaos-exec-ring').forEach((el) => el.remove());
+    document.querySelectorAll('.chaos-thrown-ghost').forEach((el) => el.remove());
+  }
+
+  function markChaosExecutionImpl(list: readonly ChaosExecCell[]): void {
+    clearChaosExecutionImpl();
+    showChaosHighlightsImpl(list);
+    for (const item of list) {
+      const tok = cells[item.r]?.[item.c]?.querySelector(
+        ':scope > .tok',
+      ) as HTMLElement | null;
+      if (!tok) continue;
+      if (item.kind === 'source') tok.classList.add('chaos-exec-source');
+      else if (item.kind === 'harm') tok.classList.add('chaos-exec-target');
+      else if (item.kind === 'protected') {
+        tok.classList.add('chaos-exec-protected');
+      }
+    }
+  }
+
+  function impactChaosExecutionImpl(list: readonly ChaosExecCell[]): void {
+    const seen = new Set<string>();
+    for (const item of list) {
+      const key = `${item.c},${item.r}:${item.kind}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const cell = cells[item.r]?.[item.c];
+      if (!cell) continue;
+      if (!prefersReduced()) {
+        const ring = document.createElement('span');
+        ring.className = `chaos-exec-ring ${item.kind}`;
+        ring.setAttribute('aria-hidden', 'true');
+        cell.appendChild(ring);
+        setTimeout(() => ring.remove(), 900);
+      }
+      const tok = cell.querySelector(':scope > .tok') as HTMLElement | null;
+      if (!tok) continue;
+      if (item.kind === 'harm') {
+        tok.classList.remove('chaos-exec-target');
+        tok.classList.add('chaos-exec-dissolve');
+        burstParticles(cell, tok.dataset.side);
+      } else if (item.kind === 'protected') {
+        tok.classList.add('chaos-exec-protected');
+      }
+    }
+  }
+
+  async function animateChaosThrowImpl(
+    from: { c: number; r: number },
+    to: { c: number; r: number },
+    died: boolean,
+  ): Promise<void> {
+    const fromCell = cells[from.r]?.[from.c];
+    const toCell = cells[to.r]?.[to.c];
+    const tok = fromCell?.querySelector(':scope > .tok') as HTMLElement | null;
+    if (!fromCell || !toCell || !tok || prefersReduced()) return;
+    const fromRect = fromCell.getBoundingClientRect();
+    const toRect = toCell.getBoundingClientRect();
+    if (fromRect.width === 0 || toRect.width === 0) return;
+    const ghost = document.createElement('div');
+    ghost.className = 'chaos-thrown-ghost';
+    ghost.setAttribute('aria-hidden', 'true');
+    const clone = tok.cloneNode(true) as HTMLElement;
+    clone.classList.remove(
+      'sel',
+      'chaos-exec-source',
+      'chaos-exec-target',
+      'chaos-exec-protected',
+      'chaos-exec-dissolve',
+    );
+    ghost.appendChild(clone);
+    const size = Math.max(fromRect.width, toRect.width) * 1.08;
+    ghost.style.width = `${size}px`;
+    ghost.style.height = `${size}px`;
+    ghost.style.left = `${fromRect.left + fromRect.width / 2}px`;
+    ghost.style.top = `${fromRect.top + fromRect.height / 2}px`;
+    document.body.appendChild(ghost);
+    tok.style.visibility = 'hidden';
+    const dx = toRect.left + toRect.width / 2 - (fromRect.left + fromRect.width / 2);
+    const dy = toRect.top + toRect.height / 2 - (fromRect.top + fromRect.height / 2);
+    try {
+      if (typeof ghost.animate === 'function') {
+        await ghost.animate(
+          [
+            {
+              transform: 'translate(-50%,-72%) scale(1) rotate(0deg)',
+              opacity: 1,
+            },
+            {
+              transform: `translate(calc(-50% + ${dx * 0.52}px), calc(-72% + ${dy * 0.52 - 86}px)) scale(1.22) rotate(9deg)`,
+              opacity: 1,
+              offset: 0.52,
+            },
+            {
+              transform: `translate(calc(-50% + ${dx}px), calc(-72% + ${dy}px)) scale(${died ? 0.42 : 1}) rotate(${died ? 18 : 0}deg)`,
+              opacity: died ? 0 : 1,
+            },
+          ],
+          { duration: 720, easing: 'cubic-bezier(.22,.75,.28,1)' },
+        ).finished;
+      }
+    } catch {
+      /* animation bị hủy khi bỏ qua/đổi ván — ghost được dọn ngay dưới */
+    } finally {
+      ghost.remove();
+      tok.style.visibility = '';
+    }
+  }
+
+  function flashChaosArrivalsImpl(
+    list: readonly { c: number; r: number }[],
+  ): void {
+    for (const pos of list) {
+      const cell = cells[pos.r]?.[pos.c];
+      const tok = cell?.querySelector(':scope > .tok') as HTMLElement | null;
+      if (!cell || !tok) continue;
+      tok.classList.add('chaos-exec-arrive');
+      if (!prefersReduced()) {
+        const ring = document.createElement('span');
+        ring.className = 'chaos-exec-ring benefit';
+        ring.setAttribute('aria-hidden', 'true');
+        cell.appendChild(ring);
+        setTimeout(() => ring.remove(), 900);
+      }
+      setTimeout(() => tok.classList.remove('chaos-exec-arrive'), 850);
+    }
+  }
+
   const view: BoardView = {
     element: board,
     cells,
@@ -1594,6 +1774,11 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     flashTailEscape: flashTailEscapeImpl,
     showChaosHighlights: showChaosHighlightsImpl,
     clearChaosHighlights: clearChaosHighlightsImpl,
+    markChaosExecution: markChaosExecutionImpl,
+    impactChaosExecution: impactChaosExecutionImpl,
+    animateChaosThrow: animateChaosThrowImpl,
+    flashChaosArrivals: flashChaosArrivalsImpl,
+    clearChaosExecution: clearChaosExecutionImpl,
     setViewSide(side) {
       if (side === viewSide) return;
       viewSide = side;

@@ -1,8 +1,9 @@
 // ============================================================
-// CẨM NANG QUÂN CỜ (v0.2) — modal mở từ màn hình mở đầu và nút sách (Lucide
-// book-open) ở thanh trên trong ván. 3 tab: Quân thường / Biến hình / Thần thú.
-// Nội dung đọc từ config/rules.json (số liệu) + pieceInfo.ts (phần chữ) nên
-// luôn khớp luật engine hiện tại. Style ở board.css (khối .book-*).
+// CẨM NANG QUÂN CỜ — modal mở từ màn hình mở đầu và nút sách (Lucide
+// book-open) ở thanh trên trong ván. v0.10.5 đại tu: tab đầu Tổng quan cơ
+// chế, các tab sau theo loại thông tin. Nội dung đọc từ config/rules.json
+// (số liệu) + pieceInfo.ts (phần chữ) nên luôn khớp luật engine hiện tại.
+// Style ở board.css (khối .book-*).
 // ============================================================
 
 import { createIcons, icons } from 'lucide';
@@ -19,7 +20,13 @@ import {
   pieceImage,
 } from './pieceInfo';
 
-export type BookTab = 'normal' | 'transform' | 'legend' | 'resources' | 'than-thoai';
+export type BookTab =
+  | 'overview'
+  | 'normal'
+  | 'transform'
+  | 'legend'
+  | 'resources'
+  | 'than-thoai';
 
 export interface BookModal {
   element: HTMLElement;
@@ -45,6 +52,74 @@ function rankChain(): string {
   return `<div class="bk-rankchain"><div class="bk-rc-label">CHUỖI CẤP ĐỘ — CẤP CAO ĂN CẤP THẤP</div><div class="bk-rc-row">${items}</div></div>`;
 }
 
+function overviewPane(): string {
+  const e = rules.energy;
+  const sp = rules.spirit;
+  const turnLimit = rules.winConditions.turnLimit_CONFIRM.turnsPerSide;
+  const mythicLimit = rules.modes?.['than-thoai']?.turnLimitPerSide ?? 150;
+  const passLimit = rules.winConditions.passDrawLimit;
+  const tiers = Object.values(rules.transform.tiers);
+  const minTf = Math.min(...tiers.map((t) => t.cost));
+  const maxTf = Math.max(...tiers.map((t) => t.cost));
+  return `<div class="bk-sec">
+    <div class="bk-sec-t">MỤC TIÊU — THẮNG, THUA, HÒA</div>
+    <p class="bk-note">Beastmorph là Cờ Thú mở rộng: hai phe <b>Xanh</b> và <b>Đỏ</b> đưa quân qua bàn,
+    ăn quân địch và tìm đường vào <b>hang đối phương</b>. Quân thường vào được hang địch là thắng ngay.
+    Một phe hết sạch quân thường cũng thua ngay, kể cả đang còn thần thú trên bàn; nếu cả hai cùng hết quân thường thì hòa.</p>
+    <p class="bk-note">Giới hạn ${turnLimit} lượt mỗi phe ở Cổ điển/Beastmorph và ${mythicLimit} lượt mỗi phe ở Thần Thoại.
+    Hết giới hạn, phe còn tổng cấp quân thường cao hơn thắng, bằng nhau thì hòa.
+    Nếu phe tới lượt không còn hành động hợp lệ, game tự bỏ qua lượt; ${passLimit} lượt bỏ qua liên tiếp thì ván hòa.</p>
+  </div>
+  <div class="bk-sec">
+    <div class="bk-sec-t">MỘT LƯỢT ĐI DIỄN RA THẾ NÀO?</div>
+    <p class="bk-note">Xanh đi trước. Trong lượt của mình, bạn thực hiện <b>một hành động tốn lượt</b>:
+    đi/ăn quân, biến hình, triệu hồi thần thú, dùng kỹ năng thần thú hoặc hiến tế quân trên tế đàn.
+    Riêng đổi ${sp.gain.convertEnergyToSpirit.energy}⚡ → ${sp.gain.convertEnergyToSpirit.spirit}🔮 là thao tác miễn phí, không tốn lượt.
+    Bấm một quân của mình để xem các ô sáng là nước hợp lệ; kỹ năng nhiều bước luôn có chỉ dẫn “Bước x/y” ngay trên màn hình.</p>
+  </div>
+  <div class="bk-sec">
+    <div class="bk-sec-t">BÀN CỜ &amp; ĐỊA HÌNH</div>
+    <p class="bk-note">Bàn Cổ điển/Beastmorph có ${rules.board.cols}×${rules.board.rows} ô, hai nhánh sông ở giữa,
+    hang và bẫy ở đáy mỗi phe, tế đàn ở hai góc nhà. <b>Sông</b> chặn hầu hết quân; Chuột bơi được,
+    Sư tử/Hổ nhảy qua sông. <b>Bẫy địch</b> làm quân thường đứng trên đó bị tính cấp 0 và trói thần thú địch 1 lượt.
+    <b>Tế đàn</b> là nơi triệu hồi/hiến tế. Thần Thoại dùng bàn lớn hơn và có <b>rừng tự nhiên</b> cộng cấp cho quân thường.</p>
+  </div>
+  ${rankChain()}
+  <div class="bk-sec">
+    <div class="bk-sec-t">CẤP BẬC &amp; LUẬT ĂN QUÂN</div>
+    <p class="bk-note">Quân thường đi 1 ô ngang/dọc, trừ Sư tử/Hổ nhảy sông. Cấp cao ăn được cấp thấp hoặc bằng cấp.
+    Ngoại lệ nổi tiếng: <b>Chuột cấp 1 ăn được Voi cấp 8</b>, nhưng Voi không ăn được Chuột.
+    Quân địch đứng trên bẫy của phe bạn bị tính cấp 0 nên quân nào của bạn cũng ăn được.
+    Chuột dưới nước không ăn quân trên bờ và quân trên bờ không ăn được Chuột dưới nước.</p>
+  </div>
+  <div class="bk-sec">
+    <div class="bk-sec-t">HAI THANH ⚡🔮 — TÓM TẮT</div>
+    <p class="bk-note"><b>⚡ Năng lượng</b> (trần ${e.max}) kiếm bằng đi/ăn quân và dùng để biến hình.
+    <b>🔮 Linh khí</b> (trần ${sp.max}) kiếm bằng thu nhập đầu lượt, ăn quân cấp cao, hiến tế, phản ứng khi đối thủ triệu hồi
+    hoặc đổi ⚡; dùng để triệu hồi thần thú. Chi tiết từng nguồn nằm ở tab Hai thanh ⚡🔮. Chế độ Cổ điển không có hai thanh này.</p>
+  </div>
+  <div class="bk-sec">
+    <div class="bk-sec-t">BIẾN HÌNH LÀ GÌ?</div>
+    <p class="bk-note">Khi đủ ⚡, một quân thường có thể đi <b>một nước theo cách đi của quân cờ khác</b>
+    (Tốt, Mã, Xe, Pháo…; giá ${minTf}–${maxTf}⚡). Nước biến hình bỏ qua cấp khi ăn quân thường,
+    nhưng không ăn thần thú, không vào hang địch và thường không qua sông. Dùng xong thanh ⚡ về 0
+    và quân đó kiệt sức ở lượt kế tiếp của chủ.</p>
+  </div>
+  <div class="bk-sec">
+    <div class="bk-sec-t">THẦN THÚ LÀ GÌ?</div>
+    <p class="bk-note">Thần thú là sinh vật đặc biệt triệu hồi bằng 🔮, mỗi loài chỉ gọi một lần cho mỗi người trong một ván
+    và chỉ sống một số lượt nhất định. Chúng không phân cấp như quân thường; sức mạnh nằm ở di chuyển/kỹ năng riêng,
+    có thể giúp hoặc vô tình hại cả phe mình. Thường mỗi phe chỉ có tối đa ${rules.summon.maxLegendsOnBoardPerSide} thần thú trên bàn.
+    Mỗi khi thần thú thực thi khả năng, game hiện thông báo hậu quả và ghi nhật ký cho cả hai người chơi.</p>
+  </div>
+  <div class="bk-sec">
+    <div class="bk-sec-t">CÁC CHẾ ĐỘ CHƠI</div>
+    <p class="bk-note"><b>Cổ điển:</b> Cờ Thú gốc, không biến hình/thần thú. <b>Beastmorph:</b> thêm hai thanh ⚡🔮,
+    biến hình và thần thú. <b>Thần Thoại:</b> bàn 11×13, 12 quân/phe, rừng tự nhiên và ĐIỂM CHUYỂN khi thần thú đầu tiên rời bàn.
+    Có thể chơi 2 người cùng máy, đấu máy hoặc tạo phòng online bằng mã/link mời.</p>
+  </div>`;
+}
+
 function normalPane(): string {
   const cards = Object.entries(rules.pieces)
     .map(([slug, def]) => {
@@ -60,9 +135,24 @@ function normalPane(): string {
     })
     .join('');
   return `${rankChain()}
+    <div class="bk-sec">
+      <div class="bk-sec-t">ĐỊA HÌNH TRÊN BÀN</div>
+      <p class="bk-note"><b>Hang:</b> ô đáy giữa mỗi phe. Quân thường không vào hang nhà; vào hang địch là thắng.
+      Thần thú không vào hang.</p>
+      <p class="bk-note"><b>Bẫy:</b> ba ô quanh hang. Quân thường địch đứng trên bẫy của bạn bị tính cấp 0;
+      bẫy của chính mình không làm yếu quân mình. Thần thú địch bước vào bẫy bị trói 1 lượt.</p>
+      <p class="bk-note"><b>Sông:</b> hai nhánh nước ở giữa bàn. Hầu hết quân thường không xuống sông;
+      Chuột bơi và đi trong nước, Sư tử/Hổ nhảy qua sông nhưng bị Chuột trên đường nhảy chặn.
+      Chuột dưới nước và quân trên bờ không ăn được nhau.</p>
+      <p class="bk-note"><b>Tế đàn:</b> ô triệu hồi mặc định của mỗi phe và nơi quân thường đứng lên để hiến tế lấy 🔮.
+      Một số thần thú có ô xuất hiện riêng, ghi ở tab Thần thú.</p>
+      <p class="bk-note"><b>Rừng:</b> rừng tự nhiên ở Thần Thoại cộng +1 cấp hiệu dụng cho quân thường đứng trong đó.
+      Rừng do Ngưu Lộc tạo cũng cộng +1 cho đồng minh của chủ rừng. Quân biến hình không vào rừng và không ăn quân trong rừng;
+      bẫy địch thắng rừng nên quân trên ô vừa bẫy địch vừa rừng không nhận +1.</p>
+    </div>
     <div class="bk-grid species">${cards}</div>
     <div class="bk-common"><b>Luật chung:</b> mỗi lượt đi 1 ô ngang/dọc (trừ Sư tử/Hổ nhảy sông).
-    Cấp cao ăn cấp thấp hoặc bằng cấp; quân đứng trên <b>Bẫy</b> của địch bị tính là cấp 0.
+    Cấp cao ăn cấp thấp hoặc bằng cấp; Chuột ăn Voi, Voi không ăn Chuột.
     Không quân nào được vào Hang của chính mình — đưa quân vào <b>Hang đối phương</b> là thắng.</div>`;
 }
 
@@ -78,7 +168,13 @@ function transformPane(): string {
     )
     .join('');
   const notes = TRANSFORM_NOTES.map((n) => `<p class="bk-note">${n}</p>`).join('');
-  return `<div class="bk-common warn"><b>Đã loại khỏi biến hình:</b> Mã cờ tướng, Hậu và Voi tướng — dư thừa so với Mã / Tượng / Xe. Kim Tướng rút khỏi danh sách từ v0.5 (luật đi của Kim vẫn áp dụng cho ván đang dở).</div>
+  return `<div class="bk-sec">
+      <div class="bk-sec-t">CÁCH BIẾN HÌNH — 3 BƯỚC</div>
+      <p class="bk-note"><b>Bước 1:</b> chọn một quân thường của mình rồi bấm Biến hình.
+      <b>Bước 2:</b> chọn hình có giá ⚡ không vượt thanh hiện tại.
+      <b>Bước 3:</b> chọn ô đích sáng vàng kim. Quân đi đúng một nước theo hình đó rồi trở lại loài gốc.
+      Dùng xong toàn bộ ⚡ về 0 và quân kiệt sức ở lượt kế tiếp của chủ.</p>
+    </div>
     <div class="bk-grid">${cards}
       <div class="bk-card bk-tfdemo">
         <div class="bk-tfbanner">Mèo của Xanh biến hình thành XE (cờ vua)!<small>THÔNG BÁO BIẾN HÌNH — HIỆN TRÊN MÀN HÌNH MỖI KHI CÓ NGƯỜI BIẾN HÌNH</small></div>
@@ -111,10 +207,19 @@ function legendPane(): string {
     })
     .join('');
   const notes = LEGEND_NOTES.map((n) => `<p class="bk-note">${n}</p>`).join('');
-  return `<div class="bk-grid">${cards}</div>
-    <div class="bk-common warn"><b>Luật chung thần thú:</b> thần thú <b>không phân cấp</b> —
-    hơn thua nằm ngay trong năng lực riêng của từng loài. Trong phạm vi tấn công, thần thú ăn được mọi quân thường và ăn lẫn nhau;
-    năng lực của chúng <b>có thể hại cả quân mình</b> — hãy cân nhắc trước khi dùng.</div>${notes}`;
+  return `<div class="bk-sec">
+      <div class="bk-sec-t">LUẬT CHUNG THẦN THÚ</div>
+      <p class="bk-note">Triệu hồi tốn 🔮 và trọn một lượt. Mỗi loài chỉ gọi <b>một lần cho mỗi người</b> trong một ván;
+      thường mỗi phe tối đa ${rules.summon.maxLegendsOnBoardPerSide} thần thú trên bàn, Thần Thoại sau điểm chuyển tối đa 2.
+      Thần thú sống số lượt ghi trên thẻ, đếm ngược cuối mỗi lượt của chủ rồi tự rời bàn khi hết hạn.</p>
+      <p class="bk-note">Thần thú <b>không phân cấp</b>; trong phạm vi tấn công, chúng ăn được quân thường và ăn lẫn nhau,
+      trừ các ngoại lệ ghi riêng từng loài. Năng lực diện rộng có thể hại cả quân mình.
+      <b>Bảo vệ tuyệt đối</b> từ hào quang Rùa hoặc bảo hộ Phượng chặn mọi cách tiêu diệt, kể cả hiệu ứng diện rộng và ô cháy/nước dâng;
+      bảo vệ mất ngay khi nguồn bảo vệ rời bàn hoặc quân rời phạm vi.</p>
+      <p class="bk-note">Khi một thần thú thực thi khả năng, game hiện thẻ hậu quả, highlight quân/ô liên quan và ghi nhật ký
+      để cả hai người chơi đều biết chuyện gì vừa xảy ra.</p>
+    </div>
+    <div class="bk-grid">${cards}</div>${notes}`;
 }
 
 /** Tạo modal Cẩm nang (mặc định đang đóng, gắn vào body khi tạo). */
@@ -177,14 +282,24 @@ function resourcesPane(): string {
  * thắng và sự kiện ĐIỂM CHUYỂN (PLAN-v070 mục B/E/F/G). Số liệu (giới hạn
  * lượt, hệ số linh khí) đọc từ rules.json để không lệch config.
  */
-function mythicPane(): string {
+function modesPane(): string {
   const m = rules.modes?.['than-thoai'];
   const turnLimit = m?.turnLimitPerSide ?? 150;
   const ancients = (m?.escalation.ancientLegends ?? [])
     .map((slug) => rules.legends[slug]?.name ?? slug)
     .join(', ');
   return `<div class="bk-sec">
-    <div class="bk-sec-t">BÀN CỜ LỚN 11×13 — 12 QUÂN MỖI PHE</div>
+    <div class="bk-sec-t">CỔ ĐIỂN</div>
+    <p class="bk-note">Cờ Thú gốc trên bàn ${rules.board.cols}×${rules.board.rows}, 8 quân mỗi phe.
+    Không có ⚡, 🔮, biến hình hay thần thú; thắng bằng vào hang địch hoặc diệt sạch quân thường của đối phương.</p>
+  </div>
+  <div class="bk-sec">
+    <div class="bk-sec-t">BEASTMORPH</div>
+    <p class="bk-note">Cùng bàn và đội hình Cổ điển, nhưng thêm hai thanh ⚡🔮, biến hình, hiến tế/đổi năng lượng
+    và triệu hồi thần thú. Đây là chế độ chính để học toàn bộ cơ chế trong cẩm nang.</p>
+  </div>
+  <div class="bk-sec">
+    <div class="bk-sec-t">THẦN THOẠI — BÀN CỜ LỚN 11×13, 12 QUÂN MỖI PHE</div>
     <p class="bk-note">Đội hình nhân đôi nhóm yếu: Chuột ×2, Mèo ×2, Sói ×2, Chó ×2; nhóm mạnh
     (Báo, Hổ, Sư tử, Voi) mỗi loài 1 quân. Chuỗi cấp độ 1–8 giữ nguyên như Cờ Thú gốc.
     Xanh vẫn đi trước; giới hạn ${turnLimit} lượt mỗi phe, hết giới hạn thì so tổng cấp như thường lệ.</p>
@@ -212,6 +327,13 @@ function mythicPane(): string {
     bất kỳ cách nào — bước ngoặt kích hoạt cho CẢ HAI PHE: linh khí thụ động mỗi lượt ×2,
     mở khóa Cổ Thần, và mỗi phe được có 2 thần thú trên bàn cùng lúc. Phe triệu hồi thần thú
     đầu tiên là phe mở cổng cho cả hai — hãy cân nhắc thời điểm mở ván!</p>
+  </div>
+  <div class="bk-sec">
+    <div class="bk-sec-t">CHƠI ONLINE</div>
+    <p class="bk-note">Tạo phòng để nhận mã/link mời; chủ phòng cầm Xanh, khách cầm Đỏ.
+    Bàn luôn hiển thị từ phía của bạn, quân nhà ở dưới. Nếu mất kết nối, mở lại cùng phòng trên cùng trình duyệt
+    để trở về đúng ghế; thông báo kỹ năng cũ không phát lại khi kết nối lại.
+    Trong phòng có nút đầu hàng và mời đánh lại sau khi ván kết thúc.</p>
   </div>`;
 }
 
@@ -226,22 +348,24 @@ export function createBook(): BookModal {
       <div class="book-head">
         <i data-lucide="book-open" class="bk-ic"></i>
         <h3>CẨM NANG QUÂN CỜ</h3>
-        <span class="book-sub">Luật &amp; năng lực đầy đủ — bản v0.10</span>
+        <span class="book-sub">Luật &amp; năng lực đầy đủ — bản v${rules.version}</span>
         <button class="icon-btn book-close" type="button" aria-label="Đóng cẩm nang"><i data-lucide="x"></i></button>
       </div>
       <div class="book-tabs" role="tablist">
-        <button type="button" class="book-tab" data-tab="normal">Quân thường</button>
+        <button type="button" class="book-tab on" data-tab="overview">Tổng quan cơ chế</button>
+        <button type="button" class="book-tab" data-tab="normal">Quân thường &amp; địa hình</button>
         <button type="button" class="book-tab" data-tab="transform">Biến hình</button>
-        <button type="button" class="book-tab on" data-tab="legend">Thần thú</button>
+        <button type="button" class="book-tab" data-tab="legend">Thần thú</button>
         <button type="button" class="book-tab" data-tab="resources">Hai thanh ⚡🔮</button>
-        <button type="button" class="book-tab" data-tab="than-thoai">Thần Thoại</button>
+        <button type="button" class="book-tab" data-tab="than-thoai">Chế độ chơi</button>
       </div>
       <div class="book-body">
+        <div class="book-pane on" data-pane="overview">${overviewPane()}</div>
         <div class="book-pane" data-pane="normal">${normalPane()}</div>
         <div class="book-pane" data-pane="transform">${transformPane()}</div>
-        <div class="book-pane on" data-pane="legend">${legendPane()}</div>
+        <div class="book-pane" data-pane="legend">${legendPane()}</div>
         <div class="book-pane" data-pane="resources">${resourcesPane()}</div>
-        <div class="book-pane" data-pane="than-thoai">${mythicPane()}</div>
+        <div class="book-pane" data-pane="than-thoai">${modesPane()}</div>
       </div>
     </div>`;
   document.body.appendChild(el);
@@ -258,12 +382,12 @@ export function createBook(): BookModal {
     panes.forEach((p) => p.classList.toggle('on', p.dataset.pane === tab));
   }
   tabs.forEach((t) =>
-    t.addEventListener('click', () => show((t.dataset.tab as BookTab) ?? 'legend')),
+    t.addEventListener('click', () => show((t.dataset.tab as BookTab) ?? 'overview')),
   );
 
   const book: BookModal = {
     element: el,
-    open(tab: BookTab = 'legend') {
+    open(tab: BookTab = 'overview') {
       show(tab);
       el.hidden = false;
     },

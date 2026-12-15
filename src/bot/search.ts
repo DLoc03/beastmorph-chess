@@ -258,7 +258,7 @@ function burnSafeActions(state: GameState, actions: Action[]): Action[] {
 
 /**
  * v0.8.0: CẮT TỈA hành động "rộng" cho bot — triệu hồi Ngưu Lộc sinh
- * ~100 tổ hợp ô xuất hiện × tâm rừng và dịch chuyển của Chim Lạc Việt
+ * gần 200 tổ hợp ô xuất hiện × tâm rừng toàn bàn (v0.10.5) và dịch chuyển của Chim Lạc Việt
  * sinh hàng trăm–nghìn tổ hợp quân × ô đích; duyệt hết ở mọi nút làm
  * tìm kiếm chậm gấp nhiều lần (đo được: ván Thần Thoại tự đấu ~3 giây/
  * lượt). Chỉ giữ K ứng viên điểm orderScore cao nhất của mỗi loại cho
@@ -277,7 +277,9 @@ function pruneWideActions(state: GameState, actions: Action[]): Action[] {
     for (const w of wide) if (w.pred(a)) w.count += 1;
   }
   if (wide.every((w) => w.count <= w.cap)) return actions;
-  const scored = actions.map((a) => ({ a, s: orderScore(state, a) }));
+  const scored = actions
+    .filter((a) => wide.some((w) => w.count > w.cap && w.pred(a)))
+    .map((a) => ({ a, s: orderScore(state, a) }));
   const keepSets = wide.map((w) =>
     w.count <= w.cap
       ? null

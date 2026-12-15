@@ -239,6 +239,34 @@ export type ChaosEvent =
       at: Pos;
     };
 
+/**
+ * v0.10.5 — SỰ KIỆN THẦN THÚ của hành động gần nhất, ngoài sự kiện Hỗn Mang
+ * riêng của Đế Giang. Engine ghi sẵn tiêu đề/hậu quả/highlight để cả hai
+ * client online hiện cùng một thẻ thông báo + nhật ký; UI so `id` trước/sau
+ * nên reconnect/nạp state/convert không phát lại. `{branch}` trong chữ được
+ * UI thay bằng nhãn Trái/Phải theo góc nhìn của người xem.
+ */
+export interface LegendEventHighlight {
+  c: number;
+  r: number;
+  kind: 'source' | 'harm' | 'benefit' | 'protected' | 'neutral';
+  label: string;
+}
+
+export interface LegendEvent {
+  id: string;
+  ply: number;
+  kind: string;
+  side: Side;
+  legendSlug: string;
+  legendId?: string;
+  branch?: RiverBranch;
+  title: string;
+  lines: readonly string[];
+  logText: string;
+  highlights: readonly LegendEventHighlight[];
+}
+
 export interface BurrowState {
   /** Id của con Địa Long đã đào cặp hang này. */
   legendId: string;
@@ -357,6 +385,8 @@ export interface GameState {
   rngState: number;
   /** v0.10.0: sự kiện Hỗn Mang của hành động tốn lượt gần nhất. */
   chaosEvents: readonly ChaosEvent[];
+  /** v0.10.5: sự kiện khả năng thần thú của hành động gần nhất (snapshot cũ có thể thiếu). */
+  legendEvents?: readonly LegendEvent[];
 }
 
 export interface MoveAction {
@@ -404,9 +434,9 @@ export interface SummonAction {
   at: Pos;
   revive?: { species: string; at: Pos };
   /**
-   * Chỉ Ngưu Lộc (v0.8.0): TÂM của khu rừng 3×3 tạo ngay khi triệu hồi
-   * (một lần duy nhất) — chọn trong bán kính forest.centerRadius ô quanh
-   * ô xuất hiện. Triệu hồi Ngưu Lộc BẮT BUỘC kèm trường này; các loài
+   * Chỉ Ngưu Lộc: TÂM của khu rừng 3×3 tạo ngay khi triệu hồi (một lần
+   * duy nhất) — chọn ở bất kỳ đâu trên bàn (v0.10.5). Triệu hồi Ngưu Lộc
+   * BẮT BUỘC kèm trường này; các loài
    * khác không có.
    */
   forestCenter?: Pos;
@@ -604,5 +634,6 @@ export function createInitialState(
     burrows: [],
     rngState: seed >>> 0,
     chaosEvents: [],
+    legendEvents: [],
   };
 }

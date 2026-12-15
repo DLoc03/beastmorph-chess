@@ -483,20 +483,37 @@ export function createdForestCells(state: GameState, center: Pos): Pos[] {
 }
 
 /**
- * Mọi TÂM RỪNG hợp lệ khi Ngưu Lộc xuất hiện tại `spawnAt`: mọi ô trong
- * bán kính forest.centerRadius (khoảng cách Chebyshev) quanh ô xuất hiện
- * mà khu rừng tạo ra có ít nhất một ô.
+ * Mọi TÂM RỪNG hợp lệ khi triệu hồi Ngưu Lộc. v0.10.5 nâng sức mạnh:
+ * tâm rừng đặt ở BẤT KỲ ĐÂU trên bàn, không còn giới hạn bán kính quanh
+ * Ngưu Lộc; chỉ cần khu rừng 3×3 tạo ra có ít nhất một ô đất thành rừng.
+ * `spawnAt` giữ trong chữ ký để các nơi gọi cũ không phải đổi, nhưng không
+ * còn ảnh hưởng danh sách tâm.
  */
 export function forestCenterCells(state: GameState, spawnAt: Pos): Pos[] {
-  const radius = legendDetailNumber('nguu-loc', 'forest', 'centerRadius') ?? 4;
+  void spawnAt;
+  const size = legendDetailNumber('nguu-loc', 'forest', 'size') ?? 3;
+  const half = Math.floor(size / 2);
+  const eligible = new Set<string>();
+  for (let r = 0; r < boardRows(state.mode); r++) {
+    for (let c = 0; c < boardCols(state.mode); c++) {
+      const t = terrainAt(c, r, state.mode);
+      if (t === 'hang' || t === 'song' || isWaterCell(state, c, r)) continue;
+      eligible.add(`${c},${r}`);
+    }
+  }
   const out: Pos[] = [];
-  for (let dc = -radius; dc <= radius; dc++) {
-    for (let dr = -radius; dr <= radius; dr++) {
-      const c = spawnAt.c + dc;
-      const r = spawnAt.r + dr;
-      if (!inBounds(c, r, state.mode)) continue;
-      if (createdForestCells(state, { c, r }).length === 0) continue;
-      out.push({ c, r });
+  for (let r = 0; r < boardRows(state.mode); r++) {
+    for (let c = 0; c < boardCols(state.mode); c++) {
+      let creates = false;
+      for (let dc = -half; dc <= half && !creates; dc++) {
+        for (let dr = -half; dr <= half; dr++) {
+          if (eligible.has(`${c + dc},${r + dr}`)) {
+            creates = true;
+            break;
+          }
+        }
+      }
+      if (creates) out.push({ c, r });
     }
   }
   return out;

@@ -31,6 +31,19 @@ export interface ChaosNoticeContent {
   resources: ChaosResourceHighlight[];
 }
 
+/**
+ * v0.10.5 — nội dung GIAI ĐOẠN 1 (chuẩn bị) của trình diễn Đế Giang.
+ * Công bố mặt + hiệu ứng vừa rút và điều sắp xảy ra ở mức tổng quát;
+ * nạn nhân/số liệu chính xác chỉ hiện ở giai đoạn thực hiện + hậu quả.
+ */
+export interface ChaosPreparationContent {
+  title: string;
+  faceLabel: string;
+  effectLabel: string;
+  line: string;
+  detail: string;
+}
+
 const SIDE_LABEL: Record<Side, string> = { m: 'Xanh', o: 'Đỏ' };
 
 export const CHAOS_EFFECT_LABEL: Record<string, string> = {
@@ -68,6 +81,63 @@ function sourceHighlight(ev: ChaosEvent): ChaosHighlight[] {
   return ev.legendAt
     ? [{ ...ev.legendAt, kind: 'source', label: 'Đế Giang' }]
     : [];
+}
+
+export function chaosPreparationNotice(
+  ev: ChaosEvent,
+): ChaosPreparationContent | null {
+  if (ev.kind !== 'flip') return null;
+  const faceLabel = ev.face === 'heads' ? 'MẶT NGỬA' : 'MẶT ÚP';
+  const effectLabel = CHAOS_EFFECT_LABEL[ev.effect] ?? ev.effect;
+  const owner = ev.side;
+  const foe: Side = owner === 'm' ? 'o' : 'm';
+  const target = ev.detail.targetSide ?? (ev.face === 'heads' ? owner : foe);
+  let line = '';
+  let detail = 'Hãy nhìn các ô sắp được tô sáng trên bàn để thấy hiệu ứng chạm tới đâu.';
+
+  switch (ev.effect) {
+    case 'kho-troi':
+      line = `Kho trời sắp mở cho ${sideName(target)} — linh khí của phe này sắp tăng.`;
+      detail = 'Nếu thanh linh khí đã chạm trần, phần vượt trần sẽ tan vào hư vô.';
+      break;
+    case 'nang-luong-dai-loan':
+      line =
+        ev.face === 'heads'
+          ? `Năng lượng của ${sideName(owner)} sắp được nạp đầy cho toàn quân.`
+          : `Năng lượng của ${sideName(owner)} sắp bị rút sạch khỏi toàn quân.`;
+      detail = 'Thanh ⚡ của phe chủ Đế Giang sẽ thay đổi ngay trong giai đoạn thực hiện.';
+      break;
+    case 'nuot-ke-manh':
+      line = `Đế Giang sắp nuốt các quân thường cấp 5 trở lên của ${sideName(target)}.`;
+      detail = 'Quân được bảo vệ tuyệt đối vẫn sống sót và sẽ được tô sáng màu vàng.';
+      break;
+    case 'sinh-tu':
+      line =
+        ev.face === 'heads'
+          ? 'Đế Giang sắp nhận thêm lượt tồn tại.'
+          : 'Đế Giang sắp tan biến vào hỗn mang.';
+      detail =
+        ev.face === 'heads'
+          ? 'Số lượt còn lại của nó sẽ tăng ngay trên bàn.'
+          : 'Chỉ bảo vệ tuyệt đối mới có thể giữ nó lại; nếu không, nó sẽ rời bàn ngay.';
+      break;
+    case 'nem-ke-manh-nhat':
+      line = `Quân thường mạnh nhất của ${sideName(target)} sắp bị ném tới một ô trống ngẫu nhiên.`;
+      detail = 'Quân bị ném có thể đáp xuống sông, ô cháy hoặc ngay cạnh Đế Giang — hãy theo dõi đường bay.';
+      break;
+    case 'hoi-sinh-dai-loan':
+      line = `Hai quân thường đã mất mạnh nhất của ${sideName(target)} sắp hồi sinh cạnh hang nhà.`;
+      detail = 'Nếu thiếu quân đã mất hoặc thiếu ô trống hợp lệ, số quân hồi sinh có thể ít hơn hai.';
+      break;
+  }
+
+  return {
+    title: `ĐẾ GIANG — ${faceLabel} · ${effectLabel.toUpperCase()}`,
+    faceLabel,
+    effectLabel,
+    line,
+    detail,
+  };
 }
 
 function landingText(kind: ChaosLandingKind | undefined, owner?: Side): string {

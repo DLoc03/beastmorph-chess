@@ -57,7 +57,7 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
   ],
   'nguu-loc': [
     'Không di chuyển — thần thú của rừng và vùng đất nhà.',
-    'TẠO RỪNG (một lần duy nhất, ngay khi triệu hồi): chọn tâm rừng trong bán kính 4 ô quanh Ngưu Lộc, một khu rừng 3×3 mọc lên; ô chồng sông hoặc hang không thành rừng, phủ lên ô bẫy được. Rừng tồn tại theo mạng của Ngưu Lộc — nó bị hạ hoặc hết hạn thì rừng tan.',
+    'TẠO RỪNG (một lần duy nhất, ngay khi triệu hồi): chọn tâm rừng ở BẤT KỲ ĐÂU trên bàn, không giới hạn khoảng cách quanh Ngưu Lộc, một khu rừng 3×3 mọc lên; ô chồng sông hoặc hang không thành rừng, phủ lên ô bẫy được. Rừng tồn tại theo mạng của Ngưu Lộc — nó bị hạ hoặc hết hạn thì rừng tan.',
     'Đồng minh đứng trong rừng của Ngưu Lộc HOẶC đứng kề (8 ô) nó được +1 cấp hiệu dụng — không cộng dồn (tối đa +1, kể cả khi đứng trong rừng tự nhiên ở Thần Thoại). Quân biến hình không ăn được quân trong rừng và không đi vào được rừng.',
     'BẪY THẮNG RỪNG: quân đứng ô vừa là bẫy địch vừa là rừng thì +1 bị vô hiệu. Lửa Rồng đốt mất từng ô rừng của Ngưu Lộc trong vùng lửa — rừng tự nhiên là địa hình nên không cháy, chỉ rừng tạo mới cháy.',
   ],

@@ -145,7 +145,7 @@ describe('A2 — nhãn nhánh/hướng theo góc nhìn (v0.5)', () => {
     expect(ngang).not.toBeNull();
     expect(doc.textContent).toContain('DỌC');
     expect(ngang.textContent).toContain('NGANG');
-    expect(bar.textContent).toContain('khóa các lựa chọn còn lại');
+    expect(bar.textContent).toContain('khóa hai kiểu còn lại');
     // Không còn nút thập tự của v0.6.0
     expect(bar.querySelectorAll('button[data-fire-mode="thap-tu"]')).toHaveLength(0);
   });

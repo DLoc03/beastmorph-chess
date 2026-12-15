@@ -82,6 +82,8 @@ import {
   type ConvertAction,
   type FloodState,
   type GameState,
+  type LegendEvent,
+  type LegendEventHighlight,
   type LegendForest,
   type MoveAction,
   type PendingRebirth,
@@ -130,6 +132,8 @@ interface Draft {
   /** v0.10.0: RNG + sự kiện Hỗn Mang của hành động này. */
   rngState: number;
   chaosEvents: ChaosEvent[];
+  /** v0.10.5: sự kiện khả năng thần thú phát sinh trong hành động này. */
+  legendEvents: LegendEvent[];
   /** v0.7.0+v0.8.0: nguồn gốc từng ô rừng trên draft (đồng bộ với legendForests). */
   forestOrigins: Record<string, 'natural' | 'legend'>;
   /** Năng lượng phe hành động đã thực cộng từ nguồn bị trần +3/lượt (đi/ăn). */
@@ -182,6 +186,7 @@ function makeDraft(state: GameState): Draft {
     forestOrigins: { ...(state.forestOrigins ?? {}) },
     rngState: (state.rngState ?? DEFAULT_RNG_SEED) >>> 0,
     chaosEvents: [],
+    legendEvents: [],
     gained: 0,
     cappedGainUsed: 0,
     freshBurn: new Set<string>(),
@@ -210,11 +215,58 @@ function draftAsState(state: GameState, d: Draft): GameState {
     burrows: d.burrows,
     rngState: d.rngState,
     chaosEvents: d.chaosEvents,
+    legendEvents: d.legendEvents,
   };
 }
 
 function draftPieceAt(d: Draft, c: number, r: number): PieceState | undefined {
   return d.pieces.find((p) => p.c === c && p.r === r);
+}
+
+// ——— v0.10.5: ghi sự kiện khả năng thần thú cho thẻ thông báo hai người chơi ———
+const SIDE_NAME: Record<Side, string> = { m: 'Xanh', o: 'Đỏ' };
+
+function enginePieceName(slug: string): string {
+  return legendDef(slug)?.name ?? pieceDef(slug)?.name ?? slug;
+}
+
+function pieceRef(p: PieceState): string {
+  return `${enginePieceName(p.slug)} ${SIDE_NAME[p.side]} (${p.c},${p.r})`;
+}
+
+function legendRef(p: PieceState): string {
+  return `${enginePieceName(p.slug)} của ${SIDE_NAME[p.side]}`;
+}
+
+function hl(
+  c: number,
+  r: number,
+  kind: LegendEventHighlight['kind'],
+  label: string,
+): LegendEventHighlight {
+  return { c, r, kind, label };
+}
+
+function pushLegendEvent(
+  d: Draft,
+  ev: Omit<LegendEvent, 'id' | 'ply' | 'logText'> & { logText?: string },
+): void {
+  d.legendEvents.push({
+    ...ev,
+    id: `${d.ply + 1}:legend:${d.legendEvents.length}`,
+    ply: d.ply + 1,
+    logText: ev.logText ?? `${ev.title} — ${ev.lines.join(' ')}`,
+  });
+}
+
+/** Ngữ cảnh một đòn chí tử, để thông báo Hồ Ly nêu đúng quân/nguồn tấn công. */
+interface LethalContext {
+  attacker?: PieceState;
+  sourceSlug?: string;
+  sourceSide?: Side;
+  sourceAt?: Pos;
+  /** Cụm mô tả đòn, vd "ăn trực tiếp", "lửa Rồng", "vùng diệt Thương Long". */
+  cause: string;
 }
 
 /**
@@ -261,9 +313,33 @@ function protectedInDraft(d: Draft, piece: PieceState): boolean {
  */
 function burnEntryCheck(d: Draft, piece: PieceState): void {
   if (!d.pieces.some((p) => p.id === piece.id)) return;
-  if (!d.burning.some((b) => b.c === piece.c && b.r === piece.r)) return;
+  const burn = d.burning.find((b) => b.c === piece.c && b.r === piece.r);
+  if (!burn) return;
   if (protectedInDraft(d, piece)) return;
-  destroyPiece(d, piece);
+  const before = { ...piece };
+  destroyPiece(d, piece, undefined, {
+    sourceSlug: 'rong',
+    sourceSide: burn.owner,
+    sourceAt: { c: burn.c, r: burn.r },
+    cause: 'ô cháy của lửa Rồng',
+  });
+  // Hồ Ly đã có sự kiện cắt đuôi/chết riêng; quân khác chết vì ô cháy cũng
+  // phải được nêu rõ cho cả hai người chơi (v0.10.5).
+  if (
+    before.slug !== 'ho-ly' &&
+    !d.pieces.some((p) => p.id === before.id)
+  ) {
+    pushLegendEvent(d, {
+      kind: 'burn-death',
+      side: burn.owner,
+      legendSlug: 'rong',
+      title: `Ô CHÁY THIÊU ${enginePieceName(before.slug).toUpperCase()} ${SIDE_NAME[before.side].toUpperCase()}`,
+      lines: [
+        `${pieceRef(before)} bước/đáp vào ô đang cháy (${burn.c},${burn.r}) của lửa Rồng ${SIDE_NAME[burn.owner]} và bị thiêu ngay.`,
+      ],
+      highlights: [hl(burn.c, burn.r, 'harm', 'Ô cháy đã thiêu quân')],
+    });
+  }
 }
 
 /** Cộng năng lượng thuộc diện trần +3/lượt của phe hành động (đi thường / ăn quân). */
@@ -335,18 +411,46 @@ const ESCAPE_DIRS: readonly (readonly [number, number])[] = [
  * removePiece, không qua đây). Bảo vệ tuyệt đối chặn đòn chí tử từ trước
  * nên không tốn đuôi.
  */
+type TailOutcome = 'escaped' | 'no-tails' | 'no-cell' | 'not-fox';
+
+function lethalSourceText(ctx?: LethalContext): string {
+  if (ctx?.attacker) return `${pieceRef(ctx.attacker)} tấn công bằng ${ctx.cause}`;
+  if (ctx?.sourceSlug) {
+    return `${enginePieceName(ctx.sourceSlug)}${ctx.sourceSide ? ` của ${SIDE_NAME[ctx.sourceSide]}` : ''} gây ${ctx.cause}`;
+  }
+  return `Đòn ${ctx?.cause ?? 'tiêu diệt'}`;
+}
+
+function lethalHighlights(
+  ctx: LethalContext | undefined,
+  foxFrom: Pos,
+): LegendEventHighlight[] {
+  const out: LegendEventHighlight[] = [];
+  if (ctx?.attacker) {
+    out.push(
+      hl(ctx.attacker.c, ctx.attacker.r, 'source', 'Quân tấn công Hồ Ly'),
+    );
+  } else if (ctx?.sourceAt) {
+    out.push(hl(ctx.sourceAt.c, ctx.sourceAt.r, 'source', 'Nguồn đòn chí tử'));
+  }
+  out.push(hl(foxFrom.c, foxFrom.r, 'harm', 'Ô Hồ Ly bị tấn công'));
+  return out;
+}
+
 function tryTailEscape(
   d: Draft,
   piece: PieceState,
   exclude?: ReadonlySet<string>,
-): boolean {
-  if (piece.kind !== 'legend' || piece.slug !== 'ho-ly') return false;
-  if (!d.pieces.some((p) => p.id === piece.id)) return false;
+  ctx?: LethalContext,
+): TailOutcome {
+  if (piece.kind !== 'legend' || piece.slug !== 'ho-ly') return 'not-fox';
+  if (!d.pieces.some((p) => p.id === piece.id)) return 'not-fox';
+  const from = { c: piece.c, r: piece.r };
   const tails =
     piece.tailsLeft ??
     legendDetailNumber('ho-ly', 'tailEscape', 'maxUses') ??
     3;
-  if (tails <= 0) return false;
+  if (tails <= 0) return 'no-tails';
   for (const [dc, dr] of ESCAPE_DIRS) {
     const c = piece.c + dc;
     const r = piece.r + dr;
@@ -372,12 +476,59 @@ function tryTailEscape(
     piece.r = r;
     piece.tailsLeft = tails - 1;
     const trapOwner = trapOwnerAt(c, r, d.mode);
-    if (trapOwner && trapOwner !== piece.side && !d.newlyRooted.includes(piece.id)) {
+    const rootedByTrap =
+      !!trapOwner && trapOwner !== piece.side;
+    if (rootedByTrap && !d.newlyRooted.includes(piece.id)) {
       d.newlyRooted.push(piece.id);
     }
-    return true;
+    pushLegendEvent(d, {
+      kind: 'tail-escape',
+      side: piece.side,
+      legendSlug: 'ho-ly',
+      legendId: piece.id,
+      title: `HỒ LY ${SIDE_NAME[piece.side].toUpperCase()} CẮT ĐUÔI THẾ MẠNG — THOÁT CHẾT`,
+      lines: [
+        `${lethalSourceText(ctx)} nhắm vào Hồ Ly Chín Đuôi của ${SIDE_NAME[piece.side]} tại (${from.c},${from.r}).`,
+        `Hồ Ly cắt 1 đuôi và thoát tới (${c},${r}); còn ${piece.tailsLeft} đuôi thế mạng. Kẻ tấn công không ăn được nó.` +
+          (rootedByTrap
+            ? ' Ô thoát là bẫy địch nên Hồ Ly bị trói ở lượt kế của chủ.'
+            : ''),
+      ],
+      highlights: [
+        ...lethalHighlights(ctx, from),
+        hl(c, r, 'benefit', 'Ô Hồ Ly thoát tới'),
+      ],
+    });
+    return 'escaped';
   }
-  return false;
+  return 'no-cell';
+}
+
+function noteTailDeath(
+  d: Draft,
+  piece: PieceState,
+  outcome: TailOutcome,
+  ctx?: LethalContext,
+): void {
+  if (outcome !== 'no-tails' && outcome !== 'no-cell') return;
+  const tails =
+    piece.tailsLeft ??
+    legendDetailNumber('ho-ly', 'tailEscape', 'maxUses') ??
+    3;
+  pushLegendEvent(d, {
+    kind: 'tail-death',
+    side: piece.side,
+    legendSlug: 'ho-ly',
+    legendId: piece.id,
+    title: `HỒ LY ${SIDE_NAME[piece.side].toUpperCase()} ĐÃ CHẾT — KHÔNG THOÁT ĐƯỢC`,
+    lines: [
+      `${lethalSourceText(ctx)} hạ Hồ Ly Chín Đuôi của ${SIDE_NAME[piece.side]} tại (${piece.c},${piece.r}).`,
+      outcome === 'no-tails'
+        ? 'Hồ Ly đã hết đuôi thế mạng nên không thể cắt đuôi chạy trốn; nó chết thật và rời bàn.'
+        : `Hồ Ly còn ${tails} đuôi nhưng không còn ô trống kề hợp lệ để thoát; nó chết thật và rời bàn.`,
+    ],
+    highlights: lethalHighlights(ctx, piece),
+  });
 }
 
 /**
@@ -392,8 +543,11 @@ function destroyPiece(
   d: Draft,
   piece: PieceState,
   exclude?: ReadonlySet<string>,
+  ctx?: LethalContext,
 ): boolean {
-  if (tryTailEscape(d, piece, exclude)) return false;
+  const outcome = tryTailEscape(d, piece, exclude, ctx);
+  if (outcome === 'escaped') return false;
+  noteTailDeath(d, piece, outcome, ctx);
   removePiece(d, piece, { lost: piece.kind === 'normal' });
   return true;
 }
@@ -405,8 +559,14 @@ function destroyPiece(
  * cũ của nó và không ăn được gì (không tài nguyên nào được cộng cho việc
  * hạ thần thú, kể cả khi nó chết thật).
  */
-function captureLegend(d: Draft, target: PieceState): boolean {
-  if (tryTailEscape(d, target)) return false;
+function captureLegend(
+  d: Draft,
+  target: PieceState,
+  ctx?: LethalContext,
+): boolean {
+  const outcome = tryTailEscape(d, target, undefined, ctx);
+  if (outcome === 'escaped') return false;
+  noteTailDeath(d, target, outcome, ctx);
   removePiece(d, target, { lost: false });
   return true;
 }
@@ -470,7 +630,7 @@ function swallowAdjacent(d: Draft): void {
         )
         .sort((a, b) => a.r - b.r || a.c - b.c || a.id.localeCompare(b.id))[0]!;
       const at = { c: victim.c, r: victim.r };
-      if (destroyPiece(d, victim)) {
+      if (destroyPiece(d, victim, undefined, { attacker: legend, cause: 'nuốt chửng' })) {
         pushSwallowEvent(d, legend, { ...victim, c: at.c, r: at.r });
       }
       continue;
@@ -625,7 +785,7 @@ function resolveHonMang(d: Draft, legend: PieceState): void {
           continue;
         }
         const ref = chaosRef(p);
-        if (destroyPiece(d, p)) detail.destroyed.push(ref);
+        if (destroyPiece(d, p, undefined, { attacker: legend, cause: 'hiệu ứng Nuốt kẻ mạnh' })) detail.destroyed.push(ref);
       }
       event.fizzled = detail.destroyed.length === 0;
       break;
@@ -712,7 +872,7 @@ function resolveHonMang(d: Draft, legend: PieceState): void {
       ) {
         thrown.died = true;
         thrown.cause = 'drown';
-        destroyPiece(d, victim);
+        destroyPiece(d, victim, undefined, { attacker: legend, cause: 'ném xuống nước' });
       } else {
         burnEntryCheck(d, victim);
         if (!d.pieces.some((p) => p.id === victim.id)) {
@@ -794,16 +954,66 @@ function canSurviveWater(piece: PieceState): boolean {
 }
 
 /** Tan một nhánh băng: quân không biết bơi đang đứng trên băng bị loại (cả hai phe). */
-function meltBranch(d: Draft, branch: RiverBranch): void {
+function meltBranch(
+  d: Draft,
+  branch: RiverBranch,
+  source?: PieceState,
+): void {
+  const ownerId = d.frozenBy[branch];
+  const owner =
+    source ??
+    d.pieces.find((p) => p.id === ownerId) ??
+    undefined;
   d.frozen[branch] = false;
   d.frozenBy[branch] = null;
   const cells = riverCells(branch, d.mode);
   const cellKeys = new Set(cells.map((p) => posKey(p.c, p.r)));
+  const victims: PieceState[] = [];
+  const protectedPieces: PieceState[] = [];
   for (const p of [...d.pieces]) {
     if (!cells.some(({ c, r }) => c === p.c && r === p.r)) continue;
     if (canSurviveWater(p)) continue;
-    if (protectedInDraft(d, p)) continue; // bảo vệ tuyệt đối chống cả hệ quả tan băng
-    destroyPiece(d, p, cellKeys);
+    if (protectedInDraft(d, p)) {
+      protectedPieces.push({ ...p });
+      continue; // bảo vệ tuyệt đối chống cả hệ quả tan băng
+    }
+    victims.push({ ...p });
+    destroyPiece(d, p, cellKeys, {
+      attacker: owner,
+      sourceSlug: 'ma-mut-bang',
+      sourceSide: owner?.side,
+      sourceAt: owner ? { c: owner.c, r: owner.r } : cells[0],
+      cause: 'tan băng',
+    });
+  }
+  const gone = victims.filter((p) => !d.pieces.some((q) => q.id === p.id));
+  const escaped = victims.filter((p) => d.pieces.some((q) => q.id === p.id));
+  if (gone.length > 0 || escaped.length > 0 || protectedPieces.length > 0) {
+    pushLegendEvent(d, {
+      kind: 'ice-melt',
+      side: owner?.side ?? d.actor,
+      legendSlug: 'ma-mut-bang',
+      legendId: owner?.id,
+      branch,
+      title: `BĂNG TAN Ở NHÁNH SÔNG {branch}`,
+      lines: [
+        ...(gone.length > 0
+          ? [`Quân không biết bơi bị nước cuốn khi băng tan: ${gone.map(pieceRef).join(', ')}.`]
+          : []),
+        ...(escaped.length > 0
+          ? [`Quân thoát khỏi vùng tan băng: ${escaped.map((p) => pieceRef(d.pieces.find((q) => q.id === p.id) ?? p)).join(', ')}.`]
+          : []),
+        ...(protectedPieces.length > 0
+          ? [`Quân sống sót nhờ bảo vệ tuyệt đối: ${protectedPieces.map(pieceRef).join(', ')}.`]
+          : []),
+      ],
+      highlights: [
+        ...gone.map((p) => hl(p.c, p.r, 'harm', 'Quân chết khi băng tan')),
+        ...protectedPieces.map((p) =>
+          hl(p.c, p.r, 'protected', 'Được bảo vệ tuyệt đối'),
+        ),
+      ],
+    });
   }
 }
 
@@ -827,20 +1037,90 @@ function syncForestOrigins(d: Draft): void {
 /** Hệ quả khi một bá chủ rời bàn: Ma mút → băng của nó tan; Thương long → nước dâng rút; Ngưu Lộc → rừng tạo tan; Địa Long → hang sập. */
 function legendLeave(d: Draft, legend: PieceState): void {
   if (legend.slug === 'dia-long') {
-    // v0.9.0: hang tồn tại theo mạng của Địa Long — nó rời bàn bằng bất
-    // kỳ đường nào (bị hạ, hết hạn, lửa, vùng diệt…) thì cặp miệng hang
-    // của nó sập; quân đang đứng trên miệng hang không sao.
+    const pairs = d.burrows.filter((b) => b.legendId === legend.id);
     d.burrows = d.burrows.filter((b) => b.legendId !== legend.id);
+    for (const pair of pairs) {
+      pushLegendEvent(d, {
+        kind: 'burrow-collapse',
+        side: legend.side,
+        legendSlug: legend.slug,
+        legendId: legend.id,
+        title: `HANG CỦA ĐỊA LONG ${SIDE_NAME[legend.side].toUpperCase()} ĐÃ SẬP`,
+        lines: [
+          `${legendRef(legend)} rời bàn nên cặp miệng hang (${pair.a.c},${pair.a.r}) ↔ (${pair.b.c},${pair.b.r}) sập; không quân nào chui qua được nữa.`,
+        ],
+        highlights: [
+          hl(pair.a.c, pair.a.r, 'neutral', 'Miệng hang A đã sập'),
+          hl(pair.b.c, pair.b.r, 'neutral', 'Miệng hang B đã sập'),
+        ],
+      });
+    }
   }
   if (legend.slug === 'nguu-loc') {
-    // v0.8.0: rừng tạo tồn tại THEO MẠNG của Ngưu Lộc — nó rời bàn bằng
-    // bất kỳ đường nào (bị hạ, hết hạn, lửa, vùng diệt…) thì rừng tan.
+    const forests = d.legendForests.filter((f) => f.legendId === legend.id);
     d.legendForests = d.legendForests.filter((f) => f.legendId !== legend.id);
     syncForestOrigins(d);
+    for (const forest of forests) {
+      if (forest.cells.length === 0) continue;
+      pushLegendEvent(d, {
+        kind: 'forest-collapse',
+        side: legend.side,
+        legendSlug: legend.slug,
+        legendId: legend.id,
+        title: `RỪNG CỦA NGƯU LỘC ${SIDE_NAME[legend.side].toUpperCase()} ĐÃ TAN`,
+        lines: [
+          `${legendRef(legend)} rời bàn nên ${forest.cells.length} ô rừng tạo của nó tan; đồng minh trong rừng không còn +1 cấp từ khu rừng này.`,
+        ],
+        highlights: forest.cells.map((key) => {
+          const [c, r] = key.split(',').map(Number) as [number, number];
+          return hl(c, r, 'neutral', 'Ô rừng tạo đã tan');
+        }),
+      });
+    }
+  }
+  if (legend.slug === 'rua-co-dai') {
+    const covered = d.pieces.filter(
+      (p) =>
+        p.side === legend.side &&
+        Math.max(Math.abs(p.c - legend.c), Math.abs(p.r - legend.r)) <= 1,
+    );
+    if (covered.length > 0) {
+      pushLegendEvent(d, {
+        kind: 'protection-ended',
+        side: legend.side,
+        legendSlug: legend.slug,
+        legendId: legend.id,
+        title: `HÀO QUANG RÙA ${SIDE_NAME[legend.side].toUpperCase()} ĐÃ TẮT`,
+        lines: [
+          `${legendRef(legend)} rời bàn; các quân không còn bảo vệ tuyệt đối từ hào quang của nó: ${covered.map(pieceRef).join(', ')}.`,
+        ],
+        highlights: covered.map((p) =>
+          hl(p.c, p.r, 'neutral', 'Mất bảo vệ tuyệt đối từ Rùa'),
+        ),
+      });
+    }
+  }
+  if (legend.slug === 'phuong-hoang') {
+    const guarded = d.pieces.filter((p) => p.guardedById === legend.id);
+    if (guarded.length > 0) {
+      pushLegendEvent(d, {
+        kind: 'protection-ended',
+        side: legend.side,
+        legendSlug: legend.slug,
+        legendId: legend.id,
+        title: `BẢO HỘ PHƯỢNG ${SIDE_NAME[legend.side].toUpperCase()} ĐÃ TẮT`,
+        lines: [
+          `${legendRef(legend)} rời bàn; quân hồi sinh không còn bảo vệ tuyệt đối: ${guarded.map(pieceRef).join(', ')}.`,
+        ],
+        highlights: guarded.map((p) =>
+          hl(p.c, p.r, 'neutral', 'Mất bảo hộ Phượng'),
+        ),
+      });
+    }
   }
   if (legend.slug === 'ma-mut-bang') {
     for (const branch of ['L', 'R'] as RiverBranch[]) {
-      if (d.frozenBy[branch] === legend.id) meltBranch(d, branch);
+      if (d.frozenBy[branch] === legend.id) meltBranch(d, branch, legend);
     }
   }
   if (legend.slug === 'thuong-long') {
@@ -848,16 +1128,38 @@ function legendLeave(d: Draft, legend: PieceState): void {
       .filter((f) => f.legendId === legend.id)
       .flatMap((f) => [...f.cells]);
     d.floods = d.floods.filter((f) => f.legendId !== legend.id);
-    // Thương long khác đang bơi trong vùng nước vừa rút thì bị mắc cạn
-    // (trừ khi được bảo vệ tuyệt đối — nước rút cũng không diệt được nó).
+    const stranded: PieceState[] = [];
     for (const p of [...d.pieces]) {
       if (p.kind !== 'legend' || p.slug !== 'thuong-long') continue;
       if (protectedInDraft(d, p)) continue;
       if (!removedCells.includes(posKey(p.c, p.r))) continue;
       const stillWater = d.floods.some((f) => f.cells.includes(posKey(p.c, p.r)));
       if (!stillWater && terrainAt(p.c, p.r, d.mode) !== 'song') {
+        stranded.push({ ...p });
         removePiece(d, p, { lost: false });
       }
+    }
+    if (removedCells.length > 0) {
+      pushLegendEvent(d, {
+        kind: 'flood-recede',
+        side: legend.side,
+        legendSlug: legend.slug,
+        legendId: legend.id,
+        title: `NƯỚC DÂNG CỦA THƯƠNG LONG ${SIDE_NAME[legend.side].toUpperCase()} ĐÃ RÚT`,
+        lines: [
+          `${legendRef(legend)} rời bàn nên ${removedCells.length} ô nước dâng của nó rút và không còn là vùng diệt.` +
+            (stranded.length > 0
+              ? ` Thương Long bị mắc cạn và rời bàn: ${stranded.map(pieceRef).join(', ')}.`
+              : ''),
+        ],
+        highlights: [
+          ...removedCells.map((key) => {
+            const [c, r] = key.split(',').map(Number) as [number, number];
+            return hl(c, r, 'neutral', 'Ô nước dâng đã rút');
+          }),
+          ...stranded.map((p) => hl(p.c, p.r, 'harm', 'Thương Long mắc cạn')),
+        ],
+      });
     }
   }
 }
@@ -887,7 +1189,18 @@ function afterLegendArrives(d: Draft, legend: PieceState): void {
   if (!d.pieces.some((p) => p.id === legend.id)) return;
   const trapOwner = trapOwnerAt(legend.c, legend.r, d.mode);
   if (trapOwner && trapOwner !== legend.side) {
-    d.newlyRooted.push(legend.id);
+    if (!d.newlyRooted.includes(legend.id)) d.newlyRooted.push(legend.id);
+    pushLegendEvent(d, {
+      kind: 'legend-rooted',
+      side: legend.side,
+      legendSlug: legend.slug,
+      legendId: legend.id,
+      title: `${enginePieceName(legend.slug).toUpperCase()} ${SIDE_NAME[legend.side].toUpperCase()} BỊ TRÓI Ở BẪY`,
+      lines: [
+        `${legendRef(legend)} đáp vào bẫy của ${SIDE_NAME[trapOwner]} tại (${legend.c},${legend.r}); nó không di chuyển/dùng kỹ năng ở lượt kế của chủ.`,
+      ],
+      highlights: [hl(legend.c, legend.r, 'harm', 'Thần thú bị trói ở bẫy địch')],
+    });
   }
 }
 
@@ -914,14 +1227,60 @@ function tunnelTransit(d: Draft, piece: PieceState): void {
       (b.b.c === piece.c && b.b.r === piece.r),
   );
   if (!pair) return;
+  const entry = { c: piece.c, r: piece.r };
   const exit =
     pair.a.c === piece.c && pair.a.r === piece.r ? pair.b : pair.a;
-  if (draftPieceAt(d, exit.c, exit.r)) return; // miệng ra bị chặn
+  const blocker = draftPieceAt(d, exit.c, exit.r);
+  if (blocker) {
+    pushLegendEvent(d, {
+      kind: 'burrow-blocked',
+      side: pair.side,
+      legendSlug: 'dia-long',
+      legendId: pair.legendId,
+      title: 'KHÔNG CHUI ĐƯỢC HANG — MIỆNG RA BỊ CHẶN',
+      lines: [
+        `${pieceRef(piece)} kết thúc nước đi trên miệng hang (${entry.c},${entry.r}) nhưng miệng ra (${exit.c},${exit.r}) đang có ${pieceRef(blocker)} đứng, nên quân ở lại miệng vào.`,
+      ],
+      highlights: [
+        hl(entry.c, entry.r, 'neutral', 'Miệng hang vào'),
+        hl(exit.c, exit.r, 'harm', 'Miệng hang ra bị chặn'),
+      ],
+    });
+    return;
+  }
   if (draftIsWater(d, piece.c, piece.r) || draftIsWater(d, exit.c, exit.r)) {
-    return; // miệng bị nước dâng phủ — tạm không dùng được
+    pushLegendEvent(d, {
+      kind: 'burrow-blocked',
+      side: pair.side,
+      legendSlug: 'dia-long',
+      legendId: pair.legendId,
+      title: 'KHÔNG CHUI ĐƯỢC HANG — MIỆNG HANG BỊ NƯỚC PHỦ',
+      lines: [
+        `${pieceRef(piece)} kết thúc nước đi trên miệng hang (${entry.c},${entry.r}) nhưng một miệng hang đang bị nước dâng phủ, nên quân ở lại miệng vào.`,
+      ],
+      highlights: [
+        hl(entry.c, entry.r, 'neutral', 'Miệng hang vào'),
+        hl(exit.c, exit.r, 'harm', 'Miệng hang ra bị nước phủ'),
+      ],
+    });
+    return;
   }
   piece.c = exit.c;
   piece.r = exit.r;
+  pushLegendEvent(d, {
+    kind: 'burrow-transit',
+    side: pair.side,
+    legendSlug: 'dia-long',
+    legendId: pair.legendId,
+    title: `${enginePieceName(piece.slug).toUpperCase()} ${SIDE_NAME[piece.side].toUpperCase()} CHUI HANG ĐỊA LONG`,
+    lines: [
+      `${pieceRef({ ...piece, c: entry.c, r: entry.r })} chui từ miệng hang (${entry.c},${entry.r}) và ra ở (${exit.c},${exit.r}); nước đi kết thúc tại miệng ra.`,
+    ],
+    highlights: [
+      hl(entry.c, entry.r, 'neutral', 'Miệng hang vào'),
+      hl(exit.c, exit.r, 'benefit', 'Miệng hang ra'),
+    ],
+  });
 }
 
 /**
@@ -932,11 +1291,12 @@ function tunnelTransit(d: Draft, piece: PieceState): void {
  */
 function applyMosasaurZones(state: GameState, d: Draft): void {
   const st = draftAsState(state, d);
-  const zones: { ownerId: string; cells: Set<string> }[] = [];
+  const zones: { ownerId: string; owner: PieceState; cells: Set<string> }[] = [];
   for (const p of d.pieces) {
     if (p.kind === 'legend' && p.slug === 'thuong-long') {
       zones.push({
         ownerId: p.id,
+        owner: { ...p },
         cells: new Set(mosasaurZoneCells(st, p).map((c) => posKey(c.c, c.r))),
       });
     }
@@ -953,13 +1313,47 @@ function applyMosasaurZones(state: GameState, d: Draft): void {
   // quét lần hai trong cùng một lượt quét.
   const allZoneCells = new Set<string>();
   for (const z of zones) for (const k of z.cells) allZoneCells.add(k);
+  const affected: { owner: PieceState; victim: PieceState }[] = [];
   for (const v of victims) {
     if (!d.pieces.some((p) => p.id === v.id)) continue;
-    const stillInZone = zones.some(
+    const zone = zones.find(
       (z) => z.ownerId !== v.id && z.cells.has(posKey(v.c, v.r)),
     );
-    if (!stillInZone) continue;
-    destroyPiece(d, v, allZoneCells);
+    if (!zone) continue;
+    affected.push({ owner: zone.owner, victim: { ...v } });
+    destroyPiece(d, v, allZoneCells, {
+      attacker: zone.owner,
+      cause: 'vùng diệt Thương Long',
+    });
+  }
+  for (const zone of zones) {
+    const mine = affected.filter((a) => a.owner.id === zone.ownerId);
+    if (mine.length === 0) continue;
+    const gone = mine
+      .map((a) => a.victim)
+      .filter((p) => !d.pieces.some((q) => q.id === p.id));
+    const escaped = mine
+      .map((a) => a.victim)
+      .filter((p) => d.pieces.some((q) => q.id === p.id));
+    pushLegendEvent(d, {
+      kind: 'mosasaur-zone',
+      side: zone.owner.side,
+      legendSlug: 'thuong-long',
+      legendId: zone.ownerId,
+      title: `VÙNG DIỆT THƯƠNG LONG ${SIDE_NAME[zone.owner.side].toUpperCase()} QUÉT BÀN`,
+      lines: [
+        ...(gone.length > 0
+          ? [`Quân đứng trong nhánh sông/nước dâng của ${legendRef(zone.owner)} bị tiêu diệt: ${gone.map(pieceRef).join(', ')}.`]
+          : []),
+        ...(escaped.length > 0
+          ? [`Quân thoát khỏi vùng diệt: ${escaped.map((p) => pieceRef(d.pieces.find((q) => q.id === p.id) ?? p)).join(', ')}.`]
+          : []),
+      ],
+      highlights: [
+        hl(zone.owner.c, zone.owner.r, 'source', 'Thương Long chủ vùng diệt'),
+        ...gone.map((p) => hl(p.c, p.r, 'harm', 'Quân chết trong vùng diệt')),
+      ],
+    });
   }
 }
 
@@ -994,6 +1388,18 @@ function transition(
     if (legend.summonedPly === state.ply) continue;
     legend.lifetimeLeft = (legend.lifetimeLeft ?? 0) - 1;
     if (legend.lifetimeLeft <= 0) {
+      const at = { c: legend.c, r: legend.r };
+      pushLegendEvent(d, {
+        kind: 'legend-expired',
+        side: legend.side,
+        legendSlug: legend.slug,
+        legendId: legend.id,
+        title: `${enginePieceName(legend.slug).toUpperCase()} ${SIDE_NAME[legend.side].toUpperCase()} HẾT HẠN TỒN TẠI`,
+        lines: [
+          `${legendRef(legend)} hết số lượt tồn tại tại (${at.c},${at.r}) và tự rời bàn; đây không phải bị quân địch hạ.`,
+        ],
+        highlights: [hl(at.c, at.r, 'neutral', 'Ô thần thú hết hạn')],
+      });
       removePiece(d, legend, { lost: false });
     }
   }
@@ -1068,6 +1474,7 @@ function transition(
     burrows: d.burrows,
     rngState: d.rngState,
     chaosEvents: d.chaosEvents,
+    legendEvents: d.legendEvents,
     turn: nextSide,
     turnsPlayed: {
       ...state.turnsPlayed,
@@ -1141,12 +1548,13 @@ function applyMove(state: GameState, action: MoveAction): GameState {
       if (!legalAct) {
         throw new Error('Nước đi của Thương Long không hợp lệ.');
       }
+      const victim = target ? { ...target } : null;
       if (target) {
-        // Ăn đúng 1 quân: quân thường qua captureNormal (đền ⚡/+🔮 như thần
-        // thú ăn thường), thần thú địch thì hạ ngay như luật ăn của thần thú
-        // (Hồ Ly xét đuôi thế mạng trước — captureLegend).
         if (target.kind === 'legend') {
-          captureLegend(d, target);
+          captureLegend(d, target, {
+            attacker: { ...dp },
+            cause: legalAct.endAt ? 'đớp lên bờ' : 'bắt quân trong nước',
+          });
         } else {
           captureNormal(d, target, true);
         }
@@ -1154,6 +1562,24 @@ function applyMove(state: GameState, action: MoveAction): GameState {
       const end = legalAct.endAt ?? legalAct.to;
       dp.c = end.c;
       dp.r = end.r;
+      if (victim && victim.slug !== 'ho-ly') {
+        pushLegendEvent(d, {
+          kind: legalAct.endAt ? 'mosasaur-bank-bite' : 'mosasaur-capture',
+          side: dp.side,
+          legendSlug: dp.slug,
+          legendId: dp.id,
+          title: legalAct.endAt
+            ? `THƯƠNG LONG ${SIDE_NAME[dp.side].toUpperCase()} ĐỚP LÊN BỜ`
+            : `THƯƠNG LONG ${SIDE_NAME[dp.side].toUpperCase()} BẮT QUÂN TRONG NƯỚC`,
+          lines: [
+            `${legendRef(dp)} ${legalAct.endAt ? 'đớp' : 'bắt'} ${pieceRef(victim)}; Thương Long đứng lại trong nước tại (${end.c},${end.r}), không lên bờ.`,
+          ],
+          highlights: [
+            hl(end.c, end.r, 'source', 'Thương Long sau khi bắt'),
+            hl(victim.c, victim.r, 'harm', 'Quân bị Thương Long bắt'),
+          ],
+        });
+      }
       burnEntryCheck(d, dp); // ô nước không cháy — giữ kiểm tra chung cho thống nhất
       // Không afterLegendArrives: Thương Long luôn đứng trong NƯỚC — bẫy là
       // ô đất, kể cả ô đất bị dâng nước thành sông thì con thú đang bơi trên
@@ -1172,22 +1598,58 @@ function applyMove(state: GameState, action: MoveAction): GameState {
       if (!legalChain) {
         throw new Error('Chuỗi ăn của T-Rex không hợp lệ.');
       }
-      // Ăn lần lượt từng quân trong chuỗi — mỗi quân bị ăn chốt vào lostPieces
-      // NGAY khi bị ăn; T-Rex hết hạn ở transition() sau đó không khôi phục ai.
+      const chainVictims: PieceState[] = [];
       for (const cell of path) {
         const victim = draftPieceAt(d, cell.c, cell.r);
         if (victim) {
-          // v0.9.0: Hồ Ly trong chuỗi ăn xét đuôi thế mạng — thoát được
-          // thì T-Rex vẫn đáp xuống ô của nó và chuỗi ăn tiếp tục như
-          // thường (ô thoát luôn trống nên không xáo trộn các mắt xích sau).
+          chainVictims.push({ ...victim });
           if (victim.kind === 'normal') captureNormal(d, victim, true);
-          else captureLegend(d, victim);
+          else {
+            captureLegend(d, victim, {
+              attacker: { ...dp },
+              cause: 'ăn chuỗi T-Rex',
+            });
+          }
         }
         dp.c = cell.c;
         dp.r = cell.r;
-        // Ô cháy: đáp vào ô đang cháy giữa chuỗi → T-Rex bị thiêu, chuỗi dừng.
         burnEntryCheck(d, dp);
         if (!d.pieces.some((p) => p.id === dp.id)) break;
+      }
+      if (path.length > 1 || chainVictims.some((p) => p.kind === 'legend')) {
+        const gone = chainVictims.filter(
+          (p) => !d.pieces.some((q) => q.id === p.id),
+        );
+        const escaped = chainVictims.filter((p) =>
+          d.pieces.some((q) => q.id === p.id),
+        );
+        const alive = d.pieces.some((p) => p.id === dp.id);
+        pushLegendEvent(d, {
+          kind: 'trex-chain',
+          side: dp.side,
+          legendSlug: dp.slug,
+          legendId: dp.id,
+          title: `T-REX ${SIDE_NAME[dp.side].toUpperCase()} ĂN CHUỖI`,
+          lines: [
+            ...(gone.length > 0
+              ? [`T-Rex hạ ${gone.length} quân trong một lượt: ${gone.map(pieceRef).join(', ')}.`]
+              : []),
+            ...(escaped.length > 0
+              ? [`Quân thoát khỏi chuỗi ăn: ${escaped.map((p) => pieceRef(d.pieces.find((q) => q.id === p.id) ?? p)).join(', ')}.`]
+              : []),
+            alive
+              ? `T-Rex kết thúc chuỗi tại (${dp.c},${dp.r}).`
+              : 'Chuỗi ăn dừng vì T-Rex bị thiêu khi đáp vào ô cháy.',
+          ],
+          highlights: [
+            ...chainVictims.map((p) =>
+              hl(p.c, p.r, 'harm', 'Ô trong chuỗi ăn T-Rex'),
+            ),
+            ...(alive
+              ? [hl(dp.c, dp.r, 'source', 'T-Rex sau chuỗi ăn')]
+              : []),
+          ],
+        });
       }
       afterLegendArrives(d, dp);
       return transition(state, d);
@@ -1197,11 +1659,31 @@ function applyMove(state: GameState, action: MoveAction): GameState {
       throw new Error('Nước ăn của T-Rex phải mang danh sách chuỗi ăn (path).');
     }
     if (target) {
-      // Thần thú ăn (v0.2): ăn quân thường như cũ nhưng không trừ tồn tại/không
-      // giới hạn số lần; ăn THẦN THÚ địch bằng cách đáp lên ô — hạ ngay, không đấu
-      // (Hồ Ly xét đuôi thế mạng trước — thoát thì kẻ tấn công đáp ô cũ, không ăn được gì).
+      const victim = { ...target };
       if (target.kind === 'legend') {
-        captureLegend(d, target);
+        captureLegend(d, target, {
+          attacker: { ...dp },
+          cause: 'ăn trực tiếp',
+        });
+        if (
+          victim.slug !== 'ho-ly' &&
+          !d.pieces.some((p) => p.id === victim.id)
+        ) {
+          pushLegendEvent(d, {
+            kind: 'legend-capture',
+            side: dp.side,
+            legendSlug: dp.slug,
+            legendId: dp.id,
+            title: `${enginePieceName(dp.slug).toUpperCase()} ${SIDE_NAME[dp.side].toUpperCase()} HẠ THẦN THÚ`,
+            lines: [
+              `${legendRef(dp)} hạ ${pieceRef(victim)} bằng nước ăn trực tiếp và đáp xuống ô của nó.`,
+            ],
+            highlights: [
+              hl(action.from.c, action.from.r, 'source', 'Thần thú tấn công'),
+              hl(victim.c, victim.r, 'harm', 'Thần thú bị hạ'),
+            ],
+          });
+        }
       } else {
         captureNormal(d, target, true);
       }
@@ -1224,7 +1706,10 @@ function applyMove(state: GameState, action: MoveAction): GameState {
     // canCapture đã lọc cấp). Đuôi thế mạng xét trước: thoát thì quân tấn
     // công đáp xuống ô cũ và không ăn được gì. Hạ thần thú không cộng
     // ⚡ ăn quân/🔮 như mọi nước hạ thần thú; chỉ cộng ⚡ đi thường.
-    captureLegend(d, target);
+    captureLegend(d, target, {
+      attacker: { ...dp },
+      cause: 'ăn trực tiếp',
+    });
     if (isFullMode(state.mode)) addCappedEnergy(d, ENERGY_GAIN_MOVE);
   } else if (target) {
     captureNormal(d, target, true);
@@ -1331,6 +1816,7 @@ function turtleSummonPush(state: GameState, d: Draft, turtle: PieceState): void 
     [1, 0], [-1, 0], [0, 1], [0, -1],
     [1, 1], [1, -1], [-1, 1], [-1, -1],
   ];
+  const pushed: { before: PieceState; after: PieceState }[] = [];
   for (const [dc, dr] of DIRS8) {
     const ray: PieceState[] = [];
     let c = turtle.c + dc;
@@ -1346,10 +1832,42 @@ function turtleSummonPush(state: GameState, d: Draft, turtle: PieceState): void 
     for (let i = ray.length - 1; i >= 0; i--) {
       const p = ray[i]!;
       if (!canBePushedInto(state, d, p, p.c + dc, p.r + dr)) break;
+      const before = { ...p };
       p.c += dc;
       p.r += dr;
-      burnEntryCheck(d, p); // bị đẩy vào ô đang cháy → thiêu ngay (trừ bảo vệ tuyệt đối)
+      pushed.push({ before, after: { ...p } });
+      burnEntryCheck(d, p);
     }
+  }
+  if (pushed.length > 0) {
+    const alive = pushed.filter((x) =>
+      d.pieces.some((p) => p.id === x.before.id),
+    );
+    const gone = pushed.filter(
+      (x) => !d.pieces.some((p) => p.id === x.before.id),
+    );
+    pushLegendEvent(d, {
+      kind: 'turtle-push',
+      side: turtle.side,
+      legendSlug: turtle.slug,
+      legendId: turtle.id,
+      title: `RÙA CỔ ĐẠI ${SIDE_NAME[turtle.side].toUpperCase()} ĐẨY LÙI QUÂN ĐỊCH`,
+      lines: [
+        ...(alive.length > 0
+          ? [`Quân địch bị đẩy ra xa 1 ô: ${alive.map((x) => `${pieceRef(x.before)} → (${x.after.c},${x.after.r})`).join(', ')}.`]
+          : []),
+        ...(gone.length > 0
+          ? [`Quân bị đẩy vào ô cháy và bị thiêu: ${gone.map((x) => `${pieceRef(x.before)} → (${x.after.c},${x.after.r})`).join(', ')}.`]
+          : []),
+        'Đồng minh đứng kề Rùa được bảo vệ tuyệt đối bởi hào quang của nó.',
+      ],
+      highlights: [
+        hl(turtle.c, turtle.r, 'source', 'Rùa Cổ Đại vừa xuất hiện'),
+        ...pushed.map((x) =>
+          hl(x.after.c, x.after.r, 'harm', 'Ô quân địch bị đẩy tới'),
+        ),
+      ],
+    });
   }
 }
 
@@ -1389,8 +1907,8 @@ function applySummon(state: GameState, action: SummonAction): GameState {
       throw new Error('Ô hồi sinh phải là ô trống thuộc nửa bàn phe mình, không phải ô sông.');
     }
   }
-  // Ngưu Lộc (v0.8.0): triệu hồi BẮT BUỘC kèm tâm rừng hợp lệ (trong bán
-  // kính quanh ô xuất hiện); loài khác không được kèm tâm rừng.
+  // Ngưu Lộc: triệu hồi BẮT BUỘC kèm tâm rừng hợp lệ ở bất kỳ đâu trên
+  // bàn (v0.10.5 bỏ giới hạn bán kính); loài khác không được kèm tâm rừng.
   if (action.species === 'nguu-loc') {
     if (!action.forestCenter) {
       throw new Error('Triệu hồi Ngưu Lộc phải chọn tâm rừng.');
@@ -1399,7 +1917,7 @@ function applySummon(state: GameState, action: SummonAction): GameState {
       (p) => p.c === action.forestCenter!.c && p.r === action.forestCenter!.r,
     );
     if (!okCenter) {
-      throw new Error('Tâm rừng phải nằm trong bán kính cho phép quanh Ngưu Lộc.');
+      throw new Error('Tâm rừng phải nằm trên bàn và tạo được ít nhất một ô rừng.');
     }
   } else if (action.forestCenter) {
     throw new Error('Chỉ Ngưu Lộc mới tạo rừng khi triệu hồi.');
@@ -1443,6 +1961,24 @@ function applySummon(state: GameState, action: SummonAction): GameState {
       { legendId: legend.id, side, cells },
     ];
     syncForestOrigins(d);
+    pushLegendEvent(d, {
+      kind: 'forest-create',
+      side,
+      legendSlug: legend.slug,
+      legendId: legend.id,
+      title: `NGƯU LỘC ${SIDE_NAME[side].toUpperCase()} TẠO RỪNG`,
+      lines: [
+        `${legendRef(legend)} xuất hiện tại (${legend.c},${legend.r}) và tạo rừng 3×3 tâm (${action.forestCenter.c},${action.forestCenter.r}); ${cells.length} ô thành rừng tạo.`,
+        'Đồng minh trong rừng hoặc đứng kề Ngưu Lộc được +1 cấp hiệu dụng, không cộng dồn; rừng tan khi Ngưu Lộc rời bàn.',
+      ],
+      highlights: [
+        hl(legend.c, legend.r, 'source', 'Ngưu Lộc vừa xuất hiện'),
+        ...cells.map((key) => {
+          const [c, r] = key.split(',').map(Number) as [number, number];
+          return hl(c, r, 'benefit', 'Ô rừng Ngưu Lộc tạo');
+        }),
+      ],
+    });
   }
 
   // Rùa cổ đại: đẩy lùi dây chuyền các quân ĐỊCH trong 8 ô xung quanh ngay khi xuất hiện.
@@ -1481,9 +2017,22 @@ function applySummon(state: GameState, action: SummonAction): GameState {
       guardedById: legend.id,
     };
     d.pieces.push(revived);
-    // Quân hồi sinh mang bảo hộ Phượng (bảo vệ tuyệt đối) nên đứng trên ô
-    // cháy cũng vô sự — vẫn qua kiểm tra chung cho thống nhất.
     burnEntryCheck(d, revived);
+    pushLegendEvent(d, {
+      kind: 'phoenix-revive',
+      side,
+      legendSlug: legend.slug,
+      legendId: legend.id,
+      title: `PHƯỢNG HOÀNG ${SIDE_NAME[side].toUpperCase()} HỒI SINH QUÂN`,
+      lines: [
+        `${legendRef(legend)} xuất hiện tại (${legend.c},${legend.r}) và hồi sinh ${pieceRef(revived)}.`,
+        'Quân hồi sinh được bảo vệ tuyệt đối chừng nào Phượng Hoàng này còn trên bàn.',
+      ],
+      highlights: [
+        hl(legend.c, legend.r, 'source', 'Phượng Hoàng vừa xuất hiện'),
+        hl(revived.c, revived.r, 'benefit', 'Quân được hồi sinh'),
+      ],
+    });
   }
   return transition(state, d);
 }
@@ -1530,6 +2079,36 @@ function applyConvert(state: GameState, action: ConvertAction): GameState {
       ...state.spirit,
       [side]: Math.min(SPIRIT_MAX, state.spirit[side] + CONVERT_SPIRIT_GAIN),
     },
+  };
+}
+
+function areaOutcome(
+  d: Draft,
+  victims: readonly PieceState[],
+  protectedPieces: readonly PieceState[],
+): { lines: string[]; highlights: LegendEventHighlight[] } {
+  const gone = victims.filter((p) => !d.pieces.some((q) => q.id === p.id));
+  const escaped = victims.filter((p) =>
+    d.pieces.some((q) => q.id === p.id),
+  );
+  return {
+    lines: [
+      ...(gone.length > 0
+        ? [`Quân bị tiêu diệt: ${gone.map(pieceRef).join(', ')}.`]
+        : ['Không quân nào bị tiêu diệt.']),
+      ...(escaped.length > 0
+        ? [`Quân thoát khỏi vùng tác động: ${escaped.map((p) => pieceRef(d.pieces.find((q) => q.id === p.id) ?? p)).join(', ')}.`]
+        : []),
+      ...(protectedPieces.length > 0
+        ? [`Quân sống sót nhờ bảo vệ tuyệt đối: ${protectedPieces.map(pieceRef).join(', ')}.`]
+        : []),
+    ],
+    highlights: [
+      ...gone.map((p) => hl(p.c, p.r, 'harm', 'Quân bị tiêu diệt')),
+      ...protectedPieces.map((p) =>
+        hl(p.c, p.r, 'protected', 'Được bảo vệ tuyệt đối'),
+      ),
+    ],
   };
 }
 
@@ -1614,13 +2193,28 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       // v0.9.0: Hồ Ly trong vùng lửa xét đuôi thế mạng — ô thoát không
       // được nằm trong vùng lửa của chính đòn này (exclude = fireCells).
       const fireCellKeys = new Set(fireCells.map((p) => posKey(p.c, p.r)));
+      const fireVictims: PieceState[] = [];
+      const fireProtected: PieceState[] = [];
       for (const { c, r } of fireCells) {
         const occ = draftPieceAt(d, c, r);
-        if (occ && !protectedInDraft(d, occ)) destroyPiece(d, occ, fireCellKeys);
+        if (!occ) continue;
+        if (protectedInDraft(d, occ)) {
+          fireProtected.push({ ...occ });
+          continue;
+        }
+        fireVictims.push({ ...occ });
+        destroyPiece(d, occ, fireCellKeys, {
+          attacker: { ...dl },
+          cause: 'lửa Rồng',
+        });
       }
       // v0.8.0: lửa Rồng ĐỐT RỪNG TẠO — từng ô rừng tạo trong vùng lửa bị
       // mất lớp rừng tạo (cả 3 lựa chọn phun). Rừng TỰ NHIÊN là địa hình:
       // không bị đốt (lớp tạo phủ trên rừng tự nhiên thì chỉ mất lớp tạo).
+      const forestCellsBefore = d.legendForests.reduce(
+        (n, f) => n + f.cells.length,
+        0,
+      );
       if (d.legendForests.length > 0) {
         const fireKeys = new Set(fireCells.map((p) => posKey(p.c, p.r)));
         d.legendForests = d.legendForests
@@ -1628,6 +2222,9 @@ function applySkill(state: GameState, action: SkillAction): GameState {
           .filter((f) => f.cells.length > 0);
         syncForestOrigins(d);
       }
+      const forestCellsBurned =
+        forestCellsBefore -
+        d.legendForests.reduce((n, f) => n + f.cells.length, 0);
       // Lửa vẫn phá băng: có ô sông đóng băng trong vùng lửa → tan băng cả
       // nhánh đó (kèm hệ quả tan băng: quân không biết bơi đứng trên băng bị loại).
       const melted = new Set<RiverBranch>();
@@ -1636,7 +2233,7 @@ function applySkill(state: GameState, action: SkillAction): GameState {
         const branch = riverBranchAt(c, r, state.mode);
         if (branch && d.frozen[branch] && !melted.has(branch)) {
           melted.add(branch);
-          meltBranch(d, branch);
+          meltBranch(d, branch, dl);
         }
       }
       // v0.3 — Ô CHÁY KÉO DÀI: các ô ĐẤT trúng lửa tiếp tục cháy
@@ -1658,6 +2255,40 @@ function applySkill(state: GameState, action: SkillAction): GameState {
           ];
           d.freshBurn.add(key);
         }
+      }
+      {
+        const outcome = areaOutcome(d, fireVictims, fireProtected);
+        const modeText =
+          action.mode === 'duong-thang'
+            ? action.dir === 'ngang'
+              ? 'đường thẳng ngang (dải 3 hàng suốt bàn)'
+              : 'đường thẳng dọc (dải 3 cột suốt bàn)'
+            : 'đốt xung quanh (8 ô kề)';
+        pushLegendEvent(d, {
+          kind: 'dragon-fire',
+          side: dl.side,
+          legendSlug: dl.slug,
+          legendId: dl.id,
+          title: `RỒNG ${SIDE_NAME[dl.side].toUpperCase()} PHUN LỬA`,
+          lines: [
+            `${legendRef(dl)} dùng ${modeText}; hai kiểu lửa còn lại bị khóa.`,
+            ...outcome.lines,
+            ...(forestCellsBurned > 0
+              ? [`Lửa đốt mất ${forestCellsBurned} ô rừng tạo; rừng tự nhiên không bị đốt.`]
+              : []),
+            ...(melted.size > 0
+              ? [`Lửa làm tan băng ${melted.size} nhánh sông.`]
+              : []),
+            action.mode === 'duong-thang'
+              ? 'Đòn đường thẳng không để lại ô cháy kéo dài.'
+              : 'Các ô đất trúng lửa tiếp tục cháy và sẽ thiêu quân bước vào.',
+          ],
+          highlights: [
+            hl(dl.c, dl.r, 'source', 'Rồng vừa phun lửa'),
+            ...fireCells.map((p) => hl(p.c, p.r, 'harm', 'Ô trong vùng lửa')),
+            ...outcome.highlights,
+          ],
+        });
       }
       break;
     }
@@ -1682,14 +2313,53 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       // Mọi quân đang đứng trên các ô bị dâng bị tiêu diệt ngay (không ngoại lệ
       // trừ BẢO VỆ TUYỆT ĐỐI) — sau đó vùng diệt ở transition() giữ các ô này "nóng".
       // v0.9.0: Hồ Ly trên ô bị ngập xét đuôi thế mạng, ô thoát ngoài vùng dâng.
+      const floodVictims: PieceState[] = [];
+      const floodProtected: PieceState[] = [];
       for (const key of cellKeys) {
         const [c, r] = key.split(',').map(Number) as [number, number];
         const occ = draftPieceAt(d, c, r);
-        if (occ && !protectedInDraft(d, occ)) destroyPiece(d, occ, cellKeys);
+        if (!occ) continue;
+        if (protectedInDraft(d, occ)) {
+          floodProtected.push({ ...occ });
+          continue;
+        }
+        floodVictims.push({ ...occ });
+        destroyPiece(d, occ, cellKeys, {
+          attacker: { ...dl },
+          cause: 'nước dâng Thương Long',
+        });
       }
-      // v0.3: nước dâng DẬP TẮT mọi ô cháy trong phạm vi dâng.
+      const extinguished = d.burning.filter((b) =>
+        cellKeys.has(posKey(b.c, b.r)),
+      ).length;
       d.burning = d.burning.filter((b) => !cellKeys.has(posKey(b.c, b.r)));
       d.floods = [...d.floods, { legendId: legend.id, cells: [...cellKeys] }];
+      {
+        const outcome = areaOutcome(d, floodVictims, floodProtected);
+        pushLegendEvent(d, {
+          kind: 'mosasaur-flood',
+          side: dl.side,
+          legendSlug: dl.slug,
+          legendId: dl.id,
+          branch,
+          title: `THƯƠNG LONG ${SIDE_NAME[dl.side].toUpperCase()} DÂNG NƯỚC`,
+          lines: [
+            `${legendRef(dl)} dâng nước quanh nhánh sông {branch}; ${cellKeys.size} ô đất thành nước thuộc vùng diệt cho tới khi nó rời bàn.`,
+            ...outcome.lines,
+            ...(extinguished > 0
+              ? [`Nước dâng dập tắt ${extinguished} ô đang cháy.`]
+              : []),
+          ],
+          highlights: [
+            hl(dl.c, dl.r, 'source', 'Thương Long vừa dâng nước'),
+            ...[...cellKeys].map((key) => {
+              const [c, r] = key.split(',').map(Number) as [number, number];
+              return hl(c, r, 'neutral', 'Ô nước dâng');
+            }),
+            ...outcome.highlights,
+          ],
+        });
+      }
       break;
     }
     case 'dong-bang-song': {
@@ -1700,13 +2370,42 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       // v0.9.0: Hồ Ly trên sông đóng băng xét đuôi thế mạng, ô thoát trên đất.
       const cells = riverCells(branch, state.mode);
       const cellKeys = new Set(cells.map((p) => posKey(p.c, p.r)));
+      const freezeVictims: PieceState[] = [];
+      const freezeProtected: PieceState[] = [];
       for (const p of [...d.pieces]) {
         if (!cells.some(({ c, r }) => c === p.c && r === p.r)) continue;
-        if (protectedInDraft(d, p)) continue;
-        destroyPiece(d, p, cellKeys);
+        if (protectedInDraft(d, p)) {
+          freezeProtected.push({ ...p });
+          continue;
+        }
+        freezeVictims.push({ ...p });
+        destroyPiece(d, p, cellKeys, {
+          attacker: { ...dl },
+          cause: 'đóng băng sông Ma Mút Băng',
+        });
       }
       d.frozen[branch] = true;
       d.frozenBy[branch] = legend.id;
+      {
+        const outcome = areaOutcome(d, freezeVictims, freezeProtected);
+        pushLegendEvent(d, {
+          kind: 'mammoth-freeze',
+          side: dl.side,
+          legendSlug: dl.slug,
+          legendId: dl.id,
+          branch,
+          title: `MA MÚT BĂNG ${SIDE_NAME[dl.side].toUpperCase()} ĐÓNG BĂNG SÔNG`,
+          lines: [
+            `${legendRef(dl)} đóng băng nhánh sông {branch}; nhánh này thành băng cho tới khi Ma Mút rời bàn hoặc bị lửa phá.`,
+            ...outcome.lines,
+          ],
+          highlights: [
+            hl(dl.c, dl.r, 'source', 'Ma Mút Băng vừa đóng băng sông'),
+            ...cells.map((p) => hl(p.c, p.r, 'neutral', 'Ô sông vừa đóng băng')),
+            ...outcome.highlights,
+          ],
+        });
+      }
       break;
     }
     case 'dich-chuyen': {
@@ -1728,17 +2427,34 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       if (!destOk) {
         throw new Error('Ô đích dịch chuyển không hợp lệ.');
       }
+      const passengerBefore = { ...passenger };
+      const birdAt = { c: dl.c, r: dl.r };
       passenger.c = dest.c;
       passenger.r = dest.r;
-      // Đáp xuống ô đang cháy thì bị thiêu như mọi quân bước vào ô cháy
-      // (trừ bảo vệ tuyệt đối) — Chim Lạc Việt vẫn biến mất như thường.
       burnEntryCheck(d, passenger);
-      // Dùng kỹ năng xong Chim Lạc Việt BIẾN MẤT NGAY: rời bàn qua
-      // removePiece như mọi đường khác — ở Thần Thoại, nếu đây là thần
-      // thú đầu tiên rời bàn thì ĐIỂM CHUYỂN kích hoạt theo cơ chế sẵn có.
+      const passengerAlive = d.pieces.some((p) => p.id === passenger.id);
       if (d.pieces.some((p) => p.id === dl.id)) {
         removePiece(d, dl, { lost: false });
       }
+      pushLegendEvent(d, {
+        kind: 'lac-viet-teleport',
+        side: dl.side,
+        legendSlug: dl.slug,
+        legendId: dl.id,
+        title: `CHIM LẠC VIỆT ${SIDE_NAME[dl.side].toUpperCase()} DỊCH CHUYỂN QUÂN`,
+        lines: [
+          `${legendRef(dl)} dịch chuyển ${pieceRef(passengerBefore)} tới (${dest.c},${dest.r}).`,
+          passengerAlive
+            ? 'Quân được chở đáp xuống an toàn và có thể hành động bình thường ở lượt sau của phe mình.'
+            : 'Quân được chở đáp vào ô đang cháy và bị thiêu ngay.',
+          'Dùng kỹ năng xong Chim Lạc Việt biến mất khỏi bàn.',
+        ],
+        highlights: [
+          hl(birdAt.c, birdAt.r, 'source', 'Chim Lạc Việt trước khi biến mất'),
+          hl(passengerBefore.c, passengerBefore.r, 'neutral', 'Ô quân được chở rời đi'),
+          hl(dest.c, dest.r, passengerAlive ? 'benefit' : 'harm', 'Ô quân được chở đáp xuống'),
+        ],
+      });
       break;
     }
     case 'hoan-doi': {
@@ -1755,21 +2471,42 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       if (!target || target.id === dl.id) {
         throw new Error('Quân hoán đổi không tồn tại.');
       }
+      const foxBefore = { ...dl };
+      const targetBefore = { ...target };
       const fromC = dl.c;
       const fromR = dl.r;
       dl.c = target.c;
       dl.r = target.r;
       target.c = fromC;
       target.r = fromR;
-      // Đáp xuống ô đang cháy thì bị thiêu như mọi quân bước vào ô cháy
-      // (Hồ Ly xét đuôi thế mạng; quân thường được bảo vệ tuyệt đối thì
-      // vô sự). Hoán đổi KHÔNG kích hoạt chui hang — đây là đổi chỗ,
-      // không phải bước vào miệng hang.
       burnEntryCheck(d, dl);
       burnEntryCheck(d, target);
-      // Thần thú bị đổi chỗ đáp vào bẫy địch thì bị trói như đáp thường.
       afterLegendArrives(d, dl);
       if (target.kind === 'legend') afterLegendArrives(d, target);
+      {
+        const foxNow = d.pieces.find((p) => p.id === dl.id);
+        const targetNow = d.pieces.find((p) => p.id === target.id);
+        pushLegendEvent(d, {
+          kind: 'ho-ly-swap',
+          side: dl.side,
+          legendSlug: dl.slug,
+          legendId: dl.id,
+          title: `HỒ LY ${SIDE_NAME[dl.side].toUpperCase()} HOÁN ĐỔI VỊ TRÍ`,
+          lines: [
+            `${legendRef(foxBefore)} hoán đổi với ${pieceRef(targetBefore)}.`,
+            foxNow
+              ? `Hồ Ly hiện ở (${foxNow.c},${foxNow.r})${foxNow.c !== targetBefore.c || foxNow.r !== targetBefore.r ? ' sau khi cắt đuôi thoát khỏi ô cháy' : ''}; còn ${foxNow.tailsLeft ?? 3} đuôi thế mạng.`
+              : 'Hồ Ly đáp vào ô cháy và đã chết thật, không thoát được.',
+            targetNow
+              ? `${enginePieceName(targetBefore.slug)} ${SIDE_NAME[targetBefore.side]} hiện ở (${targetNow.c},${targetNow.r}).`
+              : `${enginePieceName(targetBefore.slug)} ${SIDE_NAME[targetBefore.side]} đáp vào ô cháy và bị thiêu.`,
+          ],
+          highlights: [
+            hl(foxBefore.c, foxBefore.r, 'source', 'Ô Hồ Ly rời đi'),
+            hl(targetBefore.c, targetBefore.r, 'benefit', 'Ô Hồ Ly hoán đổi tới'),
+          ],
+        });
+      }
       break;
     }
     case 'hon-mang': {
@@ -1785,6 +2522,7 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       // (legendLeave gỡ khi nó rời bàn).
       useSkill('dao-hang');
       const mouthB = action.target!;
+      const oldPair = d.burrows.find((b) => b.legendId === dl.id);
       d.burrows = [
         ...d.burrows.filter((b) => b.legendId !== dl.id),
         {
@@ -1794,6 +2532,24 @@ function applySkill(state: GameState, action: SkillAction): GameState {
           b: { c: mouthB.c, r: mouthB.r },
         },
       ];
+      pushLegendEvent(d, {
+        kind: 'dia-long-dig',
+        side: dl.side,
+        legendSlug: dl.slug,
+        legendId: dl.id,
+        title: `ĐỊA LONG ${SIDE_NAME[dl.side].toUpperCase()} ĐÀO HANG`,
+        lines: [
+          `${legendRef(dl)} đào cặp miệng hang A (${dl.c},${dl.r}) ↔ B (${mouthB.c},${mouthB.r}).`,
+          'Quân thường/quân biến hình của cả hai phe kết thúc nước đi trên một miệng sẽ chui ra miệng kia nếu miệng ra trống và không bị nước phủ.',
+          ...(oldPair
+            ? [`Cặp hang cũ (${oldPair.a.c},${oldPair.a.r}) ↔ (${oldPair.b.c},${oldPair.b.r}) đã sập.`]
+            : []),
+        ],
+        highlights: [
+          hl(dl.c, dl.r, 'source', 'Miệng hang A'),
+          hl(mouthB.c, mouthB.r, 'benefit', 'Miệng hang B'),
+        ],
+      });
       break;
     }
     default:

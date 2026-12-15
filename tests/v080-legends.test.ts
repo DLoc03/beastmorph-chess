@@ -2,7 +2,7 @@
 // v0.8.0 — ĐỢT THẦN THÚ 2: NGƯU LỘC + CHIM LẠC VIỆT
 // (hồ sơ Nguyen KHÓA 2026-12-14)
 // - Ngưu Lộc 16🔮/7, bất động, tạo rừng 3×3 một lần khi triệu hồi
-//   (tâm trong bán kính 4), rừng theo mạng, lửa đốt rừng tạo,
+//   (tâm rừng toàn bàn từ v0.10.5), rừng theo mạng, lửa đốt rừng tạo,
 //   đồng minh trong rừng/kề nó +1 không cộng dồn, bẫy thắng rừng,
 //   biến hình bị chặn bởi rừng tạo.
 // - Chim Lạc Việt 22🔮/4, bay ≤3 ô 8 hướng không ăn quân, dịch
@@ -152,22 +152,21 @@ describe('Ngưu Lộc — tạo rừng khi triệu hồi', () => {
     expect(afterTrap.legendForests[0]!.cells).toHaveLength(8);
   });
 
-  it('tâm rừng ngoài bán kính 4 không sinh hành động và apply ném lỗi; thiếu tâm cũng ném', () => {
+  it('v0.10.5: tâm rừng xa Ngưu Lộc vẫn hợp lệ; thiếu tâm vẫn ném lỗi', () => {
     const s = base();
-    // Từ tế đàn (1,9), tâm (4,4) cách Chebyshev 5 > 4.
+    // Từ tế đàn (1,9), tâm (4,4) cách Chebyshev 5 — trước v0.10.5 bị cấm.
     expect(
       summonsOf(s, 'nguu-loc').some(
         (x) => x.at.c === 1 && x.at.r === 9 && x.forestCenter?.c === 4 && x.forestCenter?.r === 4,
       ),
-    ).toBe(false);
-    expect(() =>
-      applyAction(s, {
-        type: 'summon',
-        species: 'nguu-loc',
-        at: { c: 1, r: 9 },
-        forestCenter: { c: 4, r: 4 },
-      }),
-    ).toThrow();
+    ).toBe(true);
+    const after = applyAction(s, {
+      type: 'summon',
+      species: 'nguu-loc',
+      at: { c: 1, r: 9 },
+      forestCenter: { c: 4, r: 4 },
+    });
+    expect(after.legendForests[0]?.cells.length).toBeGreaterThan(0);
     expect(() =>
       applyAction(s, { type: 'summon', species: 'nguu-loc', at: { c: 1, r: 9 } }),
     ).toThrow();

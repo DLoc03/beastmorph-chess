@@ -192,8 +192,8 @@ describe('thanh kỹ năng + hiến tế + đổi (GĐ3)', () => {
     btn.click(); // mới chỉ MỞ lựa chọn chế độ — chưa phun
     await tick();
     expect(game.getState().pieces.some((p) => p.slug === 'ho' && p.side === 'o')).toBe(true);
-    expect(bar.textContent).toContain('chọn 1 trong 3 lựa chọn');
-    expect(bar.textContent).toContain('khóa các lựa chọn còn lại'); // v0.6.1: thể hiện rõ khóa chéo
+    expect(bar.textContent).toContain('Chọn 1 trong 3 kiểu phun lửa');
+    expect(bar.textContent).toContain('khóa hai kiểu còn lại'); // v0.6.1: thể hiện rõ khóa chéo
     // Có đủ 3 lựa chọn: Đốt xung quanh + Đường thẳng DỌC + Đường thẳng NGANG
     expect(bar.querySelector('button[data-fire-mode="vung-quanh"]')).not.toBeNull();
     expect(

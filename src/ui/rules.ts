@@ -56,6 +56,10 @@ export interface RulesConfig {
     };
   };
   summon: { maxLegendsOnBoardPerSide: number };
+  winConditions: {
+    passDrawLimit: number;
+    turnLimit_CONFIRM: { turnsPerSide: number };
+  };
   transform: {
     tiers: Record<string, TransformTierDef>;
     ignoresRank: boolean;

@@ -302,12 +302,14 @@ export class RoomCore {
     // chuỗi pass — nếu không, state cuối chỉ còn sự kiện của pass và cả hai
     // client đều mất thông báo phân giải/nuốt chửng vừa xảy ra.
     const chaosEvents = [...(next.chaosEvents ?? [])];
+    const legendEvents = [...(next.legendEvents ?? [])];
     while (!next.winner && legalActions(next).length === 0) {
       passes.push(next.turn);
       next = applyAction(next, { type: 'pass' });
       chaosEvents.push(...(next.chaosEvents ?? []));
+      legendEvents.push(...(next.legendEvents ?? []));
     }
-    this.data.state = { ...next, chaosEvents };
+    this.data.state = { ...next, chaosEvents, legendEvents };
     this.recordAction(action, side, passes);
   }
 

@@ -1,6 +1,6 @@
 {
   "_ghi_chu": "Mọi con số cân bằng nằm ở đây. Engine KHÔNG được code cứng các số này. Khóa có hậu tố _CONFIRM là giá trị mặc định tạm, chờ anh Hùng xác nhận.",
-  "version": "0.10.4",
+  "version": "0.10.5",
   "board": {
     "cols": 9,
     "rows": 11,
@@ -436,9 +436,8 @@
       },
       "forest": {
         "size": 3,
-        "centerRadius": 4,
         "rankBonus": 1,
-        "effect": "v0.8.0 (hồ sơ KHÓA 2026-12-14): KHÔNG di chuyển. Khi triệu hồi tạo rừng 3×3 MỘT LẦN DUY NHẤT — tâm rừng do người chơi chọn trong bán kính 4 ô (khoảng cách Chebyshev) quanh Ngưu Lộc; ô chồng sông/nước dâng/hang thì KHÔNG thành rừng, phủ lên ô bẫy được. Rừng tạo tồn tại THEO MẠNG của Ngưu Lộc (nó chết/hết hạn → rừng tan); lửa Rồng đốt mất từng ô rừng tạo trong vùng lửa (rừng TỰ NHIÊN là địa hình, không bị đốt). Đồng minh đứng trong rừng tạo HOẶC kề Ngưu Lộc được +1 cấp hiệu dụng, KHÔNG cộng dồn; quân biến hình không ăn được quân trong rừng tạo và không đi vào được rừng tạo. BẪY THẮNG RỪNG: quân đứng ô vừa bẫy địch vừa rừng thì +1 bị vô hiệu (cấp hiệu dụng vẫn 0 theo luật bẫy)."
+        "effect": "v0.8.0, nâng sức mạnh v0.10.5: KHÔNG di chuyển. Khi triệu hồi tạo rừng 3×3 MỘT LẦN DUY NHẤT — tâm rừng do người chơi chọn ở BẤT KỲ ĐÂU trên bàn (v0.10.5 nâng sức mạnh: bỏ giới hạn bán kính quanh Ngưu Lộc); ô chồng sông/nước dâng/hang thì KHÔNG thành rừng, phủ lên ô bẫy được. Rừng tạo tồn tại THEO MẠNG của Ngưu Lộc (nó chết/hết hạn → rừng tan); lửa Rồng đốt mất từng ô rừng tạo trong vùng lửa (rừng TỰ NHIÊN là địa hình, không bị đốt). Đồng minh đứng trong rừng tạo HOẶC kề Ngưu Lộc được +1 cấp hiệu dụng, KHÔNG cộng dồn; quân biến hình không ăn được quân trong rừng tạo và không đi vào được rừng tạo. BẪY THẮNG RỪNG: quân đứng ô vừa bẫy địch vừa rừng thì +1 bị vô hiệu (cấp hiệu dụng vẫn 0 theo luật bẫy)."
       }
     },
     "chim-lac-viet": {
@@ -452,7 +451,7 @@
         "effect": "Bay tối đa 3 ô theo cả 8 hướng (kể cả chéo), bay qua sông và mọi vật cản, đáp được xuống ô sông; KHÔNG ăn quân — chỉ đáp ô trống, không vào hang."
       },
       "teleport": {
-        "effect": "v0.8.0 (hồ sơ KHÓA 2026-12-14): kỹ năng DỊCH CHUYỂN (tốn lượt) — đưa MỘT quân đồng minh thường (kể cả đang kiệt sức/vừa biến hình; KHÔNG chở thần thú) tới ô trống bất kỳ TRỪ hang, bẫy và ô địch đang đứng; ô đích phải CÙNG MÔI TRƯỜNG với quân được chở (đất→đất, nước→nước); không thả quân đang kiệt sức (vừa biến hình) vào ô rừng (tự nhiên lẫn rừng tạo), quân thường thả vào rừng được và nhận +1 như thường. Dùng kỹ năng xong Chim Lạc Việt BIẾN MẤT NGAY (rời bàn — ở Thần Thoại, nếu là thần thú đầu tiên rời bàn thì kích hoạt ĐIỂM CHUYỂN như mọi đường rời bàn khác). Chưa dùng kỹ năng thì sống 4 lượt rồi hết hạn biến mất."
+        "effect": "v0.8.0, nâng sức mạnh v0.10.5: kỹ năng DỊCH CHUYỂN (tốn lượt) — đưa MỘT quân đồng minh thường (kể cả đang kiệt sức/vừa biến hình; KHÔNG chở thần thú) tới ô trống bất kỳ TRỪ hang, bẫy và ô địch đang đứng; ô đích phải CÙNG MÔI TRƯỜNG với quân được chở (đất→đất, nước→nước); không thả quân đang kiệt sức (vừa biến hình) vào ô rừng (tự nhiên lẫn rừng tạo), quân thường thả vào rừng được và nhận +1 như thường. Dùng kỹ năng xong Chim Lạc Việt BIẾN MẤT NGAY (rời bàn — ở Thần Thoại, nếu là thần thú đầu tiên rời bàn thì kích hoạt ĐIỂM CHUYỂN như mọi đường rời bàn khác). Chưa dùng kỹ năng thì sống 4 lượt rồi hết hạn biến mất."
       }
     },
     "ho-ly": {

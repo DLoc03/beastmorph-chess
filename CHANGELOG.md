@@ -2,6 +2,37 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.10.5] — 2026-12-15
+
+**UX kích hoạt thần thú + đại tu cẩm nang + nâng sức mạnh Ngưu Lộc:**
+
+1. **Đế Giang phân giải thành 3 giai đoạn:** dialog Chuẩn bị ở giữa màn
+   hình công bố mặt và hiệu ứng vừa rút, hiệu ứng Thực hiện trực quan
+   trên bàn với highlight/chuyển động, rồi thẻ Hậu quả chi tiết kèm
+   nhật ký. Cả hai người chơi đều thấy, kể cả bot/đối thủ online kích
+   hoạt; có nút đi tiếp/bỏ qua, reduced-motion rút gọn, reconnect
+   không phát lại. Cẩm nang vẫn giữ bí mật năng lực.
+2. **Chỉ dẫn từng bước cho mọi kỹ năng thần thú và biến hình:** mỗi bước
+   ghi rõ “Bước x/y”, việc cần chọn/làm ngay và điều kiện liên quan;
+   Phượng Hoàng hồi sinh ghi rõ bước chọn tế đàn và bước chọn nơi đặt
+   quân cờ hồi sinh.
+3. **Thông báo khả năng thần thú cho cả hai người chơi:** mọi kỹ năng
+   chủ động và sự kiện bị động có hậu quả lớn đều có thẻ hậu quả gọn,
+   highlight quân/ô liên quan và nhật ký chi tiết. Hồ Ly cắt đuôi nêu
+   quân tấn công, ô thoát và số đuôi còn lại; chết thật được phân biệt
+   rõ với chạy trốn. Online giữ sự kiện qua chuỗi pass tự động,
+   reconnect không phát lại.
+4. **Cẩm nang đại tu:** tab đầu là Tổng quan cơ chế; các tab sau gồm
+   Quân thường & địa hình, Biến hình, Thần thú, Hai thanh ⚡🔮 và
+   Chế độ chơi. Bổ sung đầy đủ thắng/thua/hòa, lượt đi, địa hình, cấp
+   bậc/ăn quân, hiến tế, đổi năng lượng, kiệt sức, giới hạn thần thú,
+   bảo vệ tuyệt đối, bỏ lượt, giới hạn lượt và online cơ bản.
+5. **Nâng sức mạnh Ngưu Lộc:** tâm rừng 3×3 nay đặt ở bất kỳ đâu trên
+   bàn, bỏ giới hạn bán kính quanh Ngưu Lộc. Các luật còn lại giữ
+   nguyên: chỉ ô đất thành rừng, phủ bẫy được nhưng bẫy địch thắng
+   rừng, rừng theo mạng Ngưu Lộc và bị lửa Rồng đốt. Giá giữ 16🔮
+   trong bản này để đo tác động sau buff.
+
 ## [0.10.4] — 2026-12-14
 
 **Tiếng gầm riêng cho 5 thần thú mới (file âm thanh do Nguyen cấp):**
