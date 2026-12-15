@@ -96,12 +96,12 @@ const SPARE: P[] = [
 ];
 
 describe('A2 — nhãn nhánh/hướng theo góc nhìn (v0.5)', () => {
-  it('Ma Mút đóng băng: ghế Xanh thấy L=Trái/R=Phải; ghế Đỏ thấy NGƯỢC lại (hành động vẫn tuyệt đối)', async () => {
+  it('Thương Long dâng nước chọn nhánh (v0.11.1): ghế Xanh thấy L=Trái/R=Phải; ghế Đỏ NGƯỢC lại', async () => {
     // Góc nhìn Xanh (mặc định)
     const g1 = buildFreshGame();
-    g1.game.loadState(bmState(SPARE, [['ma-mut-bang', 'o', 4, 2]], 'o'));
+    g1.game.loadState(bmState(SPARE, [['thuong-long', 'o', 4, 5]], 'o'));
     await tick();
-    tokAt(g1.view, 2, 4).click();
+    tokAt(g1.view, 5, 4).click();
     const bar1 = $('skillbar')!;
     const lBtn1 = bar1.querySelector('button[data-branch="L"]') as HTMLButtonElement;
     const rBtn1 = bar1.querySelector('button[data-branch="R"]') as HTMLButtonElement;
@@ -111,9 +111,9 @@ describe('A2 — nhãn nhánh/hướng theo góc nhìn (v0.5)', () => {
     // Góc nhìn Đỏ (bàn lật 180°): cùng nút dataset.branch="L" nhưng nhãn là "Phải"
     const g2 = buildFreshGame();
     g2.view.setViewSide('o');
-    g2.game.loadState(bmState(SPARE, [['ma-mut-bang', 'o', 4, 2]], 'o'));
+    g2.game.loadState(bmState(SPARE, [['thuong-long', 'o', 4, 5]], 'o'));
     await tick();
-    tokAt(g2.view, 2, 4).click();
+    tokAt(g2.view, 5, 4).click();
     const bar2 = $('skillbar')!;
     const lBtn2 = bar2.querySelector('button[data-branch="L"]') as HTMLButtonElement;
     const rBtn2 = bar2.querySelector('button[data-branch="R"]') as HTMLButtonElement;

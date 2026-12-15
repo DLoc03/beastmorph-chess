@@ -175,7 +175,7 @@ describe('v0.10.5 — thông báo khả năng chủ động của thần thú', 
     expect(eventOf(turtle, 'turtle-push').lines.join(' ')).toContain('Hổ Đỏ');
 
     const deerState = bm([P('voi', 'm', 0, 10), P('voi', 'o', 0, 0)], {
-      spirit: { m: 16, o: 0 },
+      spirit: { m: 18, o: 0 },
     });
     const deer = applyAction(
       deerState,
@@ -185,7 +185,7 @@ describe('v0.10.5 — thông báo khả năng chủ động của thần thú', 
         (a) => a.at.c === 1 && a.at.r === 9 && a.forestCenter?.c === 8 && a.forestCenter?.r === 0,
       ),
     );
-    expect(deer.spirit.m).toBe(0); // giữ giá 16🔮 trong v0.10.5 để đo
+    expect(deer.spirit.m).toBe(0); // giá 18🔮 từ v0.11.1
     const forest = eventOf(deer, 'forest-create');
     expect(forest.title).toContain('TẠO RỪNG');
     expect(forest.lines.join(' ')).toContain('tâm (8,0)');
@@ -205,16 +205,15 @@ describe('v0.10.5 — thông báo khả năng chủ động của thần thú', 
   });
 
   it('Ma Mút đóng băng, Thương Long dâng nước/đớp bờ, Rồng phun lửa', () => {
-    const mammothState = bm([
-      L('ma-mut-bang', 'm', 4, 8), P('chuot', 'o', 1, 5), P('voi', 'm', 0, 10), P('voi', 'o', 0, 0),
-    ]);
-    const mammoth = applyAction(
-      mammothState,
-      skill(mammothState, 'dong-bang-song', (a) => a.branch === 'L'),
+    // v0.11.1: Ma Mút đóng băng khi XUẤT HIỆN (Kỷ Băng Hà), không còn kỹ năng
+    const mammothState = bm(
+      [P('chuot', 'o', 1, 5), P('voi', 'm', 0, 10), P('voi', 'o', 0, 0)],
+      { spirit: { m: 15, o: 0 } },
     );
+    const mammoth = applyAction(mammothState, summon(mammothState, 'ma-mut-bang'));
     const freeze = eventOf(mammoth, 'mammoth-freeze');
-    expect(freeze.branch).toBe('L');
-    expect(freeze.lines.join(' ')).toContain('Chuột Đỏ');
+    expect(freeze.title).toContain('KỶ BĂNG HÀ');
+    expect(freeze.lines.join(' ')).toContain('cả hai nhánh sông');
 
     const mosaState = bm([
       L('thuong-long', 'm', 1, 5), P('meo', 'o', 0, 4), P('voi', 'm', 0, 10), P('voi', 'o', 0, 0),
@@ -365,11 +364,11 @@ describe('v0.10.5 — cẩm nang đại tu', () => {
     const all = book.element.textContent ?? '';
     expect(all).toContain('Bạn có dám triệu hồi một sinh vật mà đến bạn cũng không thể thao túng chứ?');
     expect(all).not.toMatch(/tung xu|mặt ngửa|mặt úp|Kho trời|Nuốt kẻ mạnh|nuốt chửng|đồng xu/i);
-    const deerCard = [...book.element.querySelectorAll('.bk-card')].find((c) =>
-      c.textContent?.includes('Ngưu Lộc'),
+    const deerCard = [...book.element.querySelectorAll('.bk-card')].find(
+      (c) => c.textContent?.includes('Ngưu Lộc') && c.textContent?.includes('TẠO RỪNG'),
     )!;
     expect(deerCard.textContent).toContain('BẤT KỲ ĐÂU trên bàn');
-    expect(deerCard.textContent).toContain('🔮 16');
+    expect(deerCard.textContent).toContain('🔮 18'); // v0.11.1
   });
 });
 

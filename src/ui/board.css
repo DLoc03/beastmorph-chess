@@ -1348,7 +1348,7 @@ body.chaos-on #board{border-color:rgba(150,45,60,.8);
 
 /* --- Rùa: vòm mai đá phủ 3×3 + khiên đá tĩnh + vòng đất đá --- */
 #board .cell .turtledome{
-  position:absolute;left:-100%;top:-100%;width:300%;height:300%;z-index:2;
+  position:absolute;left:-200%;top:-200%;width:500%;height:500%;z-index:2;
   pointer-events:none;transform:translateZ(1px);
 }
 #board .cell .turtledome i{
@@ -1490,3 +1490,50 @@ body.chaos-on #board{border-color:rgba(150,45,60,.8);
   .chaos-resource-beam{display:none}
   .chaos-resource-float{animation:none;opacity:1}
 }
+
+/* v0.11.1 vùng băng Ma Mút + thành bão cột băng mẫu C */
+#board .cell .freezeov{position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 60%,rgba(150,225,255,.16),rgba(110,190,240,.07) 70%,transparent);
+  box-shadow:inset 0 0 16px rgba(140,220,255,.28)}
+#board .cell .freezewall{position:absolute;inset:0;z-index:3;pointer-events:none;transform:translateZ(2px)}
+#board .cell .freezewall i{position:absolute;bottom:6%;pointer-events:none}
+#board .cell .freezewall .ice-col{left:16%;width:26%;height:96%;
+  background:linear-gradient(180deg,rgba(235,252,255,.95),rgba(150,225,255,.75) 45%,rgba(70,150,215,.55));
+  clip-path:polygon(50% 0,88% 30%,76% 100%,24% 100%,12% 30%);
+  filter:drop-shadow(0 0 7px rgba(150,225,255,.75));
+  animation:iceSway 2.6s ease-in-out infinite alternate;animation-delay:calc(var(--ph,0)*-2.6s)}
+#board .cell .freezewall .ice-col.b{left:56%;width:22%;height:72%;opacity:.85;animation-delay:calc(var(--ph,0)*-2.6s - 1.3s)}
+#board .cell .freezewall .ice-mist{left:-8%;width:116%;height:34%;
+  background:radial-gradient(ellipse at 50% 80%,rgba(210,245,255,.5),transparent 70%);
+  animation:iceSway 3.4s ease-in-out infinite alternate;animation-delay:calc(var(--ph,0)*-3.4s)}
+@keyframes iceSway{from{transform:translateX(-2%) skewX(-1.6deg)}to{transform:translateX(2%) skewX(1.6deg)}}
+#board .tok .frzminus{position:absolute;bottom:-7px;right:-7px;z-index:4;min-width:20px;height:16px;padding:0 3px;
+  border-radius:8px;background:rgba(4,20,34,.94);border:1px solid rgba(140,230,255,.95);color:#aee9ff;
+  font-size:10px;font-weight:700;line-height:15px;text-align:center;pointer-events:none}
+/* v0.11.1 Kỷ Băng Hà toàn màn hình khi Ma Mút sống */
+#iceage{position:fixed;inset:0;z-index:60;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
+#iceage.on{opacity:.55}
+#iceage.surge{opacity:1}
+#iceage .frost{position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse at 0% 0%,rgba(190,240,255,.75),transparent 42%),
+    radial-gradient(ellipse at 100% 0%,rgba(190,240,255,.75),transparent 42%),
+    radial-gradient(ellipse at 0% 100%,rgba(170,230,255,.65),transparent 45%),
+    radial-gradient(ellipse at 100% 100%,rgba(170,230,255,.65),transparent 45%),
+    linear-gradient(180deg,rgba(170,230,255,.35),transparent 18%,transparent 82%,rgba(170,230,255,.35))}
+#iceage .snow{position:absolute;inset:-10% 0;
+  background-image:
+    radial-gradient(2px 2px at 12% 18%,rgba(255,255,255,.95),transparent 60%),
+    radial-gradient(2.5px 2.5px at 32% 8%,rgba(255,255,255,.9),transparent 60%),
+    radial-gradient(1.8px 1.8px at 54% 22%,rgba(255,255,255,.95),transparent 60%),
+    radial-gradient(2.2px 2.2px at 72% 12%,rgba(255,255,255,.9),transparent 60%),
+    radial-gradient(2px 2px at 88% 26%,rgba(255,255,255,.95),transparent 60%),
+    radial-gradient(1.6px 1.6px at 22% 42%,rgba(255,255,255,.85),transparent 60%),
+    radial-gradient(2.4px 2.4px at 64% 48%,rgba(255,255,255,.9),transparent 60%),
+    radial-gradient(1.8px 1.8px at 82% 58%,rgba(255,255,255,.85),transparent 60%),
+    radial-gradient(2px 2px at 42% 66%,rgba(255,255,255,.9),transparent 60%),
+    radial-gradient(2.2px 2.2px at 8% 74%,rgba(255,255,255,.85),transparent 60%);
+  animation:snowFall 7s linear infinite}
+#iceage .snow.b{animation-duration:11s;animation-delay:-5s;opacity:.7;transform:scale(1.35)}
+@keyframes snowFall{from{transform:translate3d(0,-6%,0)}to{transform:translate3d(2.5%,6%,0)}}
+@media (prefers-reduced-motion:reduce){#iceage .snow{animation:none}#board .cell .freezewall i{animation:none}}

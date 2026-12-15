@@ -1099,7 +1099,7 @@ function legendLeave(d: Draft, legend: PieceState): void {
     const covered = d.pieces.filter(
       (p) =>
         p.side === legend.side &&
-        Math.max(Math.abs(p.c - legend.c), Math.abs(p.r - legend.r)) <= 1,
+        Math.max(Math.abs(p.c - legend.c), Math.abs(p.r - legend.r)) <= 2,
     );
     if (covered.length > 0) {
       pushLegendEvent(d, {
@@ -1136,8 +1136,30 @@ function legendLeave(d: Draft, legend: PieceState): void {
     }
   }
   if (legend.slug === 'ma-mut-bang') {
-    for (const branch of ['L', 'R'] as RiverBranch[]) {
-      if (d.frozenBy[branch] === legend.id) meltBranch(d, branch, legend);
+    // v0.11.1: còn Ma Mút khác sống thì băng sông giữ nguyên (chuyển
+    // quyền sở hữu); hết Ma Mút mới tan cả hai nhánh + vùng băng tan.
+    const otherMammoth = d.pieces.find(
+      (p) => p.slug === 'ma-mut-bang' && p.id !== legend.id,
+    );
+    if (otherMammoth) {
+      for (const branch of ['L', 'R'] as RiverBranch[]) {
+        if (d.frozenBy[branch] === legend.id) d.frozenBy[branch] = otherMammoth.id;
+      }
+    } else {
+      for (const branch of ['L', 'R'] as RiverBranch[]) {
+        if (d.frozen[branch]) meltBranch(d, branch, legend);
+      }
+      pushLegendEvent(d, {
+        kind: 'mammoth-thaw',
+        side: legend.side,
+        legendSlug: legend.slug,
+        legendId: legend.id,
+        title: `KỶ BĂNG HÀ KẾT THÚC — MA MÚT BĂNG ${SIDE_NAME[legend.side].toUpperCase()} RỜI BÀN`,
+        lines: [
+          'Vùng băng tan, quân bị đóng băng hồi cấp và đi lại được; rừng lấy lại +1 cấp.',
+        ],
+        highlights: [hl(legend.c, legend.r, 'neutral', 'Ma Mút Băng rời bàn')],
+      });
     }
   }
   if (legend.slug === 'thuong-long') {
@@ -1712,6 +1734,40 @@ function applyMove(state: GameState, action: MoveAction): GameState {
     // tại miệng (thần thú khác không chui lọt — burrowEnter tự lọc).
     burrowEnter(d, dp);
     afterLegendArrives(d, dp); // trói bẫy xét ở ô đáp (miệng hang trên bẫy địch vẫn trói)
+    // v0.11.1: Ma Mút di chuyển → vùng băng lan thêm 1 ô (trần 4) và
+    // thông báo quân mới bị đóng băng trong vùng mở rộng.
+    if (
+      dp.slug === 'ma-mut-bang' &&
+      d.pieces.some((p) => p.id === dp.id) &&
+      (dp.freezeRadius ?? 1) < 4
+    ) {
+      dp.freezeRadius = (dp.freezeRadius ?? 1) + 1;
+      const frozenNow = d.pieces.filter(
+        (p) =>
+          p.id !== dp.id &&
+          Math.max(Math.abs(p.c - dp.c), Math.abs(p.r - dp.r)) <=
+            (dp.freezeRadius ?? 1) &&
+          !(p.kind === 'legend' && ['chim-lac-viet', 'phuong-hoang', 'rong', 'de-giang'].includes(p.slug)) &&
+          !protectedInDraft(d, p),
+      );
+      pushLegendEvent(d, {
+        kind: 'mammoth-freeze',
+        side: dp.side,
+        legendSlug: dp.slug,
+        legendId: dp.id,
+        title: `VÙNG BĂNG LAN RỘNG — BÁN KÍNH ${dp.freezeRadius}`,
+        lines: [
+          `${legendRef(dp)} di chuyển, vùng băng lan tới bán kính ${dp.freezeRadius}.`,
+          frozenNow.length > 0
+            ? `Đang bị đóng băng: ${frozenNow.map(pieceRef).join(', ')} — không đi được, quân thường -1 cấp.`
+            : 'Chưa quân nào bị đóng băng trong vùng.',
+        ],
+        highlights: [
+          hl(dp.c, dp.r, 'source', 'Ma Mút Băng vừa di chuyển'),
+          ...frozenNow.map((p) => hl(p.c, p.r, 'harm', 'Quân bị đóng băng')),
+        ],
+      });
+    }
     return transition(state, d);
   }
 
@@ -1960,10 +2016,12 @@ function applySummon(state: GameState, action: SummonAction): GameState {
             legendDetailNumber('ho-ly', 'tailEscape', 'maxUses') ?? 3,
         }
       : {}),
+    // v0.11.1: Ma Mút xuất hiện với vùng băng bán kính 1.
+    ...(action.species === 'ma-mut-bang' ? { freezeRadius: 1 } : {}),
   };
   d.pieces.push(legend);
 
-  // Ngưu Lộc (v0.8.0): tạo rừng 3×3 MỘT LẦN DUY NHẤT ngay khi xuất hiện —
+  // Ngưu Lộc (v0.11.1): tạo rừng 5×5 MỘT LẦN DUY NHẤT ngay khi xuất hiện —
   // ô chồng sông/nước dâng/hang không thành rừng (createdForestCells lọc).
   // Rừng gắn với chính con Ngưu Lộc này: nó rời bàn là rừng tan
   // (legendLeave), kể cả khi nó bị thiêu ngay trên ô xuất hiện cháy.
@@ -1983,7 +2041,7 @@ function applySummon(state: GameState, action: SummonAction): GameState {
       legendId: legend.id,
       title: `NGƯU LỘC ${SIDE_NAME[side].toUpperCase()} TẠO RỪNG`,
       lines: [
-        `${legendRef(legend)} tại (${legend.c},${legend.r}), tạo rừng 3×3 tâm (${action.forestCenter.c},${action.forestCenter.r}): ${cells.length} ô. Đồng minh trong rừng/kề nó +1 cấp.`,
+        `${legendRef(legend)} tại (${legend.c},${legend.r}), tạo rừng 5×5 tâm (${action.forestCenter.c},${action.forestCenter.r}): ${cells.length} ô. Đồng minh trong rừng/kề nó +1 cấp.`,
       ],
       highlights: [
         hl(legend.c, legend.r, 'source', 'Ngưu Lộc vừa xuất hiện'),
@@ -1991,6 +2049,42 @@ function applySummon(state: GameState, action: SummonAction): GameState {
           const [c, r] = key.split(',').map(Number) as [number, number];
           return hl(c, r, 'benefit', 'Ô rừng Ngưu Lộc tạo');
         }),
+      ],
+    });
+  }
+
+  // Ma Mút Băng (v0.11.1 thiết kế lại): xuất hiện đóng băng CẢ HAI nhánh
+  // sông thành cầu băng (quân đang trên sông đứng trên băng, không bị
+  // tiêu diệt) + đóng băng rừng (mất +1 khi nó sống, effectiveRank xét)
+  // + vùng băng bán kính 1 quanh nó. Thông báo rõ quân nào bị đóng băng.
+  if (action.species === 'ma-mut-bang') {
+    for (const branch of ['L', 'R'] as RiverBranch[]) {
+      d.frozen[branch] = true;
+      d.frozenBy[branch] = legend.id;
+    }
+    const frozenNow = d.pieces.filter(
+      (p) =>
+        p.id !== legend.id &&
+        Math.max(Math.abs(p.c - legend.c), Math.abs(p.r - legend.r)) <= 1 &&
+        !(p.kind === 'legend' && ['chim-lac-viet', 'phuong-hoang', 'rong', 'de-giang'].includes(p.slug)) &&
+        !protectedInDraft(d, p),
+    );
+    pushLegendEvent(d, {
+      kind: 'mammoth-freeze',
+      side,
+      legendSlug: legend.slug,
+      legendId: legend.id,
+      title: `KỶ BĂNG HÀ — MA MÚT BĂNG ${SIDE_NAME[side].toUpperCase()} XUẤT HIỆN`,
+      lines: [
+        `${legendRef(legend)} đóng băng cả hai nhánh sông thành cầu băng; rừng mất +1 cấp khi nó sống.`,
+        frozenNow.length > 0
+          ? `Bị đóng băng trong vùng băng bán kính 1: ${frozenNow.map(pieceRef).join(', ')} — không đi được, quân thường -1 cấp.`
+          : 'Vùng băng bán kính 1 quanh nó chưa đóng băng quân nào.',
+        'Mỗi lượt Ma Mút di chuyển, vùng băng lan thêm 1 ô (trần bán kính 4).',
+      ],
+      highlights: [
+        hl(legend.c, legend.r, 'source', 'Ma Mút Băng vừa xuất hiện'),
+        ...frozenNow.map((p) => hl(p.c, p.r, 'harm', 'Quân bị đóng băng')),
       ],
     });
   }
@@ -2255,13 +2349,21 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       // fireBreath.burnTurns ply (xem transition để biết cách đếm ngược).
       // Ô sông/ô nước không cháy (nước dập ngay); quân được bảo vệ tuyệt đối
       // đang đứng trên ô vẫn vô sự — ô cháy chỉ diệt quân BƯỚC VÀO sau này.
-      // v0.6.1: CHỈ chế độ 'vung-quanh' mới để lại ô cháy — đòn đường
-      // thẳng hủy diệt quét sạch một lần, KHÔNG cháy kéo dài.
-      if (action.mode !== 'duong-thang') {
+      // v0.11.1: 'vung-quanh' để ô cháy mọi ô đất trúng lửa; dải thẳng
+      // để ô cháy ở TRỤC TRUNG TÂM của dải (hàng/cột của Rồng), hai biên
+      // chỉ thiêu quân, không cháy kéo dài.
+      {
         const burnTurns = legendDetailNumber('rong', 'fireBreath', 'burnTurns') ?? 2;
         const stNow = draftAsState(state, d);
-        for (const { c, r } of fireCells) {
+        const burnCells =
+          action.mode === 'duong-thang'
+            ? fireCells.filter((p) =>
+                action.dir === 'ngang' ? p.r === legend.r : p.c === legend.c,
+              )
+            : fireCells;
+        for (const { c, r } of burnCells) {
           if (terrainAt(c, r, state.mode) === 'song') continue;
+          if (terrainAt(c, r, state.mode) === 'hang') continue;
           if (isWaterCell(stNow, c, r)) continue;
           const key = posKey(c, r);
           d.burning = [
@@ -2295,7 +2397,7 @@ function applySkill(state: GameState, action: SkillAction): GameState {
               ? [`Tan băng ${melted.size} nhánh sông.`]
               : []),
             action.mode === 'duong-thang'
-              ? 'Không để lại ô cháy.'
+              ? 'Trục trung tâm của dải còn cháy tiếp; hai biên không cháy kéo dài.'
               : 'Ô đất trúng lửa còn cháy tiếp.',
           ],
           highlights: [
@@ -2309,7 +2411,8 @@ function applySkill(state: GameState, action: SkillAction): GameState {
     }
     case 'dang-nuoc': {
       useSkill('dang-nuoc');
-      const branch = legendBranch(state, legend)!;
+      // v0.11.1: chọn nhánh sông bất kỳ để mở rộng.
+      const branch = action.branch ?? legendBranch(state, legend)!;
       // Các ô ĐẤT kề (8 hướng) với bất kỳ ô sông nào của nhánh → thành nước dâng.
       const cellKeys = new Set<string>();
       for (const cell of riverCells(branch, state.mode)) {
@@ -2371,52 +2474,6 @@ function applySkill(state: GameState, action: SkillAction): GameState {
               const [c, r] = key.split(',').map(Number) as [number, number];
               return hl(c, r, 'neutral', 'Ô nước dâng');
             }),
-            ...outcome.highlights,
-          ],
-        });
-      }
-      break;
-    }
-    case 'dong-bang-song': {
-      useSkill('dong-bang-song');
-      const branch = action.branch!;
-      // TIÊU DIỆT mọi quân đang trên các ô sông của nhánh (cả hai phe, gồm thần
-      // thú và Chuột — không ngoại lệ trừ BẢO VỆ TUYỆT ĐỐI), rồi nhánh thành băng.
-      // v0.9.0: Hồ Ly trên sông đóng băng xét đuôi thế mạng, ô thoát trên đất.
-      const cells = riverCells(branch, state.mode);
-      const cellKeys = new Set(cells.map((p) => posKey(p.c, p.r)));
-      const freezeVictims: PieceState[] = [];
-      const freezeProtected: PieceState[] = [];
-      for (const p of [...d.pieces]) {
-        if (!cells.some(({ c, r }) => c === p.c && r === p.r)) continue;
-        if (protectedInDraft(d, p)) {
-          freezeProtected.push({ ...p });
-          continue;
-        }
-        freezeVictims.push({ ...p });
-        destroyPiece(d, p, cellKeys, {
-          attacker: { ...dl },
-          cause: 'đóng băng sông Ma Mút Băng',
-        });
-      }
-      d.frozen[branch] = true;
-      d.frozenBy[branch] = legend.id;
-      {
-        const outcome = areaOutcome(d, freezeVictims, freezeProtected);
-        pushLegendEvent(d, {
-          kind: 'mammoth-freeze',
-          side: dl.side,
-          legendSlug: dl.slug,
-          legendId: dl.id,
-          branch,
-          title: `MA MÚT BĂNG ${SIDE_NAME[dl.side].toUpperCase()} ĐÓNG BĂNG SÔNG`,
-          lines: [
-            `${legendRef(dl)} đóng băng nhánh {branch}.`,
-            ...outcome.lines,
-          ],
-          highlights: [
-            hl(dl.c, dl.r, 'source', 'Ma Mút Băng vừa đóng băng sông'),
-            ...cells.map((p) => hl(p.c, p.r, 'neutral', 'Ô sông vừa đóng băng')),
             ...outcome.highlights,
           ],
         });

@@ -94,7 +94,7 @@ describe('v0.8.0 — roster + giá + tầng', () => {
     expect(summonsOf(t, 'chim-lac-viet').length).toBeGreaterThan(0);
   });
 
-  it('triệu hồi trừ đúng giá + đặt đúng thời gian sống (16🔮/7 và 22🔮/4)', () => {
+  it('triệu hồi trừ đúng giá + đặt đúng thời gian sống (18🔮/7 v0.11.1 và 22🔮/4)', () => {
     const s = bm([P('voi', 'm', 0, 10), P('voi', 'o', 0, 0)], {
       spirit: { m: 30, o: 0 },
     });
@@ -102,7 +102,7 @@ describe('v0.8.0 — roster + giá + tầng', () => {
       (a) => a.at.c === 1 && a.at.r === 9 && a.forestCenter?.c === 4 && a.forestCenter?.r === 7,
     )!;
     const afterNguu = applyAction(s, nguu);
-    expect(afterNguu.spirit.m).toBe(14);
+    expect(afterNguu.spirit.m).toBe(12);
     const deer = afterNguu.pieces.find((p) => p.slug === 'nguu-loc')!;
     expect(deer.lifetimeLeft).toBe(7);
 
@@ -117,7 +117,7 @@ describe('Ngưu Lộc — tạo rừng khi triệu hồi', () => {
   const base = () =>
     bm([P('voi', 'm', 0, 10), P('voi', 'o', 0, 0)], { spirit: { m: 30, o: 0 } });
 
-  it('rừng 3×3 quanh tâm đã chọn, gắn với chủ rừng + phe', () => {
+  it('rừng 5×5 quanh tâm đã chọn (v0.11.1), gắn với chủ rừng + phe', () => {
     const s = base();
     const a = summonsOf(s, 'nguu-loc').find(
       (x) => x.at.c === 1 && x.at.r === 9 && x.forestCenter?.c === 4 && x.forestCenter?.r === 7,
@@ -125,22 +125,28 @@ describe('Ngưu Lộc — tạo rừng khi triệu hồi', () => {
     const after = applyAction(s, a);
     expect(after.legendForests).toHaveLength(1);
     expect(after.legendForests[0]!.side).toBe('m');
-    expect(after.legendForests[0]!.cells).toHaveLength(9);
+    expect(after.legendForests[0]!.cells).toHaveLength(21); // 25 - 4 ô sông
     for (let c = 3; c <= 5; c++)
       for (let r = 6; r <= 8; r++) expect(isCreatedForest(after, c, r)).toBe(true);
+    expect(isCreatedForest(after, 2, 7)).toBe(true);
+    expect(isCreatedForest(after, 6, 9)).toBe(true);
+    expect(isCreatedForest(after, 2, 5)).toBe(false); // sông
     expect(after.forestOrigins['4,7']).toBe('legend');
   });
 
   it('ô chồng sông không thành rừng; ô hang không thành rừng; phủ ô bẫy được', () => {
     const s = base();
-    // Tâm (2,5): khối 1..3 × 4..6 — cột 1–2 là sông, chỉ cột 3 thành rừng.
+    // Tâm (2,5): khối 0..4 × 3..7 — ô sông (cột 1–2, hàng 4–6) bị loại.
     const river = summonsOf(s, 'nguu-loc').find(
       (x) => x.at.c === 1 && x.at.r === 9 && x.forestCenter?.c === 2 && x.forestCenter?.r === 5,
     )!;
     const afterRiver = applyAction(s, river);
-    expect([...afterRiver.legendForests[0]!.cells].sort()).toEqual(['3,4', '3,5', '3,6']);
+    expect([...afterRiver.legendForests[0]!.cells].sort()).toEqual([
+      '0,3', '0,4', '0,5', '0,6', '0,7', '1,3', '1,7', '2,3', '2,7',
+      '3,3', '3,4', '3,5', '3,6', '3,7', '4,3', '4,4', '4,5', '4,6', '4,7',
+    ]);
 
-    // Tâm (4,9): khối 3..5 × 8..10 — hang Xanh (4,10) bị loại, 3 ô bẫy Xanh được phủ.
+    // Tâm (4,9): khối 2..6 × 7..10 — hang Xanh (4,10) bị loại, ô bẫy được phủ.
     const trap = summonsOf(s, 'nguu-loc').find(
       (x) => x.at.c === 1 && x.at.r === 9 && x.forestCenter?.c === 4 && x.forestCenter?.r === 9,
     )!;
@@ -149,7 +155,7 @@ describe('Ngưu Lộc — tạo rừng khi triệu hồi', () => {
     expect(isCreatedForest(afterTrap, 3, 10)).toBe(true); // bẫy
     expect(isCreatedForest(afterTrap, 5, 10)).toBe(true); // bẫy
     expect(isCreatedForest(afterTrap, 4, 9)).toBe(true); // bẫy
-    expect(afterTrap.legendForests[0]!.cells).toHaveLength(8);
+    expect(afterTrap.legendForests[0]!.cells).toHaveLength(19);
   });
 
   it('v0.10.5: tâm rừng xa Ngưu Lộc vẫn hợp lệ; thiếu tâm vẫn ném lỗi', () => {

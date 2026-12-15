@@ -22,15 +22,15 @@ export const DESCRIPTIONS: Record<string, string> = {
 /** Tóm tắt cách đi + kỹ năng của 6 thần thú theo luật v0.2 — mỗi con 2–4 gạch đầu dòng. */
 export const LEGEND_SKILLS: Record<string, string[]> = {
   rong: [
-    'Bay thẳng tối đa 3 ô, bay qua mọi vật cản; chỉ đáp xuống ô đất (không đáp sông, không vào hang).',
+    'Bay tối đa 3 ô cả thẳng lẫn chéo (8 hướng, v0.11.1), bay qua mọi vật cản; chỉ đáp xuống ô đất (không đáp sông, không vào hang), ăn quân bằng đáp xuống đích.',
     'Phun lửa (CHỈ 1 LẦN cho mỗi lần triệu hồi — chọn 1 trong 3 lựa chọn, dùng lựa chọn nào thì các lựa chọn còn lại bị KHÓA): ĐỐT XUNG QUANH — thiêu diệt NGAY mọi quân trong 8 ô xung quanh; ĐƯỜNG THẲNG DỌC — MỘT dải rộng 3 cột chạy SUỐT 11 hàng (11×3), Rồng ở tâm dải; ĐƯỜNG THẲNG NGANG — MỘT dải rộng 3 hàng chạy SUỐT 9 cột (3×9), Rồng ở tâm dải. Cả ba lựa chọn đều diệt quân thường lẫn thần thú của CẢ HAI PHE (trừ chính Rồng và trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Rùa của phe nó).',
-    'Ô CHÁY KÉO DÀI (v0.3): CHỈ lựa chọn Đốt xung quanh mới để lại ô cháy — các ô đất trúng lửa tiếp tục cháy 2 lượt, quân nào BƯỚC VÀO ô đang cháy bị tiêu diệt ngay khi vào (trừ quân được bảo vệ tuyệt đối). Đòn Đường thẳng KHÔNG để lại ô cháy. Nước dâng của Thương Long dập tắt được ô cháy.',
+    'Ô CHÁY KÉO DÀI: Đốt xung quanh để ô cháy mọi ô đất trúng lửa; đòn Đường thẳng để ô cháy ở TRỤC TRUNG TÂM của dải (hàng/cột của Rồng, v0.11.1), hai biên chỉ thiêu quân không cháy kéo dài. Ô cháy tiếp tục cháy 2 lượt, quân BƯỚC VÀO bị tiêu diệt ngay (trừ bảo vệ tuyệt đối). Nước dâng Thương Long dập tắt được ô cháy.',
     'Lửa phun trúng nhánh sông đang đóng băng sẽ phá băng cả nhánh.',
   ],
   'phuong-hoang': [
-    'Bay thẳng tối đa 3 ô, bay qua mọi vật cản; chỉ đáp xuống ô đất.',
+    'Bay tối đa 3 ô cả thẳng lẫn chéo (8 hướng, v0.11.1), bay qua sông và mọi vật cản; chỉ đáp xuống ô đất, ăn quân bằng đáp xuống đích.',
     'Triệu hồi kèm hồi sinh (tùy chọn): chọn 1 quân thường đã mất của mình, đặt vào bất kỳ ô trống thuộc nửa bàn phe mình, trừ ô sông.',
-    'Quân hồi sinh nhận BẢO HỘ PHƯỢNG — chuẩn BẢO VỆ TUYỆT ĐỐI như hào quang Rùa: không thể bị tiêu diệt bởi bất cứ thứ gì (ăn trực tiếp, lửa Rồng, đóng băng sông, vùng diệt/dâng nước Thương Long, tan băng, nước rút, ô cháy) và không bị aura đóng băng của Ma Mút giữ chân — CHỪNG NÀO Phượng hoàng còn trên bàn; Phượng rời bàn là bảo hộ mất ngay.',
+    'Quân hồi sinh nhận BẢO HỘ PHƯỢNG — chuẩn BẢO VỆ TUYỆT ĐỐI như hào quang Rùa: không thể bị tiêu diệt bởi bất cứ thứ gì (ăn trực tiếp, lửa Rồng, đóng băng sông, vùng diệt/dâng nước Thương Long, tan băng, nước rút, ô cháy) và không bị vùng băng của Ma Mút giữ chân — CHỪNG NÀO Phượng hoàng còn trên bàn; Phượng rời bàn là bảo hộ mất ngay.',
   ],
   't-rex': [
     'Trượt tối đa 2 ô theo cả 8 hướng (ngang, dọc và chéo), bị chặn bởi quân trên đường.',
@@ -40,24 +40,24 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
     'Không di chuyển — thuần phòng thủ.',
     'Xuất hiện ở tế đàn mình hoặc ô trống kề hang mình.',
     'ĐẨY LÙI DÂY CHUYỀN khi xuất hiện: CHỈ đẩy quân ĐỊCH trong 8 ô xung quanh ra xa Rùa 1 ô (quân mình đứng yên và chặn chuỗi đẩy); ô đích không hợp lệ (ngoài bàn, sông với quân không biết bơi, hang) thì quân đó đứng yên và chuỗi phía sau dừng.',
-    'HÀO QUANG BẢO VỆ TUYỆT ĐỐI (v0.3): mọi quân ĐỒNG MINH (thường + thần thú, trừ chính Rùa) đứng trong 8 ô quanh Rùa thì KHÔNG THỂ BỊ TIÊU DIỆT bởi bất cứ thứ gì — ăn trực tiếp, lửa Rồng và ô cháy, đóng băng sông Ma Mút, vùng diệt + dâng nước Thương Long, tan băng, nước rút — và không bị aura đóng băng của Ma Mút giữ chân. Rời vùng hoặc Rùa rời bàn là mất bảo vệ ngay.',
+    'HÀO QUANG BẢO VỆ TUYỆT ĐỐI (v0.3): mọi quân ĐỒNG MINH (thường + thần thú, trừ chính Rùa) đứng trong bán kính 2 ô quanh Rùa (vùng 5×5, v0.11.1) thì KHÔNG THỂ BỊ TIÊU DIỆT bởi bất cứ thứ gì — ăn trực tiếp, lửa Rồng và ô cháy, đóng băng sông Ma Mút, vùng diệt + dâng nước Thương Long, tan băng, nước rút — và không bị vùng băng của Ma Mút giữ chân. Rời vùng hoặc Rùa rời bàn là mất bảo vệ ngay.',
   ],
   'thuong-long': [
     'Xuất hiện ở ô giữa (hàng 5) của một nhánh sông chưa đóng băng.',
     'DI CHUYỂN (v0.6): trượt CHÉO THẲNG không giới hạn ô, chỉ trong vùng nước (sông + ô nước dâng); không lên bờ; bị quân đứng trong nước chặn đường như quân trượt thường.',
     'ĐỚP MỒI (v0.6): mỗi lượt ăn tối đa 1 quân địch như một phần của nước đi — hoặc đáp xuống ô nước có quân địch, hoặc từ ô nước đứng cuối ĐỚP quân địch đứng trên ô ĐẤT tiếp giáp (8 hướng) với ô nước đó (nó vẫn ở dưới nước, không lên bờ). Ăn chủ động chỉ áp quân địch và vẫn bị BẢO VỆ TUYỆT ĐỐI chặn như mọi thần thú.',
     'VÙNG DIỆT: mọi quân KHÁC (quân thường lẫn thần thú, cả hai phe, không ngoại lệ trừ BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng / hào quang Rùa) đứng trên bất kỳ ô nào của nhánh sông nó đang ở đều bị tiêu diệt — kiểm tra ngay khi nó xuất hiện và sau mọi hành động. Vùng diệt tính theo vị trí hiện tại của nó trong nhánh.',
-    'Dâng nước (1 lần): các ô đất kề (8 hướng) với các ô sông của nhánh nó ở trở thành nước thuộc vùng diệt, tới khi nó rời bàn. Nước dâng DẬP TẮT mọi ô cháy trong phạm vi dâng.',
-    'Nếu nhánh sông của nó bị đóng băng (Ma mút) thì nó cũng bị tiêu diệt như mọi quân trên sông.',
+    'Dâng nước (1 lần, v0.11.1): CHỌN nhánh sông bất kỳ để mở rộng — vòng ô đất kề (8 hướng) nhánh đó trở thành nước dâng thuộc vùng diệt, tới khi nó rời bàn. Nước dâng DẬP TẮT mọi ô cháy trong phạm vi dâng.',
+    'Khi Ma Mút Băng xuất hiện, cả hai nhánh sông đóng băng thành cầu băng — Thương Long đứng trên băng, vùng diệt của nhánh nó ở vẫn hoạt động; nó bơi được trong ô nước dâng.',
   ],
   'ma-mut-bang': [
-    'Trượt thẳng (ngang/dọc) tối đa 2 ô; đi được trên sông đã đóng băng; không xuống sông chưa đóng băng, không vào hang.',
-    'Đóng băng sông (1 lần): TIÊU DIỆT mọi quân đang trên các ô sông của nhánh được chọn (cả hai phe, gồm thần thú và Chuột — trừ quân được BẢO VỆ TUYỆT ĐỐI), rồi nhánh đó thành băng tới khi Ma mút rời bàn hoặc bị lửa phá. Khi băng tan, quân không biết bơi đang đứng trên băng bị loại (trừ bảo vệ tuyệt đối).',
-    'AURA BĂNG: quân địch đứng kề (8 ô) Ma Mút bị đóng băng — không có nước đi chừng nào còn đứng kề nó. Quân được BẢO VỆ TUYỆT ĐỐI (hào quang Rùa / bảo hộ Phượng) miễn nhiễm aura này.',
+    'Trượt thẳng (ngang/dọc) tối đa 2 ô; đi được trên băng; không xuống nước, không vào hang. Giá 15🔮, sống 6 lượt.',
+    'KỶ BĂNG HÀ (v0.11.1): khi xuất hiện đóng băng CẢ HAI nhánh sông thành cầu băng đi qua được (quân trên sông đứng trên băng, không bị tiêu diệt) và đóng băng rừng — rừng tự nhiên lẫn rừng tạo mất +1 cấp trong lúc nó sống (bonus đứng kề Ngưu Lộc vẫn còn). Ma Mút rời bàn thì sông tan băng (quân không biết bơi trên băng bị loại trừ bảo vệ tuyệt đối), rừng lấy lại +1.',
+    'VÙNG BĂNG LAN TỎA: bán kính bắt đầu 1, mỗi lượt Ma Mút DI CHUYỂN tăng +1, trần 4; đứng yên không tăng. Quân trong vùng — CẢ HAI PHE, trừ chính Ma Mút, thần thú bay (Chim Lạc Việt/Phượng Hoàng/Rồng) và Đế Giang — không di chuyển/dùng kỹ năng được; quân thường giảm 1 cấp hiệu dụng (huy hiệu -1). Thần thú không bay trong vùng cũng bị đóng băng nhưng không trừ cấp. Bảo vệ tuyệt đối miễn nhiễm. Ra khỏi vùng hoặc Ma Mút rời bàn thì tan băng, hồi cấp.',
   ],
   'nguu-loc': [
     'Không di chuyển — thần thú của rừng và vùng đất nhà.',
-    'TẠO RỪNG (một lần duy nhất, ngay khi triệu hồi): chọn tâm rừng ở BẤT KỲ ĐÂU trên bàn, không giới hạn khoảng cách quanh Ngưu Lộc, một khu rừng 3×3 mọc lên; ô chồng sông hoặc hang không thành rừng, phủ lên ô bẫy được. Rừng tồn tại theo mạng của Ngưu Lộc — nó bị hạ hoặc hết hạn thì rừng tan.',
+    'TẠO RỪNG (một lần duy nhất, ngay khi triệu hồi): chọn tâm rừng ở BẤT KỲ ĐÂU trên bàn, không giới hạn khoảng cách quanh Ngưu Lộc, một khu rừng 5×5 mọc lên (v0.11.1, giá 18🔮); ô chồng sông hoặc hang không thành rừng, phủ lên ô bẫy được. Rừng tồn tại theo mạng của Ngưu Lộc — nó bị hạ hoặc hết hạn thì rừng tan.',
     'Đồng minh đứng trong rừng của Ngưu Lộc HOẶC đứng kề (8 ô) nó được +1 cấp hiệu dụng — không cộng dồn (tối đa +1, kể cả khi đứng trong rừng tự nhiên ở Thần Thoại). Quân biến hình không ăn được quân trong rừng và không đi vào được rừng.',
     'BẪY THẮNG RỪNG: quân đứng ô vừa là bẫy địch vừa là rừng thì +1 bị vô hiệu. Lửa Rồng đốt mất từng ô rừng của Ngưu Lộc trong vùng lửa — rừng tự nhiên là địa hình nên không cháy, chỉ rừng tạo mới cháy.',
   ],

@@ -228,7 +228,7 @@ function stateKey(state: GameState): string {
     m(p.kind === 'legend' ? 3 : 4);
     m(p.c * 32 + p.r);
     m(p.lifetimeLeft ?? -1);
-    m(p.tailsLeft ?? -1);
+    m(p.tailsLeft ?? -1); m(p.freezeRadius ?? -1);
     if (p.skillsUsed) {
       for (const [k, n] of Object.entries(p.skillsUsed)) {
         if (n <= 0) continue;

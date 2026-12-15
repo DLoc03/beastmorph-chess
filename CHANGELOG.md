@@ -2,6 +2,37 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.11.1] — 2026-12-15
+
+**Đợt cân bằng dàn thần thú cũ (Nguyen chốt đưa lên live):**
+
+1. **Ma Mút Băng thiết kế lại** (15🔮, sống 6): xuất hiện là **Kỷ Băng
+   Hà** — đóng băng CẢ HAI nhánh sông thành cầu băng đi qua được (quân
+   trên sông đứng trên băng, không bị tiêu diệt) và đóng băng rừng
+   (rừng tự nhiên + rừng tạo mất +1 cấp trong lúc nó sống; bonus đứng
+   kề Ngưu Lộc vẫn còn). **Vùng băng lan tỏa** quanh nó: bán kính bắt
+   đầu 1, mỗi lượt nó di chuyển +1, trần 4, đứng yên không tăng. Quân
+   trong vùng — cả hai phe, trừ chính Ma Mút, thần thú bay (Chim Lạc
+   Việt/Phượng Hoàng/Rồng) và Đế Giang — không di chuyển/dùng kỹ năng
+   được, quân thường giảm 1 cấp hiệu dụng (huy hiệu -1); thần thú
+   không bay trong vùng cũng bị đóng băng nhưng không trừ cấp; bảo vệ
+   tuyệt đối miễn nhiễm. Thành bão cột băng quanh biên vùng, sương giá
+   + tuyết toàn màn hình lúc nó sống. Bỏ đóng băng một nhánh + hào
+   quang giữ chân cũ.
+2. **Thương Long** (16🔮, sống 6→8): dâng nước được **chọn nhánh sông
+   bất kỳ** để mở rộng — vòng ô đất kề nhánh đó thành nước dâng/vùng
+   diệt.
+3. **T-Rex** sống 5→7 (20🔮).
+4. **Rùa Cổ Đại** bảo hộ bán kính 1→2 (vùng 5×5; 12🔮, sống 8). Đẩy
+   lùi khi xuất hiện vẫn bán kính 1.
+5. **Phượng Hoàng** bay tối đa 3 ô cả thẳng lẫn chéo (8 hướng) qua
+   sông, ăn quân đáp đích (18🔮, sống 5).
+6. **Rồng** bay tối đa 3 ô 8 hướng; dải lửa thẳng để ô cháy ở **trục
+   trung tâm** của dải, hai biên chỉ thiêu quân (25🔮, sống 5, cổ thần).
+7. **Ngưu Lộc** rừng tạo 3×3→**5×5**, giá 16→**18🔮** (sống 7).
+8. Bot định giá lại các loài theo sức mạnh mới; cẩm nang/drawer/chỉ
+   dẫn/thông báo cập nhật toàn bộ.
+
 ## [0.11.0] — 2026-12-15
 
 **Thêm mức máy Cao thủ, máy tìm kiếm sâu hơn:**

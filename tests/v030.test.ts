@@ -326,23 +326,20 @@ describe('A — bảo vệ tuyệt đối (Rùa + Phượng cùng một chuẩn,
     expect(b2.pieces.some((p) => p.slug === 'chuot')).toBe(false);
   });
 
-  it('đóng băng sông Ma Mút KHÔNG giết quân trong hào quang Rùa đang đứng trên nhánh đó', () => {
+  it('Ma Mút xuất hiện đóng băng cả hai nhánh, quân trên sông sống; quân được bảo vệ miễn vùng băng (v0.11.1)', () => {
     const s = vstate(
-      [['chuot', 'm', 1, 5]],
-      [
-        ['rua-co-dai', 'm', 0, 5],
-        ['ma-mut-bang', 'o', 8, 2],
-      ],
+      [['chuot', 'm', 1, 5], ['voi', 'm', 0, 10], ['voi', 'o', 8, 0]],
+      [['rua-co-dai', 'm', 0, 5]],
       'o',
+      { spirit: { m: 0, o: 15 } },
     );
-    const s2 = applyAction(s, {
-      type: 'skill',
-      at: { c: 8, r: 2 },
-      skill: 'dong-bang-song',
-      branch: 'L',
-    });
-    expect(s2.frozen.L).toBe(true); // sông vẫn đóng băng…
-    expect(s2.pieces.some((p) => p.slug === 'chuot')).toBe(true); // …nhưng Chuột được bảo vệ nên sống
+    const summon = legalActions(s).find(
+      (a) => a.type === 'summon' && a.species === 'ma-mut-bang',
+    )!;
+    const s2 = applyAction(s, summon);
+    expect(s2.frozen.L).toBe(true);
+    expect(s2.frozen.R).toBe(true);
+    expect(s2.pieces.some((p) => p.slug === 'chuot')).toBe(true);
   });
 
   it('tan băng KHÔNG loại quân không biết bơi đang trong hào quang Rùa; không có Rùa thì bị loại', () => {

@@ -70,16 +70,16 @@ const W_RANK = 100;
  * còn loài đắt phải vượt Voi rõ để bot chịu tích 🔮.
  */
 const LEGEND_VALUE: Record<string, { base: number; perTurn: number }> = {
-  'rua-co-dai': { base: 380, perTurn: 30 }, // tươi ≈ 620 (+ hào quang chấm ở quân được bảo vệ)
+  'rua-co-dai': { base: 420, perTurn: 30 }, // v0.11.1 hào quang 5×5: tươi ≈ 660 (+ hào quang chấm ở quân được bảo vệ)
   'dia-long': { base: 490, perTurn: 34 }, // v0.10.9: 18🔮/sống 7, đi 3 ô xuyên quân ≈ 728 + đào hang (+ cặp hang chấm riêng)
-  'ma-mut-bang': { base: 450, perTurn: 32 }, // ≈ 642 + đóng băng sông chưa dùng
-  'thuong-long': { base: 470, perTurn: 35 }, // ≈ 680 + dâng nước chưa dùng
-  'nguu-loc': { base: 430, perTurn: 32 }, // ≈ 654 (+ rừng chấm riêng)
-  'phuong-hoang': { base: 560, perTurn: 40 }, // ≈ 760 (+ quân hồi sinh/bảo hộ chấm riêng)
+  'ma-mut-bang': { base: 560, perTurn: 34 }, // v0.11.1 thiết kế lại sống 6: ≈ 764 (băng cả hai sông + vùng băng lan)
+  'thuong-long': { base: 490, perTurn: 35 }, // v0.11.1 sống 8 + chọn nhánh dâng: ≈ 770 + dâng nước chưa dùng
+  'nguu-loc': { base: 470, perTurn: 32 }, // v0.11.1 rừng 5×5 giá 18: ≈ 694 (+ rừng chấm riêng)
+  'phuong-hoang': { base: 590, perTurn: 40 }, // v0.11.1 bay 8 hướng: ≈ 790 (+ quân hồi sinh/bảo hộ chấm riêng)
   'ho-ly': { base: 520, perTurn: 38 }, // v0.11.0: hoán đổi chỉ đồng minh + bị biến hình ăn → ≈ 892
-  't-rex': { base: 700, perTurn: 52 }, // ≈ 960 (ăn chuỗi)
+  't-rex': { base: 700, perTurn: 52 }, // v0.11.1 sống 7: ≈ 1064 (ăn chuỗi)
   'chim-lac-viet': { base: 840, perTurn: 40 }, // ≈ 1000 (dịch chuyển đồng minh tới bất kỳ ô nào)
-  rong: { base: 760, perTurn: 52 }, // ≈ 1020 + lửa chưa dùng → ≈ 1240
+  rong: { base: 790, perTurn: 52 }, // v0.11.1 bay chéo + trục cháy: ≈ 1050 + lửa chưa dùng → ≈ 1270
   // Thân ≈ 1324 + vùng nuốt chửng, nhưng kỳ vọng Hỗn Mang âm (mặt úp Sinh tử
   // 1/12 mỗi lần phân giải) kéo giá trị thật xuống ~1080 — vẫn trên Voi.
   'de-giang': { base: 1040, perTurn: 52 },
@@ -88,7 +88,6 @@ const LEGEND_VALUE: Record<string, { base: number; perTurn: number }> = {
 /** Giá trị quyền chọn kỹ năng MỘT LẦN chưa dùng (dùng rồi thì hệ quả tự chấm). */
 const SKILL_OPTION = {
   fire: 220, // lửa Rồng chưa phun (một lần duy nhất, diện rộng toàn bàn)
-  freezeRiver: 105, // đóng băng sông Ma Mút chưa dùng
   flood: 90, // dâng nước Thương Long chưa dùng
   burrowUndug: 45, // Địa Long chưa đào hang (đào tốn lượt nhưng đích toàn bàn, cặp hang chấm riêng)
   tail: 48, // mỗi đuôi thế mạng còn lại của Hồ Ly
@@ -127,7 +126,7 @@ const PROTECTED_NORMAL_BASE = 42; // bảo vệ tuyệt đối: nền + theo c�
 const PROTECTED_NORMAL_PER_RANK = 16;
 const PROTECTED_LEGEND = 110;
 const EXHAUSTED_PENALTY = 38; // quân vừa biến hình, lượt tới của chủ không đi được
-const AURA_FROZEN_PENALTY = 55; // bị aura băng Ma Mút giữ chân
+const AURA_FROZEN_PENALTY = 95; // v0.11.1 vùng băng: không đi được + quân thường -1 cấp
 const ROOTED_PENALTY = 130; // thần thú bị trói vì bẫy địch
 const ENEMY_TRAP_LEGEND_PENALTY = 55; // thần thú đang đứng bẫy địch (sắp bị trói)
 const HANGING_SHARE = 0.5; // quân treo bị ăn ngay lượt tới: chiết khấu bấy nhiêu giá trị
@@ -150,7 +149,6 @@ function freshLegendValue(slug: string): number {
   if (!def || !v) return 0;
   let total = v.base + v.perTurn * def.lifetime;
   if (slug === 'rong') total += SKILL_OPTION.fire;
-  else if (slug === 'ma-mut-bang') total += SKILL_OPTION.freezeRiver;
   else if (slug === 'thuong-long') total += SKILL_OPTION.flood;
   else if (slug === 'dia-long') total += SKILL_OPTION.burrowUndug;
   else if (slug === 'ho-ly') total += SKILL_OPTION.tail * 3;
@@ -310,7 +308,7 @@ function buildCtx(state: GameState): EvalCtx {
       if (p.guardedById !== undefined && ids?.has(p.guardedById)) {
         protectedIds.add(p.id);
       } else if (
-        ruaList.some((r) => r.id !== p.id && r.side === p.side && chebyshev(r, p) <= 1)
+        ruaList.some((r) => r.id !== p.id && r.side === p.side && chebyshev(r, p) <= 2)
       ) {
         protectedIds.add(p.id);
       }
@@ -372,10 +370,18 @@ function buildCtx(state: GameState): EvalCtx {
   };
 }
 
-/** Bị aura băng của Ma Mút địch giữ chân (bảo vệ tuyệt đối miễn nhiễm). */
+/** Bị vùng băng Ma Mút đóng băng (v0.11.1: cả hai phe, trừ thần thú bay/Đế Giang/bảo vệ tuyệt đối). */
 function isFrozen(ctx: EvalCtx, p: PieceState, protectedNow: boolean): boolean {
   if (protectedNow || ctx.mammothList.length === 0) return false;
-  return ctx.mammothList.some((m) => m.side !== p.side && chebyshev(m, p) <= 1);
+  if (
+    p.kind === 'legend' &&
+    ['chim-lac-viet', 'phuong-hoang', 'rong', 'de-giang'].includes(p.slug)
+  ) {
+    return false;
+  }
+  return ctx.mammothList.some(
+    (m) => m.id !== p.id && chebyshev(m, p) <= (m.freezeRadius ?? 1),
+  );
 }
 
 /**
@@ -511,8 +517,9 @@ function legendBoardValue(ctx: EvalCtx, p: PieceState, protectedNow: boolean): n
       }
       break;
     case 'ma-mut-bang':
-      if (used('dong-bang-song') === 0) total += SKILL_OPTION.freezeRiver;
-      else if (ctx.state.frozen.L || ctx.state.frozen.R) total += 70; // băng còn giữ đường qua sông
+      // v0.11.1: vùng băng càng rộng càng giá trị (quân trong vùng tự
+      // bị trừ riêng ở từng quân).
+      total += ((p.freezeRadius ?? 1) - 1) * 45;
       break;
     case 'thuong-long':
       if (used('dang-nuoc') === 0) total += SKILL_OPTION.flood;
@@ -560,8 +567,11 @@ function forestRankBonusOf(ctx: EvalCtx, p: PieceState): number {
   const idx = p.r * ctx.grid.cols + p.c;
   const trap = ctx.grid.trapOwner[idx];
   if (trap && trap !== p.side) return 0; // bẫy thắng rừng
-  if (ctx.createdForest[sideIdx(p.side)]?.has(idx)) return 1;
-  if (ctx.grid.naturalForest[idx]) return 1;
+  // v0.11.1: Ma Mút sống → ô rừng mất +1; kề Ngưu Lộc vẫn +1.
+  if (ctx.mammothList.length === 0) {
+    if (ctx.createdForest[sideIdx(p.side)]?.has(idx)) return 1;
+    if (ctx.grid.naturalForest[idx]) return 1;
+  }
   if (ctx.nguuList.some((n) => n.side === p.side && chebyshev(n, p) <= 1)) return 1;
   return 0;
 }
@@ -688,7 +698,7 @@ export function evaluate(state: GameState, side: Side): number {
       const inOwnForest = ctx.createdForest[sideIdx(p.side)]?.has(idx) ?? false;
       const inNatural = ctx.grid.naturalForest[idx];
       const inFoeForest = ctx.createdForest[sideIdx(otherSide(p.side))]?.has(idx) ?? false;
-      if (inOwnForest || inNatural) material += FOREST_RANK_BONUS_VALUE;
+      if ((inOwnForest || inNatural) && ctx.mammothList.length === 0) material += FOREST_RANK_BONUS_VALUE;
       else if (ctx.nguuList.some((n) => n.side === p.side && chebyshev(n, p) <= 1)) {
         material += FOREST_ADJACENT_VALUE;
       } else if (inFoeForest) material += FOREST_IMMUNITY_ONLY;

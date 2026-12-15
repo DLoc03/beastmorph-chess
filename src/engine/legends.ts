@@ -232,10 +232,11 @@ export function legendMoveTargets(state: GameState, piece: PieceState): Pos[] {
       ];
     case 'rong':
     case 'phuong-hoang': {
-      // Bay thẳng ≤ maxSteps ô, bay QUA mọi vật cản — chỉ ô đáp mới xét chặn; chỉ đáp ô đất.
+      // v0.11.1: bay ≤ maxSteps ô cả thẳng lẫn chéo (8 hướng), bay QUA
+      // sông + mọi vật cản — chỉ ô đáp mới xét chặn; chỉ đáp ô đất.
       const maxSteps = legendDetailNumber(piece.slug, 'move', 'maxSteps') ?? 3;
       const out: Pos[] = [];
-      for (const [dc, dr] of DIRS) {
+      for (const [dc, dr] of DIRS8) {
         for (let s = 1; s <= maxSteps; s++) {
           const c = piece.c + dc * s;
           const r = piece.r + dr * s;
@@ -442,8 +443,6 @@ export function skillUsesLeft(state: GameState, legend: PieceState, skill: strin
         return legendDetailNumber('rong', 'fireBreath', 'uses');
       case 'dang-nuoc':
         return legendDetailNumber('thuong-long', 'flood', 'uses');
-      case 'dong-bang-song':
-        return legendDetailNumber('ma-mut-bang', 'freezeRiver', 'uses');
       default:
         return undefined;
     }
@@ -779,23 +778,19 @@ export function skillActionsFor(state: GameState, legend: PieceState): SkillActi
       break;
     }
     case 'thuong-long': {
-      // Dâng nước: chỉ dâng quanh nhánh sông của chính nó.
+      // v0.11.1: dâng nước được CHỌN nhánh sông bất kỳ để mở rộng —
+      // vòng ô đất kề nhánh đó thành nước dâng/vùng diệt.
       if (left('dang-nuoc')) {
-        const branch = legendBranch(state, legend);
-        if (branch) out.push({ type: 'skill', at, skill: 'dang-nuoc', branch });
-      }
-      break;
-    }
-    case 'ma-mut-bang': {
-      if (left('dong-bang-song')) {
         for (const branch of ['L', 'R'] as RiverBranch[]) {
-          if (!state.frozen[branch]) {
-            out.push({ type: 'skill', at, skill: 'dong-bang-song', branch });
-          }
+          out.push({ type: 'skill', at, skill: 'dang-nuoc', branch });
         }
       }
       break;
     }
+    case 'ma-mut-bang':
+      // v0.11.1: không còn kỹ năng chủ động — đóng băng cả hai nhánh +
+      // vùng băng lan tỏa là bị động khi xuất hiện/di chuyển.
+      break;
     case 'chim-lac-viet': {
       // v0.8.0: DỊCH CHUYỂN — mỗi quân đồng minh chở được × mỗi ô đích hợp
       // lệ là một hành động riêng (passenger = ô quân được chở, target =

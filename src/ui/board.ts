@@ -240,6 +240,8 @@ export interface BoardView {
       r: number;
       exhausted?: boolean;
       frozen?: boolean;
+      /** v0.11.1: quân thường trong vùng băng Ma Mút — huy hiệu -1 cấp. */
+      freezeMinus?: boolean;
       rooted?: boolean;
       /**
        * Hình biến hình quân đang mang. v0.5.1 (E3): figure hiện ĐÚNG hình
@@ -309,6 +311,8 @@ export interface BoardView {
       side: Side;
       alert: boolean;
     }[];
+    /** v0.11.1: vùng băng Ma Mút — thành bão cột băng quanh biên vùng. */
+    freezeZones?: readonly { c: number; r: number; side: Side; radius: number }[];
   }) => void;
   /**
    * v0.10.7: hoạt ảnh THỰC THI khả năng Đế Giang trên canvas hỗn mang
@@ -716,6 +720,8 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       r: number;
       exhausted?: boolean;
       frozen?: boolean;
+      /** v0.11.1: quân thường trong vùng băng Ma Mút — huy hiệu -1 cấp. */
+      freezeMinus?: boolean;
       rooted?: boolean;
       guarded?: boolean;
       auraProtected?: boolean;
@@ -869,6 +875,13 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
         z.className = 'frz';
         z.textContent = '❄';
         z.title = 'Đang bị đóng băng — không đi được';
+        tok.appendChild(z);
+      }
+      if (p.freezeMinus) {
+        const z = document.createElement('span');
+        z.className = 'frzminus';
+        z.textContent = '-1';
+        z.title = 'Trong vùng băng Ma Mút — giảm 1 cấp hiệu dụng, không đi được';
         tok.appendChild(z);
       }
       if (p.rooted) {
@@ -2099,9 +2112,11 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       side: Side;
       alert: boolean;
     }[];
+    /** v0.11.1: vùng băng Ma Mút — thành bão cột băng quanh biên vùng. */
+    freezeZones?: readonly { c: number; r: number; side: Side; radius: number }[];
   }): void {
     board
-      .querySelectorAll('.fireov,.floodov,.auraov,.forestov,.burrowov,.turtledome,.chaosguard')
+      .querySelectorAll('.fireov,.floodov,.auraov,.forestov,.burrowov,.turtledome,.chaosguard,.freezeov,.freezewall')
       .forEach((el) => el.remove());
     // v0.10.6: phát hiện ô RỪNG TẠO mới xuất hiện so với lần sync trước
     // (lần sync đầu / sau reset thì prevForestKeys null → không mọc).
@@ -2221,7 +2236,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       dome.className = `turtledome ${t.side}`;
       dome.style.setProperty('--ph', String(fxPhase(t.c, t.r)));
       dome.title =
-        'Vòm mai đá của Rùa cổ đại — quân đồng minh trong vùng 3×3 được bảo vệ tuyệt đối';
+        'Vòm mai đá của Rùa cổ đại — quân đồng minh trong vùng 5×5 được bảo vệ tuyệt đối';
       for (const cls of ['dome-fill', 'dome-wall', 'dome-rim']) {
         const layer = document.createElement('i');
         layer.className = cls;
@@ -2247,6 +2262,36 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
         ov.appendChild(layer);
       }
       cell.appendChild(ov);
+    }
+    // v0.11.1: VÙNG BĂNG Ma Mút — phủ sương băng trong vùng + THÀNH BÃO
+    // CỘT BĂNG (mẫu C demo đã duyệt) dựng quanh biên vùng: mỗi ô biên
+    // một cột băng nhọn phát sáng, cao thấp xen kẽ theo pha tọa độ.
+    for (const z of effects.freezeZones ?? []) {
+      for (let dc = -z.radius; dc <= z.radius; dc++) {
+        for (let dr = -z.radius; dr <= z.radius; dr++) {
+          const c = z.c + dc;
+          const r = z.r + dr;
+          const cell = cells[r]?.[c];
+          if (!cell) continue;
+          const ov = document.createElement('div');
+          ov.className = `freezeov ${z.side}`;
+          ov.title =
+            'Vùng băng của Ma Mút Băng — quân trong vùng (cả hai phe, trừ thần thú bay và Đế Giang) không đi được, quân thường -1 cấp';
+          cell.appendChild(ov);
+          if (Math.max(Math.abs(dc), Math.abs(dr)) === z.radius) {
+            const wall = document.createElement('div');
+            wall.className = `freezewall ${z.side}`;
+            wall.style.setProperty('--ph', String(fxPhase(c, r)));
+            for (const cls of ['ice-col', 'ice-col b', 'ice-mist']) {
+              const layer = document.createElement('i');
+              layer.className = cls;
+              layer.setAttribute('aria-hidden', 'true');
+              wall.appendChild(layer);
+            }
+            cell.appendChild(wall);
+          }
+        }
+      }
     }
     // v0.10.6: ô cháy kéo dài — bỏ emoji 🔥, lửa nhỏ âm ỉ vẽ trên canvas
     // dùng chung (syncBurningFx bên dưới); overlay chỉ còn phủ cam + số

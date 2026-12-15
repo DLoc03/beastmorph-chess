@@ -98,12 +98,12 @@ function waitingState(
 }
 
 describe('v0.10.9 — giá + thời gian sống', () => {
-  it('Địa Long 18🔮/sống 7; Ma Mút Băng 15🔮/sống 8 (đọc từ config)', () => {
+  it('Địa Long 18🔮/sống 7; Ma Mút Băng 15🔮/sống 6 (v0.11.1) (đọc từ config)', () => {
     expect(legendDef('dia-long')).toMatchObject({ cost: 18, lifetime: 7 });
-    expect(legendDef('ma-mut-bang')).toMatchObject({ cost: 15, lifetime: 8 });
+    expect(legendDef('ma-mut-bang')).toMatchObject({ cost: 15, lifetime: 6 });
   });
 
-  it('triệu hồi Ma Mút trừ 15🔮, sống 8; Địa Long trừ 18🔮, sống 7', () => {
+  it('triệu hồi Ma Mút trừ 15🔮, sống 6; Địa Long trừ 18🔮, sống 7', () => {
     const s = bm([P('voi', 'm', 0, 10), P('voi', 'o', 0, 0)], {
       spirit: { m: 30, o: 0 },
     });
@@ -112,7 +112,7 @@ describe('v0.10.9 — giá + thời gian sống', () => {
     )!;
     const afterM = applyAction(s, mammoth);
     expect(afterM.spirit.m).toBe(15);
-    expect(find(afterM, 'ma-mut-bang')!.lifetimeLeft).toBe(8);
+    expect(find(afterM, 'ma-mut-bang')!.lifetimeLeft).toBe(6);
 
     const worm = legalActions(s).find(
       (a) => a.type === 'summon' && a.species === 'dia-long',

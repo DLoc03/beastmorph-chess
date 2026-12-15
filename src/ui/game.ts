@@ -30,6 +30,7 @@ import {
   hasNguuLocBonus,
   isAbsolutelyProtected,
   isAuraFrozen,
+  mammothAlive,
   isFullMode,
   isNaturalForest,
   isPhoenixGuarded,
@@ -158,7 +159,6 @@ const TF_STRIP_LABELS: Record<string, string> = {
 const SKILL_LABELS: Record<string, string> = {
   'phun-lua': 'Phun lửa',
   'dang-nuoc': 'Dâng nước',
-  'dong-bang-song': 'Đóng băng sông',
   'dich-chuyen': 'Dịch chuyển đồng minh',
   'hoan-doi': 'Hoán đổi vị trí',
   'dao-hang': 'Đào hang',
@@ -806,7 +806,7 @@ export function createGame(view: BoardView): GameController {
     return `Bước ${guide.step}/${guide.total} — ${guide.title}. ${guide.detail}`;
   }
   /**
-   * v0.8.0: các listener rê chuột xem trước rừng 3×3 đang gắn lên ô tâm
+   * v0.8.0: các listener rê chuột xem trước rừng 5×5 đang gắn lên ô tâm
    * rừng ứng viên — gỡ sạch khi hủy/hoàn tất bước chọn tâm rừng.
    */
   let forestPreviewCleanups: (() => void)[] = [];
@@ -1513,33 +1513,26 @@ export function createGame(view: BoardView): GameController {
         return {
           step: 1,
           total: 1,
-          title: 'Rùa Cổ Đại tự bảo vệ đồng minh đứng kề',
+          title: 'Rùa Cổ Đại tự bảo vệ đồng minh trong vùng 5×5',
           detail:
-            'Nó không di chuyển và không có nút kỹ năng; giữ đồng minh trong 8 ô quanh nó để được bảo vệ tuyệt đối.',
+            'Nó không di chuyển và không có nút kỹ năng; giữ đồng minh trong bán kính 2 ô quanh nó để được bảo vệ tuyệt đối.',
         };
       case 'ma-mut-bang':
-        return skillNames.has('dong-bang-song')
-          ? {
-              step: 1,
-              total: 1,
-              title: 'Chọn nhánh sông để đóng băng',
-              detail:
-                'Bấm nút Trái/Phải theo góc nhìn của bạn; kỹ năng dùng 1 lần, quân trên nhánh sông đó bị tiêu diệt trừ quân được bảo vệ tuyệt đối, rồi hết lượt.',
-            }
-          : {
-              step: 1,
-              total: 1,
-              title: 'Đóng băng sông đã dùng — bấm ô sáng để di chuyển hoặc bắt quân',
-              detail: 'Kẻ địch đứng kề Ma Mút Băng vẫn bị đóng băng bởi hào quang của nó.',
-            };
+        return {
+          step: 1,
+          total: 1,
+          title: `Vùng băng bán kính ${p.freezeRadius ?? 1} — bấm ô sáng để di chuyển/bắt quân, vùng băng lan thêm`,
+          detail:
+            'Cả hai nhánh sông đã đóng băng thành cầu băng, rừng mất +1 cấp. Quân trong vùng băng (cả hai phe, trừ thần thú bay và Đế Giang) không đi được, quân thường -1 cấp. Mỗi lượt Ma Mút di chuyển vùng băng +1 bán kính (trần 4); đứng yên không tăng.',
+        };
       case 'thuong-long':
         return skillNames.has('dang-nuoc')
           ? {
               step: 1,
               total: 1,
-              title: 'Bấm Dâng nước để dâng nhánh sông của Thương Long',
+              title: 'Chọn nhánh sông để dâng nước mở rộng',
               detail:
-                'Kỹ năng dùng 1 lần và hết lượt; hoặc bấm ô nước sáng để bơi/bắt quân. Nó chỉ di chuyển trong nước, nhưng có thể cắn quân địch ở ô đất kề ô nước cuối.',
+                'Bấm Dâng nước Trái/Phải theo góc nhìn của bạn: vòng ô đất kề nhánh đó thành nước dâng/vùng diệt, dùng 1 lần và hết lượt. Hoặc bấm ô nước sáng để bơi/bắt quân; nó chỉ di chuyển trong nước, cắn được quân địch ở ô đất kề ô nước cuối.',
             }
           : {
               step: 1,
@@ -1552,9 +1545,9 @@ export function createGame(view: BoardView): GameController {
         return {
           step: 1,
           total: 1,
-          title: 'Bấm ô sáng để Phượng Hoàng bay hoặc bắt quân',
+          title: 'Bấm ô sáng để Phượng Hoàng bay 3 ô 8 hướng hoặc bắt quân',
           detail:
-            'Quân đã hồi sinh cùng nó được bảo vệ tuyệt đối cho tới khi Phượng Hoàng rời bàn.',
+            'Nó bay qua sông và mọi vật cản, đáp ô đất. Quân đã hồi sinh cùng nó được bảo vệ tuyệt đối cho tới khi Phượng Hoàng rời bàn.',
         };
       case 't-rex':
         return {
@@ -1742,7 +1735,7 @@ export function createGame(view: BoardView): GameController {
       }
       for (const [skill, list] of bySkill) {
         const label = SKILL_LABELS[skill] ?? skill;
-        if (skill === 'dong-bang-song') {
+        if (skill === 'dang-nuoc') {
           for (const a of list) {
             const b = document.createElement('button');
             b.dataset.skill = skill;
@@ -1840,7 +1833,7 @@ export function createGame(view: BoardView): GameController {
           b.addEventListener('click', () => startDigTargeting(p));
           skillbar.appendChild(b);
         } else {
-          // dang-nuoc: hành động không cần chọn đích — bấm là dùng
+          // hành động không cần chọn đích — bấm là dùng
           const b = document.createElement('button');
           b.dataset.skill = skill;
           b.textContent = `${label} (1 lần)`;
@@ -2153,7 +2146,30 @@ export function createGame(view: BoardView): GameController {
     }
   }
 
+  let prevMammothCount = 0;
+  let iceAgeSurgeTimer: ReturnType<typeof setTimeout> | null = null;
+  /** v0.11.1 Kỷ Băng Hà: sương giá + tuyết toàn màn hình khi Ma Mút sống. */
+  function syncIceAge(): void {
+    let el = document.getElementById('iceage');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'iceage';
+      el.setAttribute('aria-hidden', 'true');
+      el.innerHTML = '<div class="frost"></div><div class="snow"></div><div class="snow b"></div>';
+      document.body.appendChild(el);
+    }
+    const count = state.pieces.filter((p) => p.slug === 'ma-mut-bang').length;
+    el.classList.toggle('on', count > 0);
+    if (count > prevMammothCount) {
+      el.classList.add('surge');
+      if (iceAgeSurgeTimer) clearTimeout(iceAgeSurgeTimer);
+      iceAgeSurgeTimer = setTimeout(() => el?.classList.remove('surge'), 2600);
+    }
+    prevMammothCount = count;
+  }
+
   function syncBoard(): void {
+    syncIceAge();
     // v0.10.7: hồ sơ bàn luôn khớp mode của state — snapshot online Thần
     // Thoại (11×13) tự đổi bàn, rematch/reconnect giữ đúng mode phòng.
     view.setBoardMode(state.mode);
@@ -2185,7 +2201,8 @@ export function createGame(view: BoardView): GameController {
           c: p.c,
           r: p.r,
           exhausted: state.exhausted.includes(p.id),
-          frozen: (state.frozenTurns[p.id] ?? 0) > 0,
+          frozen: (state.frozenTurns[p.id] ?? 0) > 0 || isAuraFrozen(state, p),
+          freezeMinus: p.kind === 'normal' && isAuraFrozen(state, p),
           rooted: state.rooted.includes(p.id),
           guarded: isPhoenixGuarded(state, p),
           auraProtected: isProtectedByAura(state, p),
@@ -2197,7 +2214,15 @@ export function createGame(view: BoardView): GameController {
           forestBuff:
             p.kind === 'normal' &&
             trapOwnerAt(p.c, p.r, state.mode) !== (p.side === 'm' ? 'o' : 'm') &&
-            (hasNguuLocBonus(state, p) || isNaturalForest(state, p.c, p.r)),
+            // v0.11.1: Ma Mút sống → ô rừng mất +1 (kề Ngưu Lộc vẫn +1).
+            (mammothAlive(state)
+              ? state.pieces.some(
+                  (q) =>
+                    q.slug === 'nguu-loc' &&
+                    q.side === p.side &&
+                    Math.max(Math.abs(q.c - p.c), Math.abs(q.r - p.r)) <= 1,
+                )
+              : hasNguuLocBonus(state, p) || isNaturalForest(state, p.c, p.r)),
           form,
           // v0.9.0: huy hiệu đuôi thế mạng trên token Hồ Ly.
           tailsLeft: p.slug === 'ho-ly' ? (p.tailsLeft ?? 3) : undefined,
@@ -2215,8 +2240,8 @@ export function createGame(view: BoardView): GameController {
     const prof = boardProfile(state.mode);
     for (const t of state.pieces) {
       if (t.kind !== 'legend' || t.slug !== 'rua-co-dai') continue;
-      for (let dc = -1; dc <= 1; dc++) {
-        for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -2; dc <= 2; dc++) {
+        for (let dr = -2; dr <= 2; dr++) {
           const c = t.c + dc;
           const r = t.r + dr;
           if (c < 0 || c >= prof.cols || r < 0 || r >= prof.rows) continue;
@@ -2255,12 +2280,15 @@ export function createGame(view: BoardView): GameController {
         const piece = state.pieces.find((p) => p.id === w.pieceId);
         return piece ? [{ c: w.entry.c, r: w.entry.r, side: piece.side }] : [];
       }),
-      // v0.10.6: vị trí Rùa để board vẽ vòm mai đá phủ 3×3 quanh mỗi con.
+      // v0.10.6: vị trí Rùa để board vẽ vòm mai đá phủ 5×5 quanh mỗi con.
       turtles: state.pieces
         .filter((p) => p.kind === 'legend' && p.slug === 'rua-co-dai')
         .map((p) => ({ c: p.c, r: p.r, side: p.side })),
       // v0.10.7: vòng cảnh báo Đế Giang — alert khi quân địch trong bán
       // kính 2 ô (sắp bước vào vùng nuốt chửng kề bên).
+      freezeZones: state.pieces
+        .filter((p) => p.kind === 'legend' && p.slug === 'ma-mut-bang')
+        .map((p) => ({ c: p.c, r: p.r, side: p.side, radius: p.freezeRadius ?? 1 })),
       chaosGuards: state.pieces
         .filter((p) => p.kind === 'legend' && p.slug === 'de-giang')
         .map((p) => ({
@@ -2407,7 +2435,7 @@ export function createGame(view: BoardView): GameController {
         total: 2,
         title: 'Chọn tế đàn cho Ngưu Lộc xuất hiện',
         detail:
-          'Bấm một ô tế đàn sáng vàng đang trống của phe mình. Sau đó bạn sẽ chọn tâm rừng 3×3 mà nó tạo ra.',
+          'Bấm một ô tế đàn sáng vàng đang trống của phe mình. Sau đó bạn sẽ chọn tâm rừng 5×5 mà nó tạo ra.',
       };
       view.highlightCells(cells, true);
       renderSkillbar();
@@ -2422,7 +2450,7 @@ export function createGame(view: BoardView): GameController {
 
   /**
    * v0.8.0: bước 2 triệu hồi Ngưu Lộc — chọn tâm rừng. Ô sáng vàng là mọi
-   * tâm hợp lệ; rê chuột/focus lên một tâm thì xem trước đúng khu rừng 3×3
+   * tâm hợp lệ; rê chuột/focus lên một tâm thì xem trước đúng khu rừng 5×5
    * sẽ mọc (ô sông/hang tự loại). Bấm tâm = triệu hồi ngay kèm tâm đó.
    */
   function pickForestSpawn(spawnAt: Pos): void {
@@ -2459,7 +2487,7 @@ export function createGame(view: BoardView): GameController {
     targetingGuide = {
       step: 2,
       total: 2,
-      title: 'Chọn tâm rừng 3×3 ở bất kỳ đâu trên bàn',
+      title: 'Chọn tâm rừng 5×5 ở bất kỳ đâu trên bàn',
       detail:
         'Không giới hạn khoảng cách quanh Ngưu Lộc. Rê chuột lên ô sáng vàng để xem trước khu rừng; bấm tâm để triệu hồi ngay. Chỉ ô đất thành rừng: ô sông/nước và hang không thành rừng, ô bẫy có thể bị rừng phủ nhưng bẫy thắng rừng.',
     };
@@ -3064,7 +3092,7 @@ export function createGame(view: BoardView): GameController {
           ? ` + hồi sinh ${pieceName(action.revive.species)} tại (${action.revive.at.c},${action.revive.at.r})`
           : '') +
         (action.forestCenter
-          ? ` + tạo rừng 3×3 tâm (${action.forestCenter.c},${action.forestCenter.r})`
+          ? ` + tạo rừng 5×5 tâm (${action.forestCenter.c},${action.forestCenter.r})`
           : ''),
     );
     if (action.species !== 'de-giang') audio.play('summon');
@@ -3115,9 +3143,7 @@ export function createGame(view: BoardView): GameController {
     // A2 (v0.5): nhật ký cũng ghi nhánh/hướng THEO GÓC NHÌN của người vừa
     // bấm (người đọc nhật ký ở ghế Đỏ thấy đúng phía họ đã chọn trên màn hình).
     const detail =
-      action.skill === 'dong-bang-song' && action.branch
-        ? ` nhánh ${branchLabelForView(action.branch)}`
-        : action.skill === 'dang-nuoc' && action.branch
+      action.skill === 'dang-nuoc' && action.branch
           ? ` nhánh ${branchLabelForView(action.branch)}`
           : action.skill === 'phun-lua'
             ? action.mode === 'duong-thang'
@@ -3133,7 +3159,7 @@ export function createGame(view: BoardView): GameController {
                 ? ` với ${pieceName(pieceAt(before, action.target.c, action.target.r)?.slug ?? '')} ` +
                   `ở (${action.target.c},${action.target.r})`
                 : action.skill === 'dao-hang' && action.target
-                  ? ` — miệng A (${action.at.c},${action.at.r}) ↔ miệng B (${action.target.c},${action.target.r})`
+                  ? ` — miệng vào (${action.entry?.c},${action.entry?.r}) ↔ miệng đích (${action.target.c},${action.target.r})`
                   : '';
     const goneText =
       action.skill !== 'hon-mang' && gone.length > 0
@@ -3432,7 +3458,7 @@ export function createGame(view: BoardView): GameController {
       return `${name} đang bị trói ở bẫy địch — phải nghỉ lượt này.`;
     }
     if (isAuraFrozen(state, p)) {
-      return `${name} đang bị đóng băng bởi hào quang băng của Ma Mút — nó chỉ đi được khi không còn đứng kề Ma Mút.`;
+      return `${name} đang bị đóng băng trong vùng băng của Ma Mút — nó đi lại được khi ra khỏi vùng hoặc Ma Mút rời bàn.`;
     }
     if (p.kind === 'legend' && (p.slug === 'rua-co-dai' || p.slug === 'nguu-loc')) {
       return `${name} không di chuyển được — nó trấn giữ vị trí của mình.`;

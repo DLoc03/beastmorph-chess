@@ -1,6 +1,6 @@
 {
   "_ghi_chu": "Mọi con số cân bằng nằm ở đây. Engine KHÔNG được code cứng các số này. Khóa có hậu tố _CONFIRM là giá trị mặc định tạm, chờ anh Hùng xác nhận.",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "board": {
     "cols": 9,
     "rows": 11,
@@ -261,13 +261,13 @@
       "name": "Ma mút băng",
       "element": "bang",
       "cost": 15,
-      "lifetime": 8
+      "lifetime": 6
     },
     "thuong-long": {
       "name": "Thương long",
       "element": "nuoc",
       "cost": 16,
-      "lifetime": 6
+      "lifetime": 8
     },
     "phuong-hoang": {
       "name": "Phượng hoàng",
@@ -279,7 +279,7 @@
       "name": "T-Rex",
       "element": "dat",
       "cost": 20,
-      "lifetime": 5
+      "lifetime": 7
     },
     "rong": {
       "name": "Rồng",
@@ -290,7 +290,7 @@
     "nguu-loc": {
       "name": "Ngưu Lộc",
       "element": "dat",
-      "cost": 16,
+      "cost": 18,
       "lifetime": 7
     },
     "chim-lac-viet": {
@@ -323,6 +323,7 @@
   "_v10_legends": "v0.10.0 (đợt thần thú cuối): thêm Đế Giang (Hỗn Độn) (30🔮, tồn tại 7 lượt, tầng cổ thần). Năng lực: ?",
   "_v109_legends": "v0.10.9 (Địa Long thiết kế lại + Ma Mút Băng sống lâu hơn, Nguyen chốt 2026-12-15): Địa Long 18🔮, sống 7, di chuyển tối đa 3 ô thẳng/chéo XUYÊN mọi quân trên đất (không băng sông/nước dâng, không vào hang); ĐÀO HANG mỗi lượt được chọn đào cặp mới (miệng vào tại ô nó đứng, miệng đích BẤT KỲ ô đất nào trừ bẫy/hang chính/sông/nước dâng) hoặc giữ cặp cũ; quân vào miệng hang ĐỨNG CHỜ một lượt (bị ăn được), lượt sau của chủ chọn chui sang miệng kia (ăn luôn quân địch chặn cấp hiệu dụng bằng/thấp hơn; bị chặn bởi cấp cao hơn/thần thú/bảo vệ tuyệt đối/quân nhà) hoặc đi bình thường; địch chui nhờ được, hai chiều đối xứng. Ma Mút Băng sống 6→8 lượt, giá giữ 15🔮.",
   "_v111_balance": "v0.11.0 (bản vá cân bằng, Nguyen chốt 2026-12-15): ĐỊA LONG đào hang chọn CẢ miệng vào LẪN miệng đích (mỗi miệng bất kỳ ô đất nào trừ bẫy/hang chính/sông-nước dâng, không trùng ô Địa Long đứng); Địa Long KHÔNG tự chui qua hang của mình — chỉ quân thường/biến hình hai phe; các luật chui hang v0.10.9 còn lại giữ nguyên. HỒ LY hoán đổi CHỈ với đồng minh (không bốc quân địch); quân biến hình mọi hình ăn được Hồ Ly khi đáp xuống ô nó (đuôi thế mạng vẫn kích hoạt); giá 20🔮 sống 6 giữ nguyên.",
+  "_v1111_balance": "v0.11.1 (đợt cân bằng dàn thần thú cũ, Nguyen chốt 2026-12-15): MA MÚT BĂNG thiết kế lại 15🔮 sống 6 — xuất hiện đóng băng CẢ HAI nhánh sông + rừng mất +1 khi nó sống; vùng băng bán kính 1, mỗi lượt nó di chuyển +1 trần 4, quân trong vùng cả hai phe (trừ chính nó, thần thú bay Chim Lạc/Phượng/Rồng và Đế Giang) không đi được và quân thường -1 cấp hiệu dụng. THƯƠNG LONG sống 8, dâng nước chọn nhánh sông bất kỳ để mở rộng. T-REX sống 7. RÙA bảo hộ bán kính 2 (5×5). PHƯỢNG bay 3 ô 8 hướng qua sông. RỒNG bay 3 ô cả chéo, dải lửa thẳng để ô cháy ở trục trung tâm. NGƯU LỘC rừng 5×5 giá 18🔮.",
   "legendCommon": {
     "immuneToNormalPieces": true,
     "canEnterDen": false,
@@ -338,17 +339,18 @@
   "legendDetails_CONFIRM": {
     "rong": {
       "move": {
-        "type": "fly_straight",
+        "type": "fly_8dir",
         "maxSteps": 3,
         "cannotLandOn": [
           "song",
           "hang"
-        ]
+        ],
+        "effect": "v0.11.1: bay tối đa 3 ô thẳng/chéo 8 hướng qua mọi vật cản, đáp ô đất, ăn quân bằng đáp xuống đích."
       },
       "fireBreath": {
         "uses": 1,
         "shape": "3 LỰA CHỌN (v0.6.1): Đốt xung quanh — 8 ô xung quanh Rồng (kèm ô cháy kéo dài như cũ); Đường thẳng DỌC — MỘT dải rộng crossWidth cột × TOÀN BỘ 11 hàng (11×3); Đường thẳng NGANG — MỘT dải rộng crossWidth hàng × TOÀN BỘ 9 cột (3×9). Rồng đứng ở TÂM dải đã chọn (cột/hàng giữa của dải là cột/hàng của Rồng, dải tự cắt ở biên bàn). Mỗi lần triệu hồi Rồng chỉ dùng lửa ĐÚNG 1 LẦN: dùng lựa chọn nào thì các lựa chọn còn lại bị KHÓA.",
-        "effect": "TIÊU DIỆT ngay mọi quân trên các ô bị thiêu (thường + thần thú, cả hai phe, trừ chính Rồng; trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Rùa phe mình). Riêng hai lựa chọn Đường thẳng: KHÔNG để lại ô cháy.",
+        "effect": "TIÊU DIỆT ngay mọi quân trên các ô bị thiêu (thường + thần thú, cả hai phe, trừ chính Rồng; trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Rùa phe mình). v0.11.1: Đường thẳng để ô cháy ở TRỤC TRUNG TÂM của dải (hàng/cột của Rồng), hai biên chỉ thiêu quân không cháy kéo dài.",
         "breaksIce": true,
         "crossWidth": 3,
         "_v05": "v0.5 (gói A+B): phun đường thẳng mở rộng 4 → 8 hướng (thêm 4 hướng chéo), dài 4 → 5 ô, số lần phun 1 → 2. Chế độ vây quanh và cơ chế ô cháy giữ nguyên.",
@@ -360,17 +362,18 @@
     },
     "phuong-hoang": {
       "move": {
-        "type": "fly_straight",
+        "type": "fly_8dir",
         "maxSteps": 3,
         "cannotLandOn": [
           "song",
           "hang"
-        ]
+        ],
+        "effect": "v0.11.1: bay tối đa 3 ô thẳng/chéo 8 hướng, bay qua sông và mọi vật cản, đáp ô đất, ăn quân bằng đáp xuống đích."
       },
       "summonRevive": {
         "target": "1 quân thường đã mất của phe mình (tùy chọn khi triệu hồi)",
         "spawn": "bất kỳ ô trống thuộc nửa bàn phe mình, trừ ô sông",
-        "guard": "quân hồi sinh được BẢO VỆ TUYỆT ĐỐI (cùng chuẩn với hào quang Rùa v0.3: không bị ăn, không bị tiêu diệt bởi bất kỳ hiệu ứng nào — lửa Rồng, đóng băng sông, vùng diệt/dâng nước Thương Long, tan băng, nước rút, ô cháy — và không bị aura đóng băng của Ma Mút giữ chân) chừng nào Phượng hoàng còn trên bàn — Phượng rời bàn là bảo hộ mất ngay"
+        "guard": "quân hồi sinh được BẢO VỆ TUYỆT ĐỐI (cùng chuẩn với hào quang Rùa v0.3: không bị ăn, không bị tiêu diệt bởi bất kỳ hiệu ứng nào — lửa Rồng, đóng băng sông, vùng diệt/dâng nước Thương Long, tan băng, nước rút, ô cháy — và không bị vùng băng của Ma Mút giữ chân) chừng nào Phượng hoàng còn trên bàn — Phượng rời bàn là bảo hộ mất ngay"
       }
     },
     "t-rex": {
@@ -396,7 +399,7 @@
         "radius": 1,
         "effect": "v0.3: khi xuất hiện CHỈ đẩy quân ĐỊCH trong 8 ô xung quanh ra xa Rùa 1 ô, đẩy dây chuyền (quân mình đứng yên và là vật cản chặn chuỗi đẩy); ô đích không hợp lệ (ngoài bàn / sông với quân không biết bơi / hang) thì quân đó đứng yên và chuỗi sau nó dừng"
       },
-      "aura": "v0.3 — BẢO VỆ TUYỆT ĐỐI: mọi quân ĐỒNG MINH (thường + thần thú, trừ chính con Rùa) đứng trong 8 ô quanh Rùa thì KHÔNG THỂ BỊ TIÊU DIỆT bởi bất cứ thứ gì — ăn trực tiếp (thường + thần thú), lửa Rồng (cả ô cháy kéo dài), đóng băng sông Ma Mút, vùng diệt + dâng nước Thương Long, tan băng, nước rút, ô cháy — và KHÔNG bị aura đóng băng giữ chân của Ma Mút. Quân rời vùng hoặc Rùa rời bàn thì mất bảo vệ ngay."
+      "aura": "v0.11.1: hào quang bảo vệ tuyệt đối bán kính 2 ô (vùng 5×5 quanh Rùa) cho đồng minh (thường + thần thú, trừ chính Rùa): không thể bị tiêu diệt bởi bất cứ thứ gì. Đẩy lùi khi xuất hiện giữ bán kính 1."
     },
     "thuong-long": {
       "move": {
@@ -407,9 +410,9 @@
       "killZone": "mọi quân KHÁC (thường + thần thú, cả hai phe, không ngoại lệ trừ BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng / hào quang Rùa) đứng trên bất kỳ ô nào của NHÁNH SÔNG nó đang ở đều bị tiêu diệt — kiểm tra khi nó xuất hiện và sau mọi hành động",
       "flood": {
         "uses": 1,
-        "effect": "các ô ĐẤT kề (8 hướng) với các ô sông của nhánh nó ở thành nước tới khi nó rời bàn; các ô đó thuộc vùng diệt của nó. v0.3: vùng dâng nước DẬP TẮT mọi ô cháy trong phạm vi dâng (quân trên ô bị ngập vẫn bị vùng nước diệt như thường, trừ bảo vệ tuyệt đối)"
+        "effect": "v0.11.1: CHỌN nhánh sông bất kỳ để mở rộng — vòng ô ĐẤT kề (8 hướng) nhánh đó thành nước dâng thuộc vùng diệt tới khi nó rời bàn; nước dâng DẬP TẮT mọi ô cháy trong phạm vi dâng (quân trên ô bị ngập vẫn bị vùng nước diệt như thường, trừ bảo vệ tuyệt đối)"
       },
-      "diesIfBranchFrozen": true
+      "_v1111": "Ma Mút đóng băng cả hai nhánh thì Thương Long đứng trên băng, không bị diệt; vùng diệt nhánh nó ở vẫn hoạt động."
     },
     "ma-mut-bang": {
       "move": {
@@ -421,15 +424,11 @@
           "hang"
         ]
       },
-      "freezeRiver": {
-        "uses": 1,
-        "target": "1 nhánh sông L hoặc R",
-        "effect": "TIÊU DIỆT mọi quân đang trên các ô sông của nhánh (cả hai phe, gồm thần thú và Chuột — trừ BẢO VỆ TUYỆT ĐỐI: bảo hộ Phượng / hào quang Rùa); nhánh thành băng tới khi Ma Mút rời bàn hoặc bị lửa phá",
-        "onMelt": "quân không biết bơi đang đứng trên băng bị loại"
-      },
-      "freezeAura": {
-        "radius": 1,
-        "effect": "quân ĐỊCH đứng kề (8 ô) Ma Mút bị đóng băng: không có nước đi chừng nào còn kề (trạng thái theo vị trí hiện tại). v0.3: quân được BẢO VỆ TUYỆT ĐỐI (hào quang Rùa / bảo hộ Phượng) MIỄN NHIỄM aura này"
+      "freezeZone": {
+        "startRadius": 1,
+        "maxRadius": 4,
+        "growPerMoveTurn": 1,
+        "effect": "v0.11.1 thiết kế lại: khi xuất hiện đóng băng CẢ HAI nhánh sông thành cầu băng đi qua được và đóng băng rừng (rừng tự nhiên + rừng tạo mất +1 cấp trong lúc nó sống). Vùng băng quanh nó bán kính bắt đầu 1, mỗi lượt nó DI CHUYỂN tăng +1 trần 4, đứng yên không tăng. Quân trong vùng cả hai phe — trừ chính Ma Mút, thần thú bay (Chim Lạc Việt/Phượng Hoàng/Rồng) và Đế Giang — không di chuyển/dùng kỹ năng được; quân thường giảm 1 cấp hiệu dụng (huy hiệu -1). Thần thú không bay trong vùng bị đóng băng nhưng không trừ cấp. Ra khỏi vùng hoặc Ma Mút rời bàn thì tan băng, hồi cấp, sông tan băng."
       }
     },
     "nguu-loc": {
@@ -437,9 +436,9 @@
         "type": "immobile"
       },
       "forest": {
-        "size": 3,
+        "size": 5,
         "rankBonus": 1,
-        "effect": "v0.8.0, nâng sức mạnh v0.10.5: KHÔNG di chuyển. Khi triệu hồi tạo rừng 3×3 MỘT LẦN DUY NHẤT — tâm rừng do người chơi chọn ở BẤT KỲ ĐÂU trên bàn (v0.10.5 nâng sức mạnh: bỏ giới hạn bán kính quanh Ngưu Lộc); ô chồng sông/nước dâng/hang thì KHÔNG thành rừng, phủ lên ô bẫy được. Rừng tạo tồn tại THEO MẠNG của Ngưu Lộc (nó chết/hết hạn → rừng tan); lửa Rồng đốt mất từng ô rừng tạo trong vùng lửa (rừng TỰ NHIÊN là địa hình, không bị đốt). Đồng minh đứng trong rừng tạo HOẶC kề Ngưu Lộc được +1 cấp hiệu dụng, KHÔNG cộng dồn; quân biến hình không ăn được quân trong rừng tạo và không đi vào được rừng tạo. BẪY THẮNG RỪNG: quân đứng ô vừa bẫy địch vừa rừng thì +1 bị vô hiệu (cấp hiệu dụng vẫn 0 theo luật bẫy)."
+        "effect": "v0.11.1: KHÔNG di chuyển. Khi triệu hồi tạo rừng 5×5 MỘT LẦN DUY NHẤT — tâm rừng do người chơi chọn ở BẤT KỲ ĐÂU trên bàn; ô chồng sông/nước dâng/hang thì KHÔNG thành rừng, phủ lên ô bẫy được (bẫy thắng rừng). Rừng tạo tồn tại THEO MẠNG của Ngưu Lộc; đồng minh trong rừng hoặc kề Ngưu Lộc +1 cấp hiệu dụng không cộng dồn; quân biến hình không vào/ăn quân trong rừng; lửa Rồng đốt mất ô rừng tạo. Giá 18🔮."
       }
     },
     "chim-lac-viet": {

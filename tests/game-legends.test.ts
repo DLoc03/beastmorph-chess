@@ -145,7 +145,7 @@ describe('thanh bá chủ (GĐ3)', () => {
     await tick();
     const rex = slot('t-rex');
     expect(rex.classList.contains('onboard')).toBe(true);
-    expect(rex.textContent).toContain('⏳ 5'); // T-Rex tồn tại 5 lượt ở v0.2
+    expect(rex.textContent).toContain('⏳ 7'); // T-Rex tồn tại 7 lượt từ v0.11.1
     expect(rex.textContent).not.toContain('ăn còn'); // maxCaptures đã xóa ở v0.2
     expect(slot('rong').textContent).toContain('đang có thần thú');
     expect(slot('rong').disabled).toBe(true);
@@ -225,7 +225,7 @@ describe('thanh kỹ năng + hiến tế + đổi (GĐ3)', () => {
     expect(log).toContain('đốt xung quanh'); // nhật ký ghi rõ chế độ
   });
 
-  it('phun lửa ĐƯỜNG THẲNG DỌC qua UI: chỉ quét dải dọc suốt bàn (không lan sang dải ngang), KHÔNG ô cháy, nhật ký ghi đường thẳng dọc (v0.6.1)', async () => {
+  it('phun lửa ĐƯỜNG THẲNG DỌC qua UI: chỉ quét dải dọc suốt bàn (không lan sang dải ngang), ô cháy trục trung tâm, nhật ký ghi đường thẳng dọc (v0.6.1)', async () => {
     const { view, game } = buildFreshGame();
     // Rồng Xanh (4,5); Hổ Đỏ (4,2) — xa 3 ô nhưng nằm trong dải dọc (cột 3–5);
     // Chó Xanh (4,8) — quân MÌNH trong dải dọc → cũng bị quét; Sói Đỏ (0,5) —
@@ -259,7 +259,8 @@ describe('thanh kỹ năng + hiến tế + đổi (GĐ3)', () => {
     expect(s.pieces.some((p) => p.slug === 'cho')).toBe(false); // quân mình trong dải → cũng bị quét
     expect(s.pieces.some((p) => p.slug === 'soi')).toBe(true); // chỉ ở dải ngang → sống
     expect(s.pieces.some((p) => p.slug === 'bao')).toBe(true); // ngoài cả hai dải → sống
-    expect(s.burning).toEqual([]); // đường thẳng KHÔNG để lại ô cháy
+    expect(s.burning.length).toBeGreaterThan(0);
+    expect(s.burning.every((b) => b.c === 4)).toBe(true); // v0.11.1: cháy trục trung tâm
     expect(document.getElementById('movelog')!.textContent).toContain('đường thẳng dọc');
   });
 

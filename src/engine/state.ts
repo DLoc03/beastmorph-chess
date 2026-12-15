@@ -81,6 +81,13 @@ export interface PieceState {
    * từ snapshot cũ không có trường này thì engine coi như còn đủ đuôi.
    */
   tailsLeft?: number;
+  /**
+   * Chỉ Ma Mút Băng (v0.11.1): bán kính vùng băng hiện tại — bắt đầu 1
+   * khi xuất hiện, mỗi lượt nó DI CHUYỂN tăng +1, trần 4; đứng yên
+   * không tăng. Quân trong vùng (trừ chính nó, thần thú bay và Đế
+   * Giang) bị đóng băng: không đi được, quân thường -1 cấp hiệu dụng.
+   */
+  freezeRadius?: number;
 }
 
 /**

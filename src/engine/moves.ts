@@ -64,11 +64,12 @@ export function isFloodedCell(state: GameState, c: number, r: number): boolean {
  * bàn là mất bảo vệ ngay.
  */
 export function isProtectedByAura(state: GameState, piece: PieceState): boolean {
+  // v0.11.1: bán kính bảo hộ Rùa 1 → 2 ô (vùng 5×5 quanh Rùa).
   return stateIndex(state).auraSources['rua-co-dai'].some(
     (p) =>
       p.id !== piece.id &&
       p.side === piece.side &&
-      Math.max(Math.abs(p.c - piece.c), Math.abs(p.r - piece.r)) <= 1,
+      Math.max(Math.abs(p.c - piece.c), Math.abs(p.r - piece.r)) <= 2,
   );
 }
 
@@ -96,18 +97,39 @@ export function isAbsolutelyProtected(state: GameState, piece: PieceState): bool
   return isPhoenixGuarded(state, piece) || isProtectedByAura(state, piece);
 }
 
+/** Thần thú miễn đóng băng vùng của Ma Mút (v0.11.1): biết bay + Đế Giang. */
+const FREEZE_IMMUNE_LEGENDS = new Set([
+  'chim-lac-viet',
+  'phuong-hoang',
+  'rong',
+  'de-giang',
+]);
+
 /**
- * Aura băng của Ma Mút (v0.2): quân này có đang đứng kề (8 ô) một Ma Mút ĐỊCH
- * không — nếu có, nó bị đóng băng theo VỊ TRÍ HIỆN TẠI (hết kề là hết băng).
- * v0.3: quân được BẢO VỆ TUYỆT ĐỐI (hào quang Rùa / bảo hộ Phượng) miễn nhiễm.
+ * VÙNG BĂNG của Ma Mút Băng (v0.11.1 thiết kế lại): quân này có đang
+ * trong bán kính băng (freezeRadius, 1→4) của một Ma Mút nào không —
+ * CẢ HAI PHE, trừ chính con Ma Mút đó, thần thú bay (Chim Lạc/Phượng/
+ * Rồng) và Đế Giang. Quân bị đóng băng không di chuyển/dùng kỹ năng
+ * được (isImmobilized) và quân thường -1 cấp hiệu dụng (effectiveRank).
+ * Bảo vệ tuyệt đối vẫn miễn nhiễm (luật lõi). Theo vị trí hiện tại:
+ * ra khỏi vùng hoặc Ma Mút rời bàn là tan băng ngay.
  */
 export function isAuraFrozen(state: GameState, piece: PieceState): boolean {
+  if (piece.kind === 'legend' && FREEZE_IMMUNE_LEGENDS.has(piece.slug)) {
+    return false;
+  }
   if (isAbsolutelyProtected(state, piece)) return false;
   return stateIndex(state).auraSources['ma-mut-bang'].some(
     (p) =>
-      p.side !== piece.side &&
-      Math.max(Math.abs(p.c - piece.c), Math.abs(p.r - piece.r)) <= 1,
+      p.id !== piece.id &&
+      Math.max(Math.abs(p.c - piece.c), Math.abs(p.r - piece.r)) <=
+        (p.freezeRadius ?? 1),
   );
+}
+
+/** Có Ma Mút Băng nào đang sống không — rừng bị đóng băng mất +1 (v0.11.1). */
+export function mammothAlive(state: GameState): boolean {
+  return stateIndex(state).auraSources['ma-mut-bang'].length > 0;
 }
 
 /**
@@ -146,13 +168,27 @@ export function effectiveRank(state: GameState, piece: PieceState): number {
   const trapOwner = trapOwnerAt(piece.c, piece.r, state.mode);
   if (trapOwner && trapOwner !== piece.side) return 0; // bẫy thắng rừng
   let bonus = 0;
-  if (isNaturalForest(state, piece.c, piece.r)) {
+  // v0.11.1: Ma Mút Băng sống → rừng (tự nhiên + tạo) bị đóng băng, mất
+  // +1 cấp của ô rừng. Bonus đứng kề Ngưu Lộc không phải ô rừng nên
+  // vẫn còn (diễn giải — báo Nguyen).
+  const forestFrozen = mammothAlive(state);
+  if (!forestFrozen && isNaturalForest(state, piece.c, piece.r)) {
     bonus = Math.max(bonus, forestRankBonus(state.mode));
   }
   if (hasNguuLocBonus(state, piece)) {
-    bonus = Math.max(bonus, legendDetailNumber('nguu-loc', 'forest', 'rankBonus') ?? 1);
+    const adjacentNguuLoc = stateIndex(state).auraSources['nguu-loc'].some(
+      (p) =>
+        p.side === piece.side &&
+        Math.max(Math.abs(p.c - piece.c), Math.abs(p.r - piece.r)) <= 1,
+    );
+    if (!forestFrozen || adjacentNguuLoc) {
+      bonus = Math.max(bonus, legendDetailNumber('nguu-loc', 'forest', 'rankBonus') ?? 1);
+    }
   }
-  return rank + bonus;
+  // v0.11.1: quân thường trong vùng băng Ma Mút giảm 1 cấp hiệu dụng.
+  const freezePenalty =
+    piece.kind === 'normal' && isAuraFrozen(state, piece) ? 1 : 0;
+  return Math.max(0, rank + bonus - freezePenalty);
 }
 
 /** Quân `attacker` có ăn được quân `defender` không, theo GDD §3. */

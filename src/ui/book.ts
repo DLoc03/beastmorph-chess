@@ -143,12 +143,12 @@ function normalPane(): string {
       bẫy của chính mình không làm yếu quân mình. Thần thú địch bước vào bẫy bị trói 1 lượt.</p>
       <p class="bk-note"><b>Sông:</b> hai nhánh nước ở giữa bàn. Hầu hết quân thường không xuống sông;
       Chuột bơi và đi trong nước, Sư tử/Hổ nhảy qua sông nhưng bị Chuột trên đường nhảy chặn.
-      Chuột dưới nước và quân trên bờ không ăn được nhau.</p>
+      Chuột dưới nước và quân trên bờ không ăn được nhau. Ma Mút Băng xuất hiện đóng băng cả hai nhánh thành cầu băng đi qua được.</p>
       <p class="bk-note"><b>Tế đàn:</b> ô triệu hồi mặc định của mỗi phe và nơi quân thường đứng lên để hiến tế lấy 🔮.
       Một số thần thú có ô xuất hiện riêng, ghi ở tab Thần thú.</p>
       <p class="bk-note"><b>Rừng:</b> rừng tự nhiên ở Thần Thoại cộng +1 cấp hiệu dụng cho quân thường đứng trong đó.
       Rừng do Ngưu Lộc tạo cũng cộng +1 cho đồng minh của chủ rừng. Quân biến hình không vào rừng và không ăn quân trong rừng;
-      bẫy địch thắng rừng nên quân trên ô vừa bẫy địch vừa rừng không nhận +1.</p>
+      bẫy địch thắng rừng nên quân trên ô vừa bẫy địch vừa rừng không nhận +1. Khi Ma Mút Băng sống, mọi ô rừng đóng băng mất +1 (bonus đứng kề Ngưu Lộc vẫn còn).</p>
     </div>
     <div class="bk-grid species">${cards}</div>
     <div class="bk-common"><b>Luật chung:</b> mỗi lượt đi 1 ô ngang/dọc (trừ Sư tử/Hổ nhảy sông).

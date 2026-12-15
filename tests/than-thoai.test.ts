@@ -376,7 +376,7 @@ describe('Thần Thoại — ĐIỂM CHUYỂN (PLAN mục G)', () => {
   });
 
   it('sau điểm chuyển CẢ HAI thần thú cùng đếm ngược tồn tại và cùng sinh được kỹ năng', () => {
-    const mammoth = L('ma-mut-bang', 'm', 3, 4, 5);
+    const mammoth = L('rong', 'm', 3, 4, 5); // v0.11.1 Ma Mút không còn kỹ năng chủ động
     const mosasaur = L('thuong-long', 'm', 1, 5, 5);
     const dog = P('cho', 'm', 0, 9);
     const red = P('cho', 'o', 0, 2);
