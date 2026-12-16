@@ -1,6 +1,6 @@
 {
   "_ghi_chu": "Mọi con số cân bằng nằm ở đây. Engine KHÔNG được code cứng các số này. Khóa có hậu tố _CONFIRM là giá trị mặc định tạm, chờ anh Hùng xác nhận.",
-  "version": "0.11.3",
+  "version": "0.11.4",
   "board": {
     "cols": 9,
     "rows": 11,
@@ -334,7 +334,11 @@
       "phuong-hoang",
       "chim-lac-viet"
     ],
-    "lifetimeStartsNextOwnTurn": true
+    "lifetimeStartsNextOwnTurn": true,
+    "_v114": "v0.11.4: Thương Long TẠM NGƯNG khỏi roster thần thú theo chỉ đạo Nguyen (khả năng thực hiện chưa đúng, sẽ thảo luận thiết kế lại ở bản cập nhật sau). Code/asset/âm thanh GIỮ NGUYÊN, chỉ vô hiệu hóa triệu hồi qua danh sách disabled dưới đây; ván đang dở có Thương Long trên bàn vẫn chơi tiếp tới khi nó rời bàn. Đưa trở lại: xóa slug khỏi disabled.",
+    "disabled": [
+      "thuong-long"
+    ]
   },
   "legendDetails_CONFIRM": {
     "rong": {

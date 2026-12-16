@@ -24,6 +24,7 @@ import {
   denAdjacentCells,
   inBounds,
   isAncientLegend,
+  isLegendDisabled,
   isOwnHalf,
   legendDef,
   legendDetailNumber,
@@ -400,6 +401,10 @@ export function legendMoveActions(state: GameState, piece: PieceState): MoveActi
 export function spawnCells(state: GameState, side: Side, species: string): Pos[] {
   const def = legendDef(species);
   if (!def) return [];
+  // v0.11.4: loài tạm ngưng khỏi roster (Thương Long) không triệu hồi
+  // được ở mọi chế độ — chặn ngay tại nguồn sinh hành động nên cả UI,
+  // bot lẫn server online (validate theo legalActions) đều không gọi được.
+  if (isLegendDisabled(species)) return [];
   if (state.summonedSpecies[side].includes(species)) return [];
   // v0.7.0 (Thần Thoại, PLAN-v070 mục G): CỔ THẦN bị khóa trước điểm chuyển.
   if (state.mode === 'than-thoai' && !state.escalated && isAncientLegend(species)) return [];

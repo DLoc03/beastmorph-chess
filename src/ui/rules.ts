@@ -110,6 +110,18 @@ export function ancientLegendSlugs(): string[] {
   return rules.modes?.['than-thoai']?.escalation.ancientLegends ?? [];
 }
 
+/**
+ * v0.11.4: loài thần thú TẠM NGƯNG khỏi roster (legendCommon.disabled) —
+ * ẩn khỏi thanh triệu hồi và cẩm nang; engine cũng chặn triệu hồi.
+ * Thương Long tạm bỏ chờ thảo luận thiết kế lại.
+ */
+export function disabledLegendSlugs(): string[] {
+  return (
+    (rawRules as { legendCommon?: { disabled?: string[] } }).legendCommon
+      ?.disabled ?? []
+  );
+}
+
 export const rules = rawRules as unknown as RulesConfig;
 
 /** Bản đồ bàn cờ: mảng 11 chuỗi, mỗi chuỗi 9 ký tự địa hình (theo board.legend). */

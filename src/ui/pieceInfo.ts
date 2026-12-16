@@ -24,13 +24,13 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
   rong: [
     'Bay tối đa 3 ô cả thẳng lẫn chéo (8 hướng, v0.11.1), bay qua mọi vật cản; chỉ đáp xuống ô đất (không đáp sông, không vào hang), ăn quân bằng đáp xuống đích.',
     'Phun lửa (CHỈ 1 LẦN cho mỗi lần triệu hồi — chọn 1 trong 3 lựa chọn, dùng lựa chọn nào thì các lựa chọn còn lại bị KHÓA): ĐỐT XUNG QUANH — thiêu diệt NGAY mọi quân trong 8 ô xung quanh; ĐƯỜNG THẲNG DỌC — MỘT dải rộng 3 cột chạy SUỐT 11 hàng (11×3), Rồng ở tâm dải; ĐƯỜNG THẲNG NGANG — MỘT dải rộng 3 hàng chạy SUỐT 9 cột (3×9), Rồng ở tâm dải. Cả ba lựa chọn đều diệt quân thường lẫn thần thú của CẢ HAI PHE (trừ chính Rồng và trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Rùa của phe nó).',
-    'Ô CHÁY KÉO DÀI: Đốt xung quanh để ô cháy mọi ô đất trúng lửa; đòn Đường thẳng để ô cháy ở TRỤC TRUNG TÂM của dải (hàng/cột của Rồng, v0.11.1), hai biên chỉ thiêu quân không cháy kéo dài. Ô cháy tiếp tục cháy 2 lượt, quân BƯỚC VÀO bị tiêu diệt ngay (trừ bảo vệ tuyệt đối). RỒNG MIỄN NHIỄM lửa cháy nền (v0.11.3): vào và đứng trên ô cháy — của chính nó hay Rồng địch — đều an toàn. Nước dâng Thương Long dập tắt được ô cháy.',
+    'Ô CHÁY KÉO DÀI: Đốt xung quanh để ô cháy mọi ô đất trúng lửa; đòn Đường thẳng để ô cháy ở TRỤC TRUNG TÂM của dải (hàng/cột của Rồng, v0.11.1), hai biên chỉ thiêu quân không cháy kéo dài. Ô cháy tiếp tục cháy 2 lượt, quân BƯỚC VÀO bị tiêu diệt ngay (trừ bảo vệ tuyệt đối). RỒNG MIỄN NHIỄM lửa cháy nền (v0.11.3): vào và đứng trên ô cháy — của chính nó hay Rồng địch — đều an toàn.',
     'Lửa phun trúng nhánh sông đang đóng băng sẽ phá băng cả nhánh.',
   ],
   'phuong-hoang': [
     'Bay tối đa 3 ô cả thẳng lẫn chéo (8 hướng, v0.11.1), bay qua sông và mọi vật cản; chỉ đáp xuống ô đất, ăn quân bằng đáp xuống đích.',
     'Triệu hồi kèm hồi sinh (tùy chọn): chọn 1 quân thường đã mất của mình, đặt vào bất kỳ ô trống thuộc nửa bàn phe mình, trừ ô sông.',
-    'Quân hồi sinh nhận BẢO HỘ PHƯỢNG — chuẩn BẢO VỆ TUYỆT ĐỐI như hào quang Rùa: không thể bị tiêu diệt bởi bất cứ thứ gì (ăn trực tiếp, lửa Rồng, đóng băng sông, vùng diệt/dâng nước Thương Long, tan băng, nước rút, ô cháy) và không bị vùng băng của Ma Mút giữ chân — CHỪNG NÀO Phượng hoàng còn trên bàn; Phượng rời bàn là bảo hộ mất ngay.',
+    'Quân hồi sinh nhận BẢO HỘ PHƯỢNG — chuẩn BẢO VỆ TUYỆT ĐỐI như hào quang Rùa: không thể bị tiêu diệt bởi bất cứ thứ gì (ăn trực tiếp, lửa Rồng, đóng băng sông, tan băng, ô cháy) và không bị vùng băng của Ma Mút giữ chân — CHỪNG NÀO Phượng hoàng còn trên bàn; Phượng rời bàn là bảo hộ mất ngay.',
   ],
   't-rex': [
     'Trượt tối đa 2 ô theo cả 8 hướng (ngang, dọc và chéo), bị chặn bởi quân trên đường.',
@@ -40,9 +40,12 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
     'Không di chuyển — thuần phòng thủ.',
     'Xuất hiện ở tế đàn mình hoặc ô trống kề hang mình.',
     'ĐẨY LÙI DÂY CHUYỀN khi xuất hiện: CHỈ đẩy quân ĐỊCH trong 8 ô xung quanh ra xa Rùa 1 ô (quân mình đứng yên và chặn chuỗi đẩy); ô đích không hợp lệ (ngoài bàn, sông với quân không biết bơi, hang) thì quân đó đứng yên và chuỗi phía sau dừng.',
-    'HÀO QUANG BẢO VỆ TUYỆT ĐỐI (v0.3): mọi quân ĐỒNG MINH (thường + thần thú, trừ chính Rùa) đứng trong bán kính 2 ô quanh Rùa (vùng 5×5, v0.11.1) thì KHÔNG THỂ BỊ TIÊU DIỆT bởi bất cứ thứ gì — ăn trực tiếp, lửa Rồng và ô cháy, đóng băng sông Ma Mút, vùng diệt + dâng nước Thương Long, tan băng, nước rút — và không bị vùng băng của Ma Mút giữ chân. Rời vùng hoặc Rùa rời bàn là mất bảo vệ ngay.',
+    'HÀO QUANG BẢO VỆ TUYỆT ĐỐI (v0.3): mọi quân ĐỒNG MINH (thường + thần thú, trừ chính Rùa) đứng trong bán kính 2 ô quanh Rùa (vùng 5×5, v0.11.1) thì KHÔNG THỂ BỊ TIÊU DIỆT bởi bất cứ thứ gì — ăn trực tiếp, lửa Rồng và ô cháy, đóng băng sông Ma Mút, tan băng — và không bị vùng băng của Ma Mút giữ chân. Rời vùng hoặc Rùa rời bàn là mất bảo vệ ngay.',
   ],
+  // v0.11.4: Thương Long TẠM NGƯNG khỏi roster — mục này giữ cho drawer
+  // ván đang dở có nó trên bàn; cẩm nang/thanh triệu hồi không hiện nữa.
   'thuong-long': [
+    'TẠM NGƯNG (v0.11.4): Thương Long đang được rút khỏi danh sách thần thú để thảo luận thiết kế lại — không triệu hồi được nữa.',
     'Xuất hiện ở ô giữa (hàng 5) của một nhánh sông chưa đóng băng.',
     'BƠI XUYÊN LÃNH HẢI (v0.11.3): tới bất kỳ ô nước nào liên thông với vùng nước của nó trong một lượt (sông + nước bành trướng nối nhau); không lên bờ, không bơi xuyên qua quân, không đáp ô hang ngập.',
     'ĐỚP MỒI: mỗi lượt ăn tối đa 1 quân địch như một phần của nước đi — đáp xuống ô nước có quân địch, hoặc từ ô nước đứng cuối ĐỚP quân địch trên ô ĐẤT tiếp giáp (8 hướng) với ô nước đó. BẢO VỆ TUYỆT ĐỐI chặn như mọi thần thú.',
@@ -54,7 +57,6 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
   'ma-mut-bang': [
     'Trượt thẳng (ngang/dọc) tối đa 2 ô; đi được trên băng; không xuống nước, không vào hang. Giá 15🔮, sống 6 lượt.',
     'KỶ BĂNG HÀ (v0.11.1): khi xuất hiện đóng băng CẢ HAI nhánh sông thành cầu băng đi qua được (quân trên sông đứng trên băng, không bị tiêu diệt) và đóng băng rừng — rừng tự nhiên lẫn rừng tạo mất +1 cấp trong lúc nó sống (bonus đứng kề Ngưu Lộc vẫn còn). Ma Mút rời bàn thì sông tan băng (quân không biết bơi trên băng bị loại trừ bảo vệ tuyệt đối), rừng lấy lại +1.',
-    'DIỆT THƯƠNG LONG (v0.11.2): Ma Mút xuất hiện thì mọi Thương Long trên bàn (cả hai phe) bị tiêu diệt ngay, vùng nước bành trướng của chúng biến mất theo — trừ con được bảo vệ tuyệt đối.',
     'VÙNG BĂNG LAN TỎA: bán kính bắt đầu 1, mỗi lượt Ma Mút DI CHUYỂN tăng +1, trần 4; đứng yên không tăng. Quân trong vùng — CẢ HAI PHE, trừ chính Ma Mút, thần thú bay (Chim Lạc Việt/Phượng Hoàng/Rồng) và Đế Giang — không di chuyển/dùng kỹ năng được; quân thường giảm 1 cấp hiệu dụng (huy hiệu -1). Thần thú không bay trong vùng cũng bị đóng băng nhưng không trừ cấp. Bảo vệ tuyệt đối miễn nhiễm. Ra khỏi vùng hoặc Ma Mút rời bàn thì tan băng, hồi cấp.',
   ],
   'nguu-loc': [
@@ -82,7 +84,7 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
     'Di chuyển: tối đa 3 ô thẳng hoặc chéo (8 hướng), XUYÊN qua mọi quân cờ, ăn quân bằng đáp xuống ô đích như thần thú thường. Không băng qua ô sông/nước dâng (sông bất khả xâm phạm), không vào hang chính; các ô trung gian trên đường đi cũng phải là đất.',
     'ĐÀO HANG (kỹ năng, tốn lượt của Địa Long): mỗi lượt nó ĐƯỢC CHỌN đào cặp hang mới hoặc giữ cặp cũ để làm việc khác. Người chơi chọn CẢ miệng vào LẪN miệng đích — mỗi miệng ở BẤT KỲ ô đất nào trên bàn, trừ ô bẫy, hang chính, sông/nước dâng và ô Địa Long đang đứng (v0.11.0). Đào cặp mới thì cặp cũ sập; Địa Long chết hoặc hết hạn thì hang sập theo — quân đang chờ ở nguyên ô và mất trạng thái chờ.',
     'LUẬT CHUI HANG: quân thường và quân biến hình (kể cả đang kiệt sức) đi vào một miệng hang thì ĐỨNG CHỜ tại miệng đó, lượt kết thúc và quân chờ BỊ ĂN ĐƯỢC như thường. Lượt sau của chủ quân, quân chờ ĐƯỢC CHỌN chui sang miệng kia (hết lượt quân đó) hoặc đi bình thường từ miệng vào. Hai chiều đối xứng — miệng đích cũng là miệng vào cho chiều ngược. CẢ HAI PHE đều chui được, địch chui nhờ được — đường hầm là hạ tầng hai lưỡi! Thần thú không chui lọt — kể cả chính Địa Long qua hang của mình (v0.11.0); chỉ quân thường/biến hình hai phe.',
-    'CHẶN MIỆNG ĐÍCH: quân địch đứng tại miệng đích cấp hiệu dụng CAO HƠN quân chờ thì không chui qua được; bằng hoặc thấp hơn thì chui sang và ĂN luôn quân chặn (so cấp hiệu dụng tại ô đích, rừng +1 tính; quân chờ vào hang bằng biến hình dùng cấp gốc của loài). Thần thú đứng chặn, quân địch được bảo vệ tuyệt đối chặn, hoặc quân đồng minh đứng miệng đích đều không chui qua được. Miệng hang bị nước dâng của Thương Long phủ thì tạm không dùng được.',
+    'CHẶN MIỆNG ĐÍCH: quân địch đứng tại miệng đích cấp hiệu dụng CAO HƠN quân chờ thì không chui qua được; bằng hoặc thấp hơn thì chui sang và ĂN luôn quân chặn (so cấp hiệu dụng tại ô đích, rừng +1 tính; quân chờ vào hang bằng biến hình dùng cấp gốc của loài). Thần thú đứng chặn, quân địch được bảo vệ tuyệt đối chặn, hoặc quân đồng minh đứng miệng đích đều không chui qua được.',
   ],
 };
 

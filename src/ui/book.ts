@@ -7,7 +7,7 @@
 // ============================================================
 
 import { createIcons, icons } from 'lucide';
-import { elementName, rules } from './rules';
+import { disabledLegendSlugs, elementName, rules } from './rules';
 import {
   DESCRIPTIONS,
   LEGEND_NOTES,
@@ -184,7 +184,10 @@ function transformPane(): string {
 }
 
 function legendPane(): string {
+  // v0.11.4: loài tạm ngưng (Thương Long) không hiện trong cẩm nang.
+  const disabledLegends = new Set(disabledLegendSlugs());
   const cards = Object.entries(rules.legends)
+    .filter(([slug]) => !disabledLegends.has(slug))
     .map(([slug, def]) => {
       if (slug === 'de-giang') {
         return `<div class="bk-card" data-legend="de-giang">

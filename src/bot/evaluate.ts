@@ -44,6 +44,7 @@ import {
   denCell,
   isAncientLegend,
   isFullMode,
+  isLegendDisabled,
   legendDef,
   maxLegendsOnBoard,
   otherSide,
@@ -160,7 +161,11 @@ function freshLegendValue(slug: string): number {
 
 /** Bảng loài thần thú tra sẵn (giá 🔮 + giá trị tươi) cho tiềm năng triệu hồi. */
 const SPECIES_TABLE: { slug: string; cost: number; fresh: number; bit: number }[] =
-  Object.keys(LEGENDS).map((slug, i) => ({
+  // v0.11.4: loài tạm ngưng (Thương Long) không tính vào tiềm năng triệu
+  // hồi — bot không tích 🔮 chờ gọi một loài không còn gọi được.
+  Object.keys(LEGENDS)
+    .filter((slug) => !isLegendDisabled(slug))
+    .map((slug, i) => ({
     slug,
     cost: legendDef(slug)!.cost,
     fresh: freshLegendValue(slug),

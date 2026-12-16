@@ -427,6 +427,19 @@ export const ENEMY_TRAP_ROOT_TURNS = cfg.legendCommon.enemyTrapRootsTurns;
 /** Các loài bá chủ bay qua được vật cản (legendCommon.flyers). */
 export const FLYER_LEGENDS: readonly string[] = cfg.legendCommon.flyers;
 
+/**
+ * v0.11.4: loài thần thú TẠM NGƯNG khỏi roster (legendCommon.disabled) —
+ * không triệu hồi được nữa nhưng code/asset giữ nguyên chờ thiết kế lại.
+ * Thương Long bị Nguyen tạm bỏ 2026-12-16 vì khả năng thực hiện chưa
+ * đúng; ván đang dở có nó trên bàn vẫn chơi tiếp tới khi rời bàn.
+ */
+export const DISABLED_LEGENDS: readonly string[] =
+  (cfg.legendCommon as { disabled?: string[] }).disabled ?? [];
+
+export function isLegendDisabled(slug: string): boolean {
+  return DISABLED_LEGENDS.includes(slug);
+}
+
 /** Hàng `r` có thuộc NỬA BÀN của phe `side` không (theo owner_by_row của chế độ). */
 export function isOwnHalf(side: Side, r: number, mode?: RulesetMode): boolean {
   return rowSide(r, mode) === side;

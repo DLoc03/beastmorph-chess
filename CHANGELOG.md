@@ -2,6 +2,17 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.11.4] — 2026-12-16
+
+**Thương Long tạm ngưng khỏi danh sách thần thú (Nguyen chỉ đạo):**
+khả năng thực hiện chưa đúng ý thiết kế nên rút khỏi roster để thảo
+luận lại ở bản cập nhật sau. Không triệu hồi được ở mọi chế độ
+(Beastmorph, Thần Thoại, online), ẩn khỏi thanh triệu hồi và cẩm
+nang, bot không gọi nữa. Code/asset/âm thanh giữ nguyên
+(`legendCommon.disabled` trong rules.json); ván đang dở có Thương
+Long trên bàn vẫn chơi tiếp tới khi nó rời bàn. Roster còn 10 thần
+thú. Ma Mút Băng vẫn đóng băng sông/rừng như cũ.
+
 ## [0.11.3] — 2026-12-16
 
 **Thương Long nâng sức mạnh hướng 1+3 (Nguyen chốt):**

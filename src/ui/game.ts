@@ -69,7 +69,13 @@ import {
 } from '../online/client';
 import { sideOfColor, type RoomResult, type StateMessage } from '../online/protocol';
 import { isMobileViewport, type BoardView } from './board';
-import { ancientLegendSlugs, elementName, pieceName, rules } from './rules';
+import {
+  ancientLegendSlugs,
+  disabledLegendSlugs,
+  elementName,
+  pieceName,
+  rules,
+} from './rules';
 import { createSummonFx } from './summonfx';
 import { createCustomAudio } from './audio';
 import { createBook, type BookModal } from './book';
@@ -1125,7 +1131,10 @@ export function createGame(view: BoardView): GameController {
       state.mode === 'than-thoai' && !state.escalated
         ? new Set(ancientLegendSlugs())
         : new Set<string>();
+    // v0.11.4: loài tạm ngưng (Thương Long) ẩn khỏi thanh triệu hồi.
+    const disabledLegends = new Set(disabledLegendSlugs());
     for (const [slug, def] of Object.entries(rules.legends)) {
+      if (disabledLegends.has(slug)) continue;
       const onBoard = state.pieces.find(
         (p) => p.kind === 'legend' && p.side === side && p.slug === slug,
       );

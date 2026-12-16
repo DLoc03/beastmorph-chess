@@ -135,18 +135,14 @@ describe('cấu hình thần thú v0.2 (rules.json)', () => {
 // ============================================================
 
 describe('triệu hồi — điều kiện và giới hạn', () => {
-  it('ô xuất hiện: 2 tế đàn trống của mình; Thương long chỉ ở 4 ô GIỮA sông; Rùa thêm ô kề hang', () => {
+  it('ô xuất hiện: 2 tế đàn trống của mình; Rùa thêm ô kề hang; Thương Long tạm ngưng (v0.11.4) không có ô xuất hiện', () => {
     const s = lstate(SPARE, [], 'm', SPIRIT(30));
     expect(spawnCells(s, 'm', 'rong').map((p) => `${p.c},${p.r}`).sort()).toEqual([
       '1,9',
       '7,9',
     ]);
-    expect(spawnCells(s, 'm', 'thuong-long').map((p) => `${p.c},${p.r}`).sort()).toEqual([
-      '1,5',
-      '2,5',
-      '6,5',
-      '7,5',
-    ]);
+    // v0.11.4: Thương Long tạm ngưng khỏi roster — không triệu hồi được.
+    expect(spawnCells(s, 'm', 'thuong-long')).toEqual([]);
     expect(spawnCells(s, 'm', 'rua-co-dai').map((p) => `${p.c},${p.r}`).sort()).toEqual([
       '1,9',
       '3,10',
@@ -156,15 +152,12 @@ describe('triệu hồi — điều kiện và giới hạn', () => {
     ]);
   });
 
-  it('Thương long: nhánh đã đóng băng thì không xuất hiện ở nhánh đó được', () => {
+  it('Thương Long tạm ngưng (v0.11.4): sông đóng băng hay không cũng không xuất hiện được', () => {
     const s = lstate(SPARE, [], 'm', {
       ...SPIRIT(30),
       frozen: { L: true, R: false },
     });
-    expect(spawnCells(s, 'm', 'thuong-long').map((p) => `${p.c},${p.r}`).sort()).toEqual([
-      '6,5',
-      '7,5',
-    ]);
+    expect(spawnCells(s, 'm', 'thuong-long')).toEqual([]);
   });
 
   it('không đủ linh khí → không có ô xuất hiện, applyAction ném lỗi', () => {
@@ -922,7 +915,7 @@ describe('D3 — Thương Long', () => {
     expect(movesFrom(s, 1, 5).length).toBeGreaterThan(0);
   });
 
-  it('vùng diệt: ngay khi xuất hiện, MỌI quân khác trên nhánh sông của nó bị tiêu diệt (cả hai phe, gồm thần thú)', () => {
+  it('v0.11.4 tạm ngưng: triệu hồi Thương Long bị engine chặn (ném lỗi), vùng diệt chỉ còn ý nghĩa với ván đang dở', () => {
     const s = lstate(
       [
         ...SPARE,
@@ -934,12 +927,9 @@ describe('D3 — Thương Long', () => {
       'm',
       SPIRIT(30),
     );
-    const s2 = applyAction(s, { type: 'summon', species: 'thuong-long', at: { c: 1, r: 5 } });
-    expect(piece(s2, 1, 5).slug).toBe('thuong-long');
-    expect(s2.pieces.filter((p) => p.slug === 'chuot')).toHaveLength(1); // chỉ còn Chuột nhánh R
-    expect(s2.pieces.some((p) => p.slug === 'ma-mut-bang')).toBe(false);
-    expect(s2.lostPieces.o).toContain('chuot');
-    expect(s2.lostPieces.m).toContain('chuot');
+    expect(() =>
+      applyAction(s, { type: 'summon', species: 'thuong-long', at: { c: 1, r: 5 } }),
+    ).toThrow();
   });
 
   it('vùng diệt áp dụng sau MỌI hành động: quân bước xuống nhánh sông của nó là bị diệt ngay khi nước đi hoàn tất', () => {
