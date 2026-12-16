@@ -22,6 +22,7 @@ import {
   boardCols,
   boardRows,
   denAdjacentCells,
+  denCell,
   inBounds,
   isAncientLegend,
   isLegendDisabled,
@@ -326,6 +327,35 @@ export function legendMoveTargets(state: GameState, piece: PieceState): Pos[] {
         const c = piece.c + dc;
         const r = piece.r + dr;
         if (classifyLanding(state, piece, c, r) !== null) out.push({ c, r });
+      }
+      return out;
+    }
+    case 'nhan-su':
+    case 'nguyet-lao': {
+      // v0.12.0: đi 1 ô mọi hướng (8 hướng), đáp đất, ăn như thần thú.
+      const out: Pos[] = [];
+      for (const [dc, dr] of DIRS8) {
+        const c = piece.c + dc;
+        const r = piece.r + dr;
+        if (classifyLanding(state, piece, c, r) !== null) out.push({ c, r });
+      }
+      return out;
+    }
+    case 'than-suong':
+    case 'pesta': {
+      // v0.12.0: trượt tối đa 2 ô 8 hướng, bị quân chặn đường như slider;
+      // đáp đất, ăn như thần thú (không xuống sông, không vào hang).
+      const maxSteps = legendDetailNumber(piece.slug, 'move', 'maxSteps') ?? 2;
+      const out: Pos[] = [];
+      for (const [dc, dr] of DIRS8) {
+        for (let step = 1; step <= maxSteps; step++) {
+          const c = piece.c + dc * step;
+          const r = piece.r + step * dr;
+          const landing = classifyLanding(state, piece, c, r);
+          if (landing === null) break;
+          out.push({ c, r });
+          if (landing === 'capture') break;
+        }
       }
       return out;
     }
@@ -883,6 +913,162 @@ export function burrowTeleportAction(
   };
 }
 
+
+// ============================================================
+// v0.12.0 — Kỳ Lân / Nhân Sư / Djinn / Thần Sương / Nguyệt Lão / Pesta
+// ============================================================
+
+/**
+ * Ô hồi sinh của điều ước Djinn: ô ĐẤT trống gần hang nhà nhất
+ * (Chebyshev, rồi Manhattan, rồi thứ tự đọc) — người chơi KHÔNG chọn
+ * vị trí. Tránh hang, sông/nước dâng và ô đang cháy. null nếu không còn ô.
+ */
+export function djinnReviveCell(state: GameState, side: Side): Pos | null {
+  const den = denCell(side, state.mode);
+  const cells: Pos[] = [];
+  for (let r = 0; r < boardRows(state.mode); r++) {
+    for (let c = 0; c < boardCols(state.mode); c++) {
+      if (terrainAt(c, r, state.mode) === 'hang') continue;
+      if (isWaterCell(state, c, r)) continue;
+      if (pieceAt(state, c, r)) continue;
+      if (state.burning.some((b) => b.c === c && b.r === r)) continue;
+      cells.push({ c, r });
+    }
+  }
+  cells.sort(
+    (a, b) =>
+      Math.max(Math.abs(a.c - den.c), Math.abs(a.r - den.r)) -
+        Math.max(Math.abs(b.c - den.c), Math.abs(b.r - den.r)) ||
+      Math.abs(a.c - den.c) + Math.abs(a.r - den.r) -
+        (Math.abs(b.c - den.c) + Math.abs(b.r - den.r)) ||
+      a.r - b.r ||
+      a.c - b.c,
+  );
+  return cells[0] ?? null;
+}
+
+/**
+ * Các cặp quân tráo vị trí được bằng điều ước Djinn: 2 quân bất kỳ trên
+ * bàn (thường + thần thú, cả hai phe), CÙNG môi trường đất/nước, không
+ * quân nào trong hang, không quân nào được bảo vệ tuyệt đối.
+ */
+export function wishSwapPairs(
+  state: GameState,
+): { a: PieceState; b: PieceState }[] {
+  const eligible = state.pieces.filter(
+    (p) =>
+      terrainAt(p.c, p.r, state.mode) !== 'hang' &&
+      !isAbsolutelyProtected(state, p),
+  );
+  const out: { a: PieceState; b: PieceState }[] = [];
+  for (let i = 0; i < eligible.length; i++) {
+    for (let j = i + 1; j < eligible.length; j++) {
+      const a = eligible[i]!;
+      const b = eligible[j]!;
+      if (isWaterCell(state, a.c, a.r) !== isWaterCell(state, b.c, b.r)) continue;
+      out.push({ a, b });
+    }
+  }
+  return out;
+}
+
+/** Id các quân đang bị buộc chỉ đỏ. */
+export function fateLinkedIds(state: GameState): Set<string> {
+  const ids = new Set<string>();
+  for (const link of state.fateLinks ?? []) {
+    ids.add(link.allyId);
+    ids.add(link.enemyId);
+  }
+  return ids;
+}
+
+/**
+ * Các cặp (quân nhà, quân địch) Nguyệt Lão buộc chỉ được: quân THƯỜNG
+ * hai phe chưa bị buộc; mỗi Nguyệt Lão tối đa 1 cặp đang hoạt động.
+ */
+export function fateLinkPairs(
+  state: GameState,
+  legend: PieceState,
+): { ally: PieceState; enemy: PieceState }[] {
+  const maxPairs =
+    legendDetailNumber('nguyet-lao', 'fateLink', 'maxActivePairs') ?? 1;
+  const active = (state.fateLinks ?? []).filter(
+    (l) => l.legendId === legend.id,
+  ).length;
+  if (active >= maxPairs) return [];
+  const linked = fateLinkedIds(state);
+  // Bảo vệ tuyệt đối CÓ TỪ TRƯỚC thì miễn gắn dây (Nguyen chốt 2026-12-16);
+  // bảo hộ đến sau khi đã gắn không gỡ được dây (xem removePiece).
+  const allies = state.pieces.filter(
+    (p) =>
+      p.kind === 'normal' &&
+      p.side === legend.side &&
+      !linked.has(p.id) &&
+      !isAbsolutelyProtected(state, p),
+  );
+  const enemies = state.pieces.filter(
+    (p) =>
+      p.kind === 'normal' &&
+      p.side !== legend.side &&
+      !linked.has(p.id) &&
+      !isAbsolutelyProtected(state, p),
+  );
+  const out: { ally: PieceState; enemy: PieceState }[] = [];
+  for (const ally of allies) {
+    for (const enemy of enemies) out.push({ ally, enemy });
+  }
+  return out;
+}
+
+/**
+ * Ô nước kề (8 hướng) quân nhà bị buộc chỉ lao xuống tự sát được.
+ * Chuột biết bơi nên không tự sát bằng nước. Bảo hộ đến SAU khi gắn dây
+ * không gỡ dây nên quân đã bị buộc vẫn lao xuống sông được. Chỉ quân nhà
+ * của chủ chỉ mới có hành động này.
+ */
+export function suicideWaterCells(state: GameState, piece: PieceState): Pos[] {
+  if (piece.kind !== 'normal') return [];
+  const link = (state.fateLinks ?? []).find((l) => l.allyId === piece.id);
+  if (!link || link.side !== piece.side) return [];
+  if (pieceDef(piece.slug)?.swim === true) return [];
+  const out: Pos[] = [];
+  for (const [dc, dr] of DIRS8) {
+    const c = piece.c + dc;
+    const r = piece.r + dr;
+    if (!inBounds(c, r, state.mode)) continue;
+    if (isWaterCell(state, c, r)) out.push({ c, r });
+  }
+  return out;
+}
+
+/**
+ * Vật chủ Pesta gieo bệnh được: quân địch bất kỳ (thường + thần thú),
+ * không bảo vệ tuyệt đối, không trong hang, chưa là vật chủ bệnh nào.
+ */
+export function plagueTargets(state: GameState, legend: PieceState): PieceState[] {
+  const hosts = new Set((state.plagues ?? []).map((pl) => pl.hostId));
+  return state.pieces.filter(
+    (p) =>
+      p.side !== legend.side &&
+      !hosts.has(p.id) &&
+      terrainAt(p.c, p.r, state.mode) !== 'hang' &&
+      !isAbsolutelyProtected(state, p),
+  );
+}
+
+/** Các ô thuộc vùng nhiễm của một bệnh (Chebyshev quanh vật chủ hiện tại). */
+export function plagueZoneCells(state: GameState, host: PieceState, radius: number): Pos[] {
+  const out: Pos[] = [];
+  for (let dc = -radius; dc <= radius; dc++) {
+    for (let dr = -radius; dr <= radius; dr++) {
+      const c = host.c + dc;
+      const r = host.r + dr;
+      if (inBounds(c, r, state.mode)) out.push({ c, r });
+    }
+  }
+  return out;
+}
+
 /** Mọi hành động kỹ năng hợp lệ của một thần thú (v0.2). */
 export function skillActionsFor(state: GameState, legend: PieceState): SkillAction[] {
   const out: SkillAction[] = [];
@@ -987,8 +1173,38 @@ export function skillActionsFor(state: GameState, legend: PieceState): SkillActi
       }
       break;
     }
+    case 'nhan-su': {
+      // v0.12.0: RA CÂU ĐỐ — tốn lượt của Nhân Sư, đối thủ trả lời ngắt lượt.
+      out.push({ type: 'skill', at, skill: 'ra-cau-do' });
+      break;
+    }
+    case 'nguyet-lao': {
+      // v0.12.0: BUỘC CHỈ ĐỎ — target = quân nhà, passenger = quân địch.
+      for (const { ally, enemy } of fateLinkPairs(state, legend)) {
+        out.push({
+          type: 'skill',
+          at,
+          skill: 'buoc-chi-do',
+          target: { c: ally.c, r: ally.r },
+          passenger: { c: enemy.c, r: enemy.r },
+        });
+      }
+      break;
+    }
+    case 'pesta': {
+      // v0.12.0: GIEO BỆNH — target = ô vật chủ địch.
+      for (const host of plagueTargets(state, legend)) {
+        out.push({
+          type: 'skill',
+          at,
+          skill: 'gieo-benh',
+          target: { c: host.c, r: host.r },
+        });
+      }
+      break;
+    }
     default:
-      break; // Rùa / Phượng / T-Rex / Ngưu Lộc không có kỹ năng chủ động
+      break; // Rùa / Phượng / T-Rex / Ngưu Lộc / Thần Sương không có kỹ năng chủ động
   }
   return out;
 }
@@ -1009,6 +1225,37 @@ export function generateLegendActions(state: GameState): Action[] {
       for (const at of cells) {
         for (const forestCenter of forestCenterCells(state, at)) {
           out.push({ type: 'summon', species, at, forestCenter });
+        }
+      }
+      continue;
+    }
+    if (species === 'djinn') {
+      // v0.12.0: triệu hồi Djinn BẮT BUỘC kèm đúng 1 điều ước.
+      const lost = [...new Set(state.lostPieces[side])];
+      const reviveCell = lost.length > 0 ? djinnReviveCell(state, side) : null;
+      const pairs = wishSwapPairs(state);
+      for (const at of cells) {
+        out.push({ type: 'summon', species, at, wish: 'tai-nguyen' });
+        if (reviveCell) {
+          for (const slug of lost) {
+            out.push({
+              type: 'summon',
+              species,
+              at,
+              wish: 'hoi-sinh',
+              wishSpecies: slug,
+            });
+          }
+        }
+        for (const { a, b } of pairs) {
+          out.push({
+            type: 'summon',
+            species,
+            at,
+            wish: 'trao-vi-tri',
+            wishTarget: { c: a.c, r: a.r },
+            wishPassenger: { c: b.c, r: b.r },
+          });
         }
       }
       continue;
@@ -1054,6 +1301,20 @@ export function generateLegendActions(state: GameState): Action[] {
     if (legend.kind !== 'legend' || legend.side !== side) continue;
     if (isImmobilized(state, legend)) continue;
     out.push(...skillActionsFor(state, legend));
+  }
+  // v0.12.0: quân nhà bị buộc chỉ đỏ lao xuống sông tự sát kéo địch chết
+  // cùng — hành động của chính quân đó (skill 'lao-xuong-song').
+  for (const p of state.pieces) {
+    if (p.side !== side || p.kind !== 'normal') continue;
+    if (isImmobilized(state, p)) continue;
+    for (const target of suicideWaterCells(state, p)) {
+      out.push({
+        type: 'skill',
+        at: { c: p.c, r: p.r },
+        skill: 'lao-xuong-song',
+        target,
+      });
+    }
   }
   return out;
 }

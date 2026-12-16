@@ -216,7 +216,8 @@ describe('bot gọi thần thú (v0.2 — bỏ khắc chế, chấm theo giá �
 
   it('đổi ⚡ để đủ 🔮 rồi gọi thần thú khi cấp bách (Voi địch kề hang, gọi Rùa đẩy ra)', () => {
     // v0.10.8: Voi Xanh ở (4,1) kề hang Đỏ (4,0) — nước tới vào hang thắng.
-    // Đỏ có 11🔮 + 2⚡: loài rẻ nhất Rùa giá 12🔮 nên phải đổi đúng ×1 mới
+    // Đỏ có 11🔮 + 2⚡, Kỳ Lân (11🔮, rẻ nhất từ v0.12.0) đã dùng: loài
+    // rẻ nhất còn lại Rùa giá 12🔮 nên phải đổi đúng ×1 mới
     // gọi được; Rùa xuất hiện kề hang đẩy Voi ra xa. Không nước thường/
     // biến hình nào của Đỏ cứu được hang trong 1 lượt.
     const state = bm(
@@ -228,6 +229,7 @@ describe('bot gọi thần thú (v0.2 — bỏ khắc chế, chấm theo giá �
         turn: 'o',
         spirit: { m: 0, o: 11 },
         energy: { m: 0, o: 2 },
+        summonedSpecies: { m: [], o: ['ky-lan'] },
       },
     );
     expect(legalActions(state).some((a) => a.type === 'summon')).toBe(false);

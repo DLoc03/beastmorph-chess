@@ -19,6 +19,8 @@ export interface BotLevelDef {
   blunderWindow?: number;
   /** Độ sâu tìm kiếm yên tĩnh (quiescence) cho chuỗi ăn quân; 0 = tắt. */
   quiescence?: number;
+  /** Xác suất máy trả lời ĐÚNG câu đố Nhân Sư theo mức (v0.12.0). */
+  riddleAccuracy?: number;
   /** Ngân sách nghĩ cứng cho MỘT nước ở mức này (ms). */
   maxThinkMs?: number;
 }

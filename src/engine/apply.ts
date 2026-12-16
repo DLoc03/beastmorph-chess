@@ -23,6 +23,7 @@ import {
 import {
   burrowTeleportInfo,
   createdForestCells,
+  djinnReviveCell,
   floodSegmentCells,
   forestCenterCells,
   legendBranch,
@@ -31,6 +32,8 @@ import {
   reviveCells,
   skillActionsFor,
   spawnCells,
+  suicideWaterCells,
+  wishSwapPairs,
   teleportDestinations,
   trexActions,
 } from './legends';
@@ -67,6 +70,7 @@ import {
   type RiverBranch,
 } from './rules';
 import { getWinner } from './win';
+import { RIDDLES } from './riddles';
 import {
   DEFAULT_RNG_SEED,
   chaosRandomStep,
@@ -86,6 +90,8 @@ import {
   type ChaosPieceRef,
   type BurningCell,
   type ConvertAction,
+  type DispelState,
+  type FateLink,
   type FloodState,
   type GameState,
   type LegendEvent,
@@ -93,8 +99,11 @@ import {
   type LegendForest,
   type MoveAction,
   type PendingRebirth,
+  type PendingRiddle,
   type PieceState,
+  type PlagueState,
   type Pos,
+  type RiddleAction,
   type SacrificeAction,
   type Side,
   type SkillAction,
@@ -142,6 +151,13 @@ interface Draft {
   chaosEvents: ChaosEvent[];
   /** v0.10.5: sự kiện khả năng thần thú phát sinh trong hành động này. */
   legendEvents: LegendEvent[];
+  /** v0.12.0: chỉ đỏ / bệnh / giải hiệu ứng / câu đố chờ trên draft. */
+  fateLinks: FateLink[];
+  plagues: PlagueState[];
+  dispels: DispelState[];
+  pendingRiddle: PendingRiddle | null;
+  usedRiddleIds: string[];
+  exhausted: string[];
   /** v0.7.0+v0.8.0: nguồn gốc từng ô rừng trên draft (đồng bộ với legendForests). */
   forestOrigins: Record<string, 'natural' | 'legend'>;
   /** Năng lượng phe hành động đã thực cộng từ nguồn bị trần +3/lượt (đi/ăn). */
@@ -200,6 +216,14 @@ function makeDraft(state: GameState): Draft {
     rngState: (state.rngState ?? DEFAULT_RNG_SEED) >>> 0,
     chaosEvents: [],
     legendEvents: [],
+    fateLinks: (state.fateLinks ?? []).map((l) => ({ ...l })),
+    plagues: (state.plagues ?? []).map((pl) => ({ ...pl })),
+    dispels: (state.dispels ?? []).map((dsp) => ({ ...dsp })),
+    pendingRiddle: state.pendingRiddle
+      ? { ...state.pendingRiddle, options: [...state.pendingRiddle.options] }
+      : null,
+    usedRiddleIds: [...(state.usedRiddleIds ?? [])],
+    exhausted: [...state.exhausted],
     gained: 0,
     cappedGainUsed: 0,
     freshBurn: new Set<string>(),
@@ -230,6 +254,12 @@ function draftAsState(state: GameState, d: Draft): GameState {
     rngState: d.rngState,
     chaosEvents: d.chaosEvents,
     legendEvents: d.legendEvents,
+    fateLinks: d.fateLinks,
+    plagues: d.plagues,
+    dispels: d.dispels,
+    pendingRiddle: d.pendingRiddle,
+    usedRiddleIds: d.usedRiddleIds,
+    exhausted: d.exhausted,
   };
 }
 
@@ -377,6 +407,82 @@ function removePiece(d: Draft, piece: PieceState, opts: { lost: boolean }): void
   if (piece.kind === 'normal' && opts.lost) {
     d.lostPieces[piece.side].push(piece.slug);
   }
+  // v0.12.0 — CHỈ ĐỎ Nguyệt Lão: một quân bị buộc chết vì BẤT KỲ lý do gì
+  // (ăn, lửa, bệnh, hiến tế, tự sát...) thì quân còn lại chết theo, kể cả
+  // bảo hộ đến sau khi gắn dây. Gỡ chỉ TRƯỚC khi giết quân còn lại để
+  // không đệ quy vòng tròn.
+  const link = d.fateLinks.find(
+    (l) => l.allyId === piece.id || l.enemyId === piece.id,
+  );
+  if (link) {
+    d.fateLinks = d.fateLinks.filter((l) => l.id !== link.id);
+    const partnerId = link.allyId === piece.id ? link.enemyId : link.allyId;
+    const partner = d.pieces.find((p) => p.id === partnerId);
+    if (partner) {
+      // Bảo hộ đến SAU khi gắn dây không gỡ dây: quân còn lại chết theo
+      // kể cả đang được bảo vệ tuyệt đối (bảo hộ có từ trước thì đã miễn
+      // gắn dây ngay từ đầu — fateLinkPairs).
+      const partnerRef = { ...partner };
+      const protectedAfter = protectedInDraft(d, partner);
+      pushLegendEvent(d, {
+        kind: 'fate-link-death',
+        side: link.side,
+        legendSlug: 'nguyet-lao',
+        legendId: link.legendId,
+        title: 'CHỈ ĐỎ KÉO CHẾT THEO',
+        lines: [
+          `${pieceRef(piece)} chết — chỉ đỏ kéo ${pieceRef(partnerRef)} chết theo${protectedAfter ? ' dù đang được bảo vệ tuyệt đối (bảo hộ đến sau không gỡ được dây)' : ''}.`,
+        ],
+        highlights: [
+          hl(piece.c, piece.r, 'harm', 'Quân bị buộc chết trước'),
+          hl(partnerRef.c, partnerRef.r, 'harm', 'Quân bị chỉ đỏ kéo chết theo'),
+        ],
+      });
+      destroyPiece(d, partner, undefined, {
+        sourceSlug: 'nguyet-lao',
+        sourceSide: link.side,
+        cause: 'chỉ đỏ Nguyệt Lão',
+      });
+    }
+  }
+  // v0.12.0 — Pesta rời bàn thì bệnh của nó tan, quân nhiễm hồi cấp.
+  if (piece.kind === 'legend' && piece.slug === 'pesta') {
+    const own = d.plagues.filter((pl) => pl.legendId === piece.id);
+    if (own.length > 0) {
+      d.plagues = d.plagues.filter((pl) => pl.legendId !== piece.id);
+      pushLegendEvent(d, {
+        kind: 'plague-ended',
+        side: piece.side,
+        legendSlug: 'pesta',
+        legendId: piece.id,
+        title: 'PESTA RỜI BÀN — BỆNH TAN, QUÂN NHIỄM HỒI CẤP',
+        lines: [
+          `${pieceRef(piece)} rời bàn — vùng nhiễm tan, vật chủ sống sót và quân nhiễm hồi cấp hiệu dụng.`,
+        ],
+        highlights: [hl(piece.c, piece.r, 'benefit', 'Pesta rời bàn, bệnh tan')],
+      });
+    }
+  }
+  // v0.12.0 — vật chủ bệnh chết (mọi lý do) thì bệnh tan theo.
+  const plague = d.plagues.find((pl) => pl.hostId === piece.id);
+  if (plague) {
+    d.plagues = d.plagues.filter((pl) => pl.id !== plague.id);
+    pushLegendEvent(d, {
+      kind: 'plague-ended',
+      side: plague.side,
+      legendSlug: 'pesta',
+      legendId: plague.legendId,
+      title: 'BỆNH PESTA ĐÃ TAN',
+      lines: [`Vật chủ ${pieceRef(piece)} chết — vùng nhiễm tan.`],
+      highlights: [hl(piece.c, piece.r, 'neutral', 'Vật chủ bệnh đã chết')],
+    });
+  }
+  // v0.12.0 — Nhân Sư rời bàn khi câu đố đang chờ thì câu đố hủy;
+  // thần thú bị Kỳ Lân giải hiệu ứng rời bàn thì miễn nhiễm của nó hết.
+  if (d.pendingRiddle && d.pendingRiddle.legendId === piece.id) {
+    d.pendingRiddle = null;
+  }
+  d.dispels = d.dispels.filter((dsp) => dsp.legendId !== piece.id);
   if (piece.kind === 'legend') {
     // v0.7.0 — ĐIỂM KIỂM TRA DUY NHẤT của ĐIỂM CHUYỂN (PLAN-v070 mục G):
     // MỌI đường một thần thú rời bàn đều chảy qua removePiece (bị ăn, lửa
@@ -1399,6 +1505,125 @@ function applyMosasaurZones(state: GameState, d: Draft): void {
   }
 }
 
+
+/**
+ * VÙNG NHIỄM Pesta (v0.12.0) — quét ở transition sau mọi hành động:
+ * quân bước vào vùng (tâm vật chủ, Chebyshev) chết ngay CẢ HAI PHE, trừ
+ * chính Pesta chủ bệnh, vật chủ (tới khi đếm ngược về 0) và bảo vệ
+ * tuyệt đối CÓ TỪ TRƯỚC khi nhiễm (buff ngược của rừng Ngưu Lộc: vùng
+ * nhiễm giết thay vì +1 cấp). Cuối mỗi lượt của CHỦ Pesta sau lượt gieo:
+ * bán kính +1 (trần config) và đếm ngược; về 0 thì vật chủ chết kể cả
+ * bảo hộ đến sau khi nhiễm. Quân nhiễm cấp hiệu dụng 0. Vật chủ chết
+ * sớm hoặc Pesta rời bàn: removePiece gỡ bệnh, quân nhiễm hồi cấp.
+ */
+function applyPlagues(state: GameState, d: Draft): void {
+  for (const plague of [...d.plagues]) {
+    if (!d.plagues.some((pl) => pl.id === plague.id)) continue;
+    const host = d.pieces.find((p) => p.id === plague.hostId);
+    if (!host) {
+      d.plagues = d.plagues.filter((pl) => pl.id !== plague.id);
+      continue;
+    }
+    const killZone = (radius: number): PieceState[] => {
+      const victims = d.pieces.filter(
+        (p) =>
+          p.id !== plague.hostId &&
+          p.id !== plague.legendId &&
+          Math.max(Math.abs(p.c - host.c), Math.abs(p.r - host.r)) <= radius &&
+          !protectedInDraft(d, p),
+      );
+      const gone: PieceState[] = [];
+      for (const v of victims) {
+        if (!d.pieces.some((p) => p.id === v.id)) continue;
+        const ref = { ...v };
+        if (
+          destroyPiece(d, v, undefined, {
+            sourceSlug: 'pesta',
+            sourceSide: plague.side,
+            sourceAt: { c: host.c, r: host.r },
+            cause: 'vùng nhiễm Pesta',
+          })
+        ) {
+          gone.push(ref);
+        }
+      }
+      return gone;
+    };
+    const entered = killZone(plague.radius);
+    if (entered.length > 0) {
+      pushLegendEvent(d, {
+        kind: 'plague-zone',
+        side: plague.side,
+        legendSlug: 'pesta',
+        legendId: plague.legendId,
+        title: `VÙNG NHIỄM PESTA ${SIDE_NAME[plague.side].toUpperCase()} GIẾT QUÂN`,
+        lines: [
+          `Vật chủ ${pieceRef(host)}, bán kính ${plague.radius}, còn ${plague.turnsLeft} lượt của chủ Pesta. Chết trong vùng nhiễm: ${entered.map(pieceRef).join(', ')}.`,
+        ],
+        highlights: [
+          hl(host.c, host.r, 'source', 'Vật chủ bệnh Pesta'),
+          ...entered.map((p) => hl(p.c, p.r, 'harm', 'Quân chết trong vùng nhiễm')),
+        ],
+      });
+    }
+    if (!d.pieces.some((p) => p.id === host.id)) continue;
+    if (d.actor !== plague.side || plague.seededPly >= state.ply) continue;
+    const maxRadius =
+      legendDetailNumber('pesta', 'plague', 'maxRadius') ?? 2;
+    plague.radius = Math.min(maxRadius, plague.radius + 1);
+    plague.turnsLeft -= 1;
+    const spread = killZone(plague.radius);
+    if (plague.turnsLeft <= 0) {
+      const hostRef = { ...host };
+      // Bảo hộ đến SAU khi nhiễm không cứu được vật chủ (bảo hộ có từ
+      // trước thì đã miễn nhiễm ngay từ đầu — plagueTargets/vùng nhiễm).
+      const protectedAfter = protectedInDraft(d, host);
+      // Gỡ bệnh trước khi giết vật chủ để removePiece không báo "bệnh tan" trùng.
+      d.plagues = d.plagues.filter((pl) => pl.id !== plague.id);
+      destroyPiece(d, host, undefined, {
+        sourceSlug: 'pesta',
+        sourceSide: plague.side,
+        cause: 'bệnh Pesta hết đếm ngược',
+      });
+      pushLegendEvent(d, {
+        kind: 'plague-host-death',
+        side: plague.side,
+        legendSlug: 'pesta',
+        legendId: plague.legendId,
+        title: 'VẬT CHỦ BỆNH PESTA ĐÃ CHẾT',
+        lines: [
+          `${pieceRef(hostRef)} chết khi bệnh hết đếm ngược${protectedAfter ? ' dù đang được bảo vệ tuyệt đối (bảo hộ đến sau không gỡ được bệnh)' : ''}; vùng nhiễm tan.`,
+          ...(spread.length > 0
+            ? [`Chết trong vùng nhiễm khi bệnh lan: ${spread.map(pieceRef).join(', ')}.`]
+            : []),
+        ],
+        highlights: [
+          hl(hostRef.c, hostRef.r, 'harm', 'Vật chủ bệnh Pesta'),
+          ...spread.map((p) => hl(p.c, p.r, 'harm', 'Quân chết trong vùng nhiễm')),
+        ],
+      });
+    } else {
+      pushLegendEvent(d, {
+        kind: 'plague-spread',
+        side: plague.side,
+        legendSlug: 'pesta',
+        legendId: plague.legendId,
+        title: `BỆNH PESTA LAN RỘNG — BÁN KÍNH ${plague.radius}`,
+        lines: [
+          `Vật chủ ${pieceRef(host)} còn ${plague.turnsLeft} lượt của chủ Pesta trước khi chết. Quân trong vùng nhiễm chết ngay cả hai phe trừ bảo vệ tuyệt đối.`,
+          ...(spread.length > 0
+            ? [`Chết trong vùng nhiễm: ${spread.map(pieceRef).join(', ')}.`]
+            : []),
+        ],
+        highlights: [
+          hl(host.c, host.r, 'source', 'Vật chủ bệnh Pesta'),
+          ...spread.map((p) => hl(p.c, p.r, 'harm', 'Quân chết trong vùng nhiễm')),
+        ],
+      });
+    }
+  }
+}
+
 // ============================================================
 // Chốt lượt (GDD §7): cuối lượt của phe hành động → đầu lượt của phe kế tiếp.
 // ============================================================
@@ -1416,6 +1641,7 @@ function transition(
   // vì thần thú hết hạn cùng lượt (bài học bug A1).
   swallowAdjacent(d);
   applyMosasaurZones(state, d);
+  applyPlagues(state, d);
   swallowAdjacent(d);
 
   // Cuối lượt (bước 5): trừ 1 lượt tồn tại cho MỌI bá chủ của phe vừa đi —
@@ -1428,6 +1654,9 @@ function transition(
   for (const legend of [...d.pieces]) {
     if (legend.kind !== 'legend' || legend.side !== actor) continue;
     if (legend.summonedPly === state.ply) continue;
+    // v0.12.0: Nhân Sư vừa ra câu đố thì không trừ tồn tại ở lượt đố —
+    // câu đố phải được trả lời trước khi nó có thể hết hạn.
+    if (d.pendingRiddle && d.pendingRiddle.legendId === legend.id) continue;
     legend.lifetimeLeft = (legend.lifetimeLeft ?? 0) - 1;
     if (legend.lifetimeLeft <= 0) {
       const at = { c: legend.c, r: legend.r };
@@ -1472,7 +1701,7 @@ function transition(
     .filter((b) => b.turnsLeft > 0);
 
   // Kiệt sức: giữ quân của đối thủ + quân không còn trên bàn bị loại; cộng quân vừa biến hình.
-  const exhausted = state.exhausted.filter((id) => {
+  const exhausted = d.exhausted.filter((id) => {
     const p = d.pieces.find((x) => x.id === id);
     return p !== undefined && p.side !== actor;
   });
@@ -1521,6 +1750,11 @@ function transition(
     rngState: d.rngState,
     chaosEvents: d.chaosEvents,
     legendEvents: d.legendEvents,
+    fateLinks: d.fateLinks,
+    plagues: d.plagues,
+    dispels: d.dispels,
+    pendingRiddle: d.pendingRiddle,
+    usedRiddleIds: d.usedRiddleIds,
     turn: nextSide,
     turnsPlayed: {
       ...state.turnsPlayed,
@@ -2000,6 +2234,30 @@ function applySummon(state: GameState, action: SummonAction): GameState {
   } else if (action.forestCenter) {
     throw new Error('Chỉ Ngưu Lộc mới tạo rừng khi triệu hồi.');
   }
+  // v0.12.0: Djinn bắt buộc kèm đúng 1 điều ước hợp lệ; loài khác không ước.
+  if (action.species === 'djinn') {
+    if (!action.wish) throw new Error('Triệu hồi Thần Đèn Djinn phải chọn 1 điều ước.');
+    if (action.wish === 'hoi-sinh') {
+      if (!action.wishSpecies || !state.lostPieces[side].includes(action.wishSpecies)) {
+        throw new Error('Điều ước hồi sinh phải chọn quân thường đã mất của phe mình.');
+      }
+      if (!djinnReviveCell(state, side)) {
+        throw new Error('Không còn ô đất trống gần hang nhà để hồi sinh.');
+      }
+    }
+    if (action.wish === 'trao-vi-tri') {
+      const ok = wishSwapPairs(state).some(
+        ({ a, b }) =>
+          ((a.c === action.wishTarget?.c && a.r === action.wishTarget?.r &&
+            b.c === action.wishPassenger?.c && b.r === action.wishPassenger?.r) ||
+            (b.c === action.wishTarget?.c && b.r === action.wishTarget?.r &&
+              a.c === action.wishPassenger?.c && a.r === action.wishPassenger?.r)),
+      );
+      if (!ok) throw new Error('Cặp quân tráo vị trí không hợp lệ.');
+    }
+  } else if (action.wish) {
+    throw new Error('Chỉ Thần Đèn Djinn mới ban điều ước khi triệu hồi.');
+  }
   const d = makeDraft(state);
   d.spirit[side] = state.spirit[side] - def.cost; // trừ đúng giá (GDD §5.1)
   const foe = otherSide(side);
@@ -2145,6 +2403,218 @@ function applySummon(state: GameState, action: SummonAction): GameState {
     });
   }
 
+
+  // v0.12.0 — KỲ LÂN: giải toàn bộ hiệu ứng bất lợi địch gây lên phe mình
+  // rồi tan biến ngay (không ở lại bàn, không xét ô cháy nơi xuất hiện).
+  if (action.species === 'ky-lan') {
+    const foeSide = otherSide(side);
+    const cleared: string[] = [];
+    const highlights: LegendEventHighlight[] = [
+      hl(legend.c, legend.r, 'source', 'Kỳ Lân vừa xuất hiện'),
+    ];
+    if (d.burning.length > 0) {
+      cleared.push(`dập ${d.burning.length} ô cháy`);
+      highlights.push(
+        ...d.burning.map((b) => hl(b.c, b.r, 'benefit', 'Ô cháy đã dập')),
+      );
+      d.burning = [];
+    }
+    const ownIds = new Set(
+      d.pieces.filter((p) => p.side === side).map((p) => p.id),
+    );
+    const rootedBefore = d.rooted.length;
+    d.rooted = d.rooted.filter((id) => !ownIds.has(id));
+    d.newlyRooted = d.newlyRooted.filter((id) => !ownIds.has(id));
+    if (rootedBefore !== d.rooted.length) cleared.push('gỡ trói quân nhà');
+    const exhaustedBefore = d.exhausted.length;
+    d.exhausted = d.exhausted.filter((id) => !ownIds.has(id));
+    if (exhaustedBefore !== d.exhausted.length) cleared.push('gỡ kiệt sức quân nhà');
+    for (const id of Object.keys(d.frozenTurns)) {
+      if (ownIds.has(id)) delete d.frozenTurns[id];
+    }
+    for (const p of d.pieces) {
+      if (p.kind !== 'legend' || p.side !== foeSide) continue;
+      if (p.slug === 'than-suong' || p.slug === 'ma-mut-bang') {
+        const kind = p.slug === 'than-suong' ? 'fog' : 'freeze';
+        if (!d.dispels.some((dsp) => dsp.side === side && dsp.legendId === p.id)) {
+          d.dispels.push({ side, legendId: p.id, kind });
+        }
+        cleared.push(
+          kind === 'fog'
+            ? `giải sương của ${pieceRef(p)}`
+            : `giải đóng băng vùng của ${pieceRef(p)} cho quân nhà`,
+        );
+        highlights.push(hl(p.c, p.r, 'benefit', 'Hiệu ứng đã được Kỳ Lân giải'));
+      }
+    }
+    const enemyForests = d.legendForests.filter((f) => f.side === foeSide);
+    if (enemyForests.length > 0) {
+      const cells = enemyForests.reduce((n, f) => n + f.cells.length, 0);
+      d.legendForests = d.legendForests.filter((f) => f.side !== foeSide);
+      syncForestOrigins(d);
+      cleared.push(`gỡ ${cells} ô rừng tạo của địch`);
+    }
+    const enemyBurrows = d.burrows.filter((b) => b.side === foeSide);
+    if (enemyBurrows.length > 0) {
+      const ids = new Set(enemyBurrows.map((b) => b.legendId));
+      d.burrows = d.burrows.filter((b) => b.side !== foeSide);
+      d.burrowWaiting = d.burrowWaiting.filter((w) => !ids.has(w.legendId));
+      cleared.push('làm sập hang của địch');
+    }
+    const enemyFloods = d.floods.filter((f) => {
+      const owner = d.pieces.find((p) => p.id === f.legendId);
+      return owner ? owner.side === foeSide : false;
+    });
+    if (enemyFloods.length > 0) {
+      const cells = enemyFloods.flatMap((f) => [...f.cells]);
+      const ids = new Set(enemyFloods.map((f) => f.legendId));
+      d.floods = d.floods.filter((f) => !ids.has(f.legendId));
+      cleared.push(`rút ${cells.length} ô nước dâng của địch`);
+      for (const p of [...d.pieces]) {
+        if (
+          p.kind === 'legend' &&
+          p.slug === 'thuong-long' &&
+          cells.includes(posKey(p.c, p.r)) &&
+          terrainAt(p.c, p.r, d.mode) !== 'song' &&
+          !protectedInDraft(d, p)
+        ) {
+          removePiece(d, p, { lost: false });
+          cleared.push(`${pieceRef(p)} mắc cạn rời bàn`);
+        }
+      }
+    }
+    const enemyLinks = d.fateLinks.filter((l) => l.side === foeSide);
+    if (enemyLinks.length > 0) {
+      d.fateLinks = d.fateLinks.filter((l) => l.side !== foeSide);
+      cleared.push(`gỡ ${enemyLinks.length} chỉ đỏ của địch`);
+    }
+    const enemyPlagues = d.plagues.filter((pl) => pl.side === foeSide);
+    if (enemyPlagues.length > 0) {
+      d.plagues = d.plagues.filter((pl) => pl.side !== foeSide);
+      cleared.push(`chữa ${enemyPlagues.length} bệnh của địch`);
+    }
+    pushLegendEvent(d, {
+      kind: 'ky-lan-dispel',
+      side,
+      legendSlug: 'ky-lan',
+      legendId: legend.id,
+      title: `KỲ LÂN ${SIDE_NAME[side].toUpperCase()} GIẢI HIỆU ỨNG BẤT LỢI`,
+      lines: [
+        cleared.length > 0
+          ? `${legendRef(legend)} xuất hiện: ${cleared.join('; ')}. Kỳ Lân tan biến ngay.`
+          : `${legendRef(legend)} xuất hiện nhưng không có hiệu ứng bất lợi nào để giải. Kỳ Lân tan biến ngay.`,
+      ],
+      highlights,
+    });
+    removePiece(d, legend, { lost: false });
+    return transition(state, d);
+  }
+
+  // v0.12.0 — DJINN: ban đúng 1 điều ước rồi tan biến ngay.
+  if (action.species === 'djinn') {
+    const djinnAt = { c: legend.c, r: legend.r };
+    removePiece(d, legend, { lost: false });
+    if (action.wish === 'tai-nguyen') {
+      const spiritGain =
+        legendDetailNumber('djinn', 'wish', 'spiritGain') ?? 8;
+      const energyBefore = d.energy[side];
+      const spiritBefore = d.spirit[side];
+      d.energy[side] = ENERGY_MAX;
+      d.spirit[side] = Math.min(SPIRIT_MAX, d.spirit[side] + spiritGain);
+      pushLegendEvent(d, {
+        kind: 'djinn-wish',
+        side,
+        legendSlug: 'djinn',
+        legendId: legend.id,
+        title: `THẦN ĐÈN DJINN ${SIDE_NAME[side].toUpperCase()} BAN ƯỚC TÀI NGUYÊN`,
+        lines: [
+          `Ước tài nguyên: ⚡ ${energyBefore} → ${d.energy[side]} (đầy), 🔮 ${spiritBefore} → ${d.spirit[side]} (+${spiritGain}). Djinn tan biến.`,
+        ],
+        highlights: [hl(djinnAt.c, djinnAt.r, 'benefit', 'Djinn ban ước rồi tan biến')],
+      });
+    } else if (action.wish === 'hoi-sinh' && action.wishSpecies) {
+      const cell = djinnReviveCell(state, side)!;
+      const slug = action.wishSpecies;
+      const idx = d.lostPieces[side].indexOf(slug);
+      if (idx >= 0) d.lostPieces[side].splice(idx, 1);
+      let id = `${side}:${slug}`;
+      let n = 0;
+      while (d.pieces.some((p) => p.id === id)) {
+        n += 1;
+        id = `${side}:${slug}:hs${n}`;
+      }
+      const revived: PieceState = {
+        id,
+        slug,
+        side,
+        kind: 'normal',
+        c: cell.c,
+        r: cell.r,
+      };
+      d.pieces.push(revived);
+      pushLegendEvent(d, {
+        kind: 'djinn-wish',
+        side,
+        legendSlug: 'djinn',
+        legendId: legend.id,
+        title: `THẦN ĐÈN DJINN ${SIDE_NAME[side].toUpperCase()} BAN ƯỚC HỒI SINH`,
+        lines: [
+          `Hồi sinh ${pieceRef(revived)} gần hang nhà — không bảo hộ, vị trí tự động. Djinn tan biến.`,
+        ],
+        highlights: [
+          hl(djinnAt.c, djinnAt.r, 'source', 'Djinn ban ước rồi tan biến'),
+          hl(cell.c, cell.r, 'benefit', 'Quân được Djinn hồi sinh'),
+        ],
+      });
+    } else if (action.wish === 'trao-vi-tri' && action.wishTarget && action.wishPassenger) {
+      const a = draftPieceAt(d, action.wishTarget.c, action.wishTarget.r)!;
+      const b = draftPieceAt(d, action.wishPassenger.c, action.wishPassenger.r)!;
+      const aBefore = { ...a };
+      const bBefore = { ...b };
+      const ac = a.c;
+      const ar = a.r;
+      a.c = b.c;
+      a.r = b.r;
+      b.c = ac;
+      b.r = ar;
+      burnEntryCheck(d, a);
+      burnEntryCheck(d, b);
+      if (a.kind === 'legend') afterLegendArrives(d, a);
+      if (b.kind === 'legend') afterLegendArrives(d, b);
+      pushLegendEvent(d, {
+        kind: 'djinn-wish',
+        side,
+        legendSlug: 'djinn',
+        legendId: legend.id,
+        title: `THẦN ĐÈN DJINN ${SIDE_NAME[side].toUpperCase()} BAN ƯỚC TRÁO VỊ TRÍ`,
+        lines: [
+          `Tráo vị trí ${pieceRef(aBefore)} ↔ ${pieceRef(bBefore)}. Djinn tan biến.`,
+        ],
+        highlights: [
+          hl(aBefore.c, aBefore.r, 'benefit', 'Ô tráo vị trí'),
+          hl(bBefore.c, bBefore.r, 'benefit', 'Ô tráo vị trí'),
+        ],
+      });
+    }
+    return transition(state, d);
+  }
+
+  // v0.12.0 — THẦN SƯƠNG: thông báo sương bắt đầu (phía bị sương nhận
+  // bản chung chung qua filterStateForViewer, không lộ ô xuất hiện).
+  if (action.species === 'than-suong') {
+    pushLegendEvent(d, {
+      kind: 'fog-start',
+      side,
+      legendSlug: 'than-suong',
+      legendId: legend.id,
+      title: `THẦN SƯƠNG ${SIDE_NAME[side].toUpperCase()} GIÁNG SƯƠNG MÙ`,
+      lines: [
+        `${legendRef(legend)} xuất hiện tại (${legend.c},${legend.r}) — đối thủ chỉ còn thấy quân của mình tới khi Thần Sương rời bàn hoặc bị Kỳ Lân giải sương.`,
+      ],
+      highlights: [hl(legend.c, legend.r, 'source', 'Thần Sương vừa xuất hiện')],
+    });
+  }
+
   // Rùa cổ đại: đẩy lùi dây chuyền các quân ĐỊCH trong 8 ô xung quanh ngay khi xuất hiện.
   if (action.species === 'rua-co-dai') {
     turtleSummonPush(state, d, legend);
@@ -2281,6 +2751,46 @@ function areaOutcome(
 function applySkill(state: GameState, action: SkillAction): GameState {
   if (!isFullMode(state.mode)) {
     throw new Error('Chế độ Cổ điển không có kỹ năng bá chủ.');
+  }
+  // v0.12.0: lao xuống sông tự sát là hành động của quân thường bị buộc chỉ.
+  if (action.skill === 'lao-xuong-song') {
+    const piece = pieceAt(state, action.at.c, action.at.r);
+    if (!piece || piece.side !== state.turn || piece.kind !== 'normal') {
+      throw new Error('Chỉ quân nhà bị buộc chỉ đỏ mới lao xuống sông được.');
+    }
+    if (isImmobilized(state, piece)) {
+      throw new Error('Quân này đang bị đứng im, không lao xuống sông được.');
+    }
+    const ok = suicideWaterCells(state, piece).some(
+      (c) => c.c === action.target?.c && c.r === action.target?.r,
+    );
+    if (!ok || !action.target) {
+      throw new Error('Ô nước tự sát không hợp lệ (Chuột biết bơi không tự sát bằng nước được).');
+    }
+    const d = makeDraft(state);
+    const dp = draftPieceAt(d, piece.c, piece.r)!;
+    const before = { ...dp };
+    dp.c = action.target.c;
+    dp.r = action.target.r;
+    pushLegendEvent(d, {
+      kind: 'fate-suicide',
+      side: piece.side,
+      legendSlug: 'nguyet-lao',
+      title: `${enginePieceName(piece.slug).toUpperCase()} ${SIDE_NAME[piece.side].toUpperCase()} LAO XUỐNG SÔNG TỰ SÁT`,
+      lines: [
+        `${pieceRef(before)} lao xuống nước (${action.target.c},${action.target.r}) tự sát — chỉ đỏ kéo quân địch bị buộc chết cùng (trừ bảo vệ tuyệt đối).`,
+      ],
+      highlights: [
+        hl(before.c, before.r, 'neutral', 'Ô quân tự sát rời đi'),
+        hl(action.target.c, action.target.r, 'harm', 'Ô nước quân tự sát lao xuống'),
+      ],
+    });
+    destroyPiece(d, dp, undefined, {
+      sourceSlug: 'nguyet-lao',
+      sourceSide: piece.side,
+      cause: 'lao xuống sông tự sát',
+    });
+    return transition(state, d);
   }
   const legend = pieceAt(state, action.at.c, action.at.r);
   if (!legend || legend.kind !== 'legend' || legend.side !== state.turn) {
@@ -2750,6 +3260,108 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       }
       break;
     }
+    case 'ra-cau-do': {
+      // Nhân Sư (v0.12.0): chọn câu đố chưa dùng bằng RNG trong state,
+      // tạo câu đố chờ — lượt chuyển sang người bị đố để trả lời ngắt
+      // lượt (không tốn lượt của họ), xong họ đi lượt thường.
+      useSkill('ra-cau-do');
+      const unused = RIDDLES.filter((r) => !d.usedRiddleIds.includes(r.id));
+      const pool = unused.length > 0 ? unused : RIDDLES;
+      const riddle = pool[Math.floor(drawChaos(d) * pool.length)]!;
+      d.usedRiddleIds.push(riddle.id);
+      d.pendingRiddle = {
+        legendId: dl.id,
+        askerSide: dl.side,
+        answerSide: otherSide(dl.side),
+        riddleId: riddle.id,
+        question: riddle.question,
+        options: [...riddle.options],
+        correctIndex: riddle.correct,
+        phase: 'answer',
+      };
+      pushLegendEvent(d, {
+        kind: 'riddle-pose',
+        side: dl.side,
+        legendSlug: 'nhan-su',
+        legendId: dl.id,
+        title: `NHÂN SƯ ${SIDE_NAME[dl.side].toUpperCase()} RA CÂU ĐỐ`,
+        lines: [
+          `${legendRef(dl)} đố ${SIDE_NAME[otherSide(dl.side)]}: “${riddle.question}” — trả lời đúng Nhân Sư tan biến, sai phải chọn 1 quân của mình cho nó ăn thịt.`,
+        ],
+        highlights: [hl(dl.c, dl.r, 'source', 'Nhân Sư vừa ra câu đố')],
+      });
+      break;
+    }
+    case 'buoc-chi-do': {
+      // Nguyệt Lão (v0.12.0): buộc chỉ đỏ 1 quân nhà + 1 quân địch.
+      useSkill('buoc-chi-do');
+      const ally = action.target
+        ? draftPieceAt(d, action.target.c, action.target.r)
+        : undefined;
+      const enemy = action.passenger
+        ? draftPieceAt(d, action.passenger.c, action.passenger.r)
+        : undefined;
+      if (!ally || !enemy) throw new Error('Cặp quân buộc chỉ đỏ không tồn tại.');
+      d.fateLinks.push({
+        id: `${dl.id}:${state.ply}`,
+        legendId: dl.id,
+        side: dl.side,
+        allyId: ally.id,
+        enemyId: enemy.id,
+      });
+      pushLegendEvent(d, {
+        kind: 'fate-link',
+        side: dl.side,
+        legendSlug: 'nguyet-lao',
+        legendId: dl.id,
+        title: `NGUYỆT LÃO ${SIDE_NAME[dl.side].toUpperCase()} BUỘC CHỈ ĐỎ`,
+        lines: [
+          `Chỉ đỏ nối ${pieceRef(ally)} ↔ ${pieceRef(enemy)}: một trong hai chết thì quân còn lại chết theo (trừ bảo vệ tuyệt đối). Quân nhà bị buộc kề nước được lao xuống sông tự sát kéo địch chết cùng.`,
+        ],
+        highlights: [
+          hl(dl.c, dl.r, 'source', 'Nguyệt Lão vừa buộc chỉ đỏ'),
+          hl(ally.c, ally.r, 'benefit', 'Quân nhà bị buộc chỉ đỏ'),
+          hl(enemy.c, enemy.r, 'harm', 'Quân địch bị buộc chỉ đỏ'),
+        ],
+      });
+      break;
+    }
+    case 'gieo-benh': {
+      // Pesta (v0.12.0): gieo bệnh lên vật chủ địch, vùng nhiễm bán kính 0.
+      useSkill('gieo-benh');
+      const host = action.target
+        ? draftPieceAt(d, action.target.c, action.target.r)
+        : undefined;
+      if (!host || host.side === dl.side) {
+        throw new Error('Vật chủ gieo bệnh không hợp lệ.');
+      }
+      const hostTurns =
+        legendDetailNumber('pesta', 'plague', 'hostTurns') ?? 3;
+      d.plagues.push({
+        id: `${dl.id}:${state.ply}`,
+        legendId: dl.id,
+        side: dl.side,
+        hostId: host.id,
+        radius: 0,
+        turnsLeft: hostTurns,
+        seededPly: state.ply,
+      });
+      pushLegendEvent(d, {
+        kind: 'plague-seed',
+        side: dl.side,
+        legendSlug: 'pesta',
+        legendId: dl.id,
+        title: `PESTA ${SIDE_NAME[dl.side].toUpperCase()} GIEO BỆNH`,
+        lines: [
+          `${legendRef(dl)} gieo bệnh lên ${pieceRef(host)}: vùng nhiễm lan bán kính +1 mỗi lượt của chủ Pesta (tối đa 2), quân trong vùng chết ngay cả hai phe trừ bảo vệ tuyệt đối; vật chủ chết sau ${hostTurns} lượt của chủ Pesta.`,
+        ],
+        highlights: [
+          hl(dl.c, dl.r, 'source', 'Pesta vừa gieo bệnh'),
+          hl(host.c, host.r, 'harm', 'Vật chủ bệnh Pesta'),
+        ],
+      });
+      break;
+    }
     default:
       throw new Error(`Kỹ năng "${action.skill}" chưa được cài.`);
   }
@@ -2823,6 +3435,143 @@ function applyBurrow(state: GameState, action: BurrowAction): GameState {
   return transition(state, d);
 }
 
+
+/**
+ * TRẢ LỜI CÂU ĐỐ Nhân Sư (v0.12.0) — hành động ngắt lượt, KHÔNG qua
+ * transition (lượt vẫn của người bị đố, họ đi lượt thường ngay sau).
+ * Đúng: Nhân Sư tan biến. Sai/hết giờ: pha chọn quân bị ăn, người bị đố
+ * tự chọn 1 quân của mình (không bảo vệ tuyệt đối) cho Nhân Sư ăn thịt.
+ */
+function applyRiddle(state: GameState, action: RiddleAction): GameState {
+  const pending = state.pendingRiddle;
+  if (!pending) throw new Error('Không có câu đố nào đang chờ trả lời.');
+  if (state.turn !== pending.answerSide) {
+    throw new Error('Chưa tới lượt trả lời câu đố.');
+  }
+  const d = makeDraft(state);
+  const sphinx = d.pieces.find((p) => p.id === pending.legendId);
+  if (pending.phase === 'answer') {
+    const choice = action.choice ?? -1;
+    const correct = choice >= 0 && choice === pending.correctIndex;
+    const correctText = pending.options[pending.correctIndex] ?? '';
+    if (correct) {
+      d.pendingRiddle = null;
+      pushLegendEvent(d, {
+        kind: 'riddle-correct',
+        side: pending.askerSide,
+        legendSlug: 'nhan-su',
+        legendId: pending.legendId,
+        title: `${SIDE_NAME[pending.answerSide].toUpperCase()} TRẢ LỜI ĐÚNG — NHÂN SƯ TAN BIẾN`,
+        lines: [
+          `“${pending.question}” Đáp án đúng: ${correctText}. ${SIDE_NAME[pending.answerSide]} không mất quân nào, Nhân Sư tan biến ngay.`,
+        ],
+        highlights: sphinx
+          ? [hl(sphinx.c, sphinx.r, 'benefit', 'Nhân Sư tan biến vì đáp đúng')]
+          : [],
+      });
+      if (sphinx) removePiece(d, sphinx, { lost: false });
+    } else {
+      d.pendingRiddle = { ...pending, phase: 'sacrifice' };
+      pushLegendEvent(d, {
+        kind: 'riddle-wrong',
+        side: pending.askerSide,
+        legendSlug: 'nhan-su',
+        legendId: pending.legendId,
+        title: choice < 0
+          ? `${SIDE_NAME[pending.answerSide].toUpperCase()} HẾT GIỜ TRẢ LỜI CÂU ĐỐ`
+          : `${SIDE_NAME[pending.answerSide].toUpperCase()} TRẢ LỜI SAI CÂU ĐỐ`,
+        lines: [
+          `“${pending.question}” Đáp án đúng: ${correctText}. ${SIDE_NAME[pending.answerSide]} phải chọn 1 quân của mình cho Nhân Sư ăn thịt.`,
+        ],
+        highlights: sphinx
+          ? [hl(sphinx.c, sphinx.r, 'harm', 'Nhân Sư chờ ăn thịt quân bị chọn')]
+          : [],
+      });
+    }
+  } else {
+    const victim = action.sacrificeAt
+      ? draftPieceAt(d, action.sacrificeAt.c, action.sacrificeAt.r)
+      : undefined;
+    const candidates = d.pieces.filter(
+      (p) => p.side === pending.answerSide && !protectedInDraft(d, p),
+    );
+    if (candidates.length > 0) {
+      if (!victim || victim.side !== pending.answerSide || protectedInDraft(d, victim)) {
+        throw new Error('Phải chọn 1 quân của mình (không bảo vệ tuyệt đối) cho Nhân Sư ăn thịt.');
+      }
+      const victimRef = { ...victim };
+      d.pendingRiddle = null;
+      pushLegendEvent(d, {
+        kind: 'riddle-devour',
+        side: pending.askerSide,
+        legendSlug: 'nhan-su',
+        legendId: pending.legendId,
+        title: `NHÂN SƯ ${SIDE_NAME[pending.askerSide].toUpperCase()} ĂN THỊT QUÂN BỊ CHỌN`,
+        lines: [
+          `${SIDE_NAME[pending.answerSide]} chọn ${pieceRef(victimRef)} cho Nhân Sư ăn thịt.`,
+        ],
+        highlights: [
+          ...(sphinx ? [hl(sphinx.c, sphinx.r, 'source', 'Nhân Sư ăn thịt')] : []),
+          hl(victimRef.c, victimRef.r, 'harm', 'Quân bị Nhân Sư ăn thịt'),
+        ],
+      });
+      destroyPiece(d, victim, undefined, {
+        attacker: sphinx ? { ...sphinx } : undefined,
+        sourceSlug: 'nhan-su',
+        sourceSide: pending.askerSide,
+        cause: 'Nhân Sư ăn thịt vì đáp sai câu đố',
+      });
+    } else {
+      d.pendingRiddle = null;
+      pushLegendEvent(d, {
+        kind: 'riddle-devour',
+        side: pending.askerSide,
+        legendSlug: 'nhan-su',
+        legendId: pending.legendId,
+        title: 'NHÂN SƯ KHÔNG ĂN ĐƯỢC QUÂN NÀO',
+        lines: [
+          `${SIDE_NAME[pending.answerSide]} không còn quân nào không được bảo vệ tuyệt đối để Nhân Sư ăn thịt.`,
+        ],
+        highlights: sphinx
+          ? [hl(sphinx.c, sphinx.r, 'neutral', 'Nhân Sư không ăn được quân nào')]
+          : [],
+      });
+    }
+  }
+  swallowAdjacent(d);
+  const next: GameState = {
+    ...state,
+    pieces: d.pieces,
+    energy: d.energy,
+    spirit: d.spirit,
+    burning: d.burning,
+    floods: d.floods,
+    frozen: d.frozen,
+    frozenBy: d.frozenBy,
+    frozenTurns: d.frozenTurns,
+    rooted: [...d.rooted, ...d.newlyRooted],
+    summonedSpecies: d.summonedSpecies,
+    lostPieces: d.lostPieces,
+    pendingRebirths: d.pendingRebirths,
+    escalated: d.escalated,
+    escalatedPly: state.escalatedPly ?? (d.escalated ? state.ply : null),
+    legendForests: d.legendForests,
+    forestOrigins: d.forestOrigins,
+    burrows: d.burrows,
+    burrowWaiting: d.burrowWaiting,
+    rngState: d.rngState,
+    chaosEvents: d.chaosEvents,
+    legendEvents: d.legendEvents,
+    fateLinks: d.fateLinks,
+    plagues: d.plagues,
+    dispels: d.dispels,
+    pendingRiddle: d.pendingRiddle,
+    usedRiddleIds: d.usedRiddleIds,
+    winner: null,
+  };
+  return { ...next, winner: getWinner(next) };
+}
+
 /**
  * BỎ QUA LƯỢT (v0.3): chỉ hợp lệ khi phe đang tới lượt có 0 hành động hợp lệ.
  * Chạy qua transition() như một hành động thật — trừ tồn tại thần thú của phe
@@ -2854,7 +3603,7 @@ function applyPass(state: GameState): GameState {
 export function applyAction(state: GameState, action: Action): GameState {
   if (state.winner) throw new Error('Ván đã kết thúc, không đi thêm được.');
   const gate = deGiangGatePiece(state);
-  if (gate && action.type !== 'convert') {
+  if (gate && action.type !== 'convert' && action.type !== 'riddle') {
     const isRoll =
       action.type === 'move' && action.from.c === gate.c && action.from.r === gate.r;
     const isFlip =
@@ -2881,6 +3630,8 @@ export function applyAction(state: GameState, action: Action): GameState {
       return applySkill(state, action);
     case 'burrow':
       return applyBurrow(state, action);
+    case 'riddle':
+      return applyRiddle(state, action);
     case 'convert':
       return applyConvert(state, action);
     case 'pass':

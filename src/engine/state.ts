@@ -311,6 +311,47 @@ export interface BurrowWaiting {
   transformed?: boolean;
 }
 
+/** v0.12.0 — CHỈ ĐỎ Nguyệt Lão: nối 1 quân thường nhà + 1 quân thường địch. */
+export interface FateLink {
+  id: string;
+  legendId: string;
+  side: Side;
+  allyId: string;
+  enemyId: string;
+}
+
+/** v0.12.0 — BỆNH Pesta: vùng nhiễm Chebyshev tâm vật chủ. */
+export interface PlagueState {
+  id: string;
+  legendId: string;
+  side: Side;
+  hostId: string;
+  radius: number;
+  /** Số lượt của chủ Pesta còn lại trước khi vật chủ chết (3 → 0). */
+  turnsLeft: number;
+  seededPly: number;
+}
+
+/** v0.12.0 — Kỳ Lân giải hiệu ứng: phe `side` miễn hiệu ứng của đúng thần thú `legendId`. */
+export interface DispelState {
+  side: Side;
+  legendId: string;
+  kind: 'fog' | 'freeze';
+}
+
+/** v0.12.0 — Câu đố Nhân Sư đang chờ đối thủ trả lời / chọn quân bị ăn. */
+export interface PendingRiddle {
+  legendId: string;
+  askerSide: Side;
+  answerSide: Side;
+  riddleId: string;
+  question: string;
+  options: readonly string[];
+  /** Chỉ số đáp án đúng — KHÔNG gửi cho người trả lời khi online (fog.ts lọc). */
+  correctIndex: number;
+  phase: 'answer' | 'sacrifice';
+}
+
 export interface GameState {
   mode: GameMode;
   turn: Side;
@@ -426,6 +467,16 @@ export interface GameState {
   chaosEvents: readonly ChaosEvent[];
   /** v0.10.5: sự kiện khả năng thần thú của hành động gần nhất (snapshot cũ có thể thiếu). */
   legendEvents?: readonly LegendEvent[];
+  /** v0.12.0: chỉ đỏ Nguyệt Lão đang hoạt động (snapshot cũ có thể thiếu). */
+  fateLinks?: readonly FateLink[];
+  /** v0.12.0: bệnh Pesta đang hoạt động (snapshot cũ có thể thiếu). */
+  plagues?: readonly PlagueState[];
+  /** v0.12.0: miễn nhiễm sương/băng do Kỳ Lân giải (snapshot cũ có thể thiếu). */
+  dispels?: readonly DispelState[];
+  /** v0.12.0: câu đố Nhân Sư đang chờ (null/thiếu = không có). */
+  pendingRiddle?: PendingRiddle | null;
+  /** v0.12.0: id câu đố đã dùng trong ván — không lặp câu. */
+  usedRiddleIds?: readonly string[];
 }
 
 export interface MoveAction {
@@ -479,6 +530,16 @@ export interface SummonAction {
    * khác không có.
    */
   forestCenter?: Pos;
+  /**
+   * Chỉ Djinn (v0.12.0): điều ước chọn lúc triệu hồi — 'hoi-sinh' kèm
+   * `wishSpecies` (loài đã mất, vị trí tự động gần hang nhà), 'tai-nguyen'
+   * (đầy ⚡ + 🔮), 'trao-vi-tri' kèm `wishTarget` + `wishPassenger` là ô
+   * của 2 quân tráo vị trí. Djinn tan biến ngay sau khi ban ước.
+   */
+  wish?: 'hoi-sinh' | 'tai-nguyen' | 'trao-vi-tri';
+  wishSpecies?: string;
+  wishTarget?: Pos;
+  wishPassenger?: Pos;
 }
 
 /**
@@ -539,6 +600,10 @@ export interface SkillAction {
    * đang đứng. Địa Long không tự chui qua hang của mình.
    */
   entry?: Pos;
+  // v0.12.0: 'ra-cau-do' (Nhân Sư, không đích); 'buoc-chi-do' (Nguyệt Lão:
+  // target = ô quân nhà, passenger = ô quân địch); 'lao-xuong-song' (quân
+  // nhà bị buộc: at = ô quân nhà, target = ô nước kề); 'gieo-benh' (Pesta:
+  // target = ô vật chủ địch).
 }
 
 /**
@@ -579,8 +644,22 @@ export interface BurrowAction {
  * GĐ3 thêm 'summon' | 'sacrifice' | 'skill' | 'convert'; v0.3 thêm 'pass';
  * v0.10.9 thêm 'burrow' (chui hang sau một lượt chờ).
  */
+/**
+ * TRẢ LỜI CÂU ĐỐ Nhân Sư (v0.12.0): hành động ngắt lượt của người bị đố —
+ * không tốn lượt của họ. Pha 'answer': `choice` là chỉ số đáp án (0..2),
+ * -1 = hết giờ. Đúng: Nhân Sư tan biến. Sai: chuyển pha 'sacrifice',
+ * người bị đố gửi tiếp hành động này với `sacrificeAt` = ô quân của mình
+ * cho Nhân Sư ăn thịt. Xong xuôi người bị đố đi lượt thường của mình.
+ */
+export interface RiddleAction {
+  type: 'riddle';
+  choice?: number;
+  sacrificeAt?: Pos;
+}
+
 export type Action =
   | MoveAction
+  | RiddleAction
   | TransformAction
   | SummonAction
   | SacrificeAction
@@ -757,5 +836,10 @@ export function createInitialState(
     rngState: seed >>> 0,
     chaosEvents: [],
     legendEvents: [],
+    fateLinks: [],
+    plagues: [],
+    dispels: [],
+    pendingRiddle: null,
+    usedRiddleIds: [],
   };
 }

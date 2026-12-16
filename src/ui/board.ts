@@ -162,6 +162,13 @@ const LEGEND_SIZES: Record<string, number> = {
   'dia-long': 2.5,
   // v0.10.0: Đế Giang — thân không mặt cỡ lớn hơn thần thú thường.
   'de-giang': 3.0,
+  // v0.12.0: 6 thần thú mới — cỡ cân theo dáng ảnh (trọn hình, thở ~20px).
+  'ky-lan': 2.5,
+  'nhan-su': 2.5,
+  djinn: 2.7,
+  'than-suong': 2.7,
+  'nguyet-lao': 2.4,
+  pesta: 2.6,
 };
 
 /** Cỡ riêng theo mặt ảnh khi hình front/back chênh nhau rõ (Đế Giang front nhỏ hơn back). */
@@ -270,6 +277,12 @@ export interface BoardView {
       forestBuff?: boolean;
       /** v0.9.0: số đuôi thế mạng còn lại của Hồ Ly (huy hiệu vàng trên token). */
       tailsLeft?: number;
+      /** v0.12.0: quân đang bị buộc chỉ đỏ Nguyệt Lão. */
+      fateLinked?: boolean;
+      /** v0.12.0: vật chủ bệnh Pesta — số lượt chủ bệnh còn lại. */
+      plagueHostTurns?: number;
+      /** v0.12.0: quân đang nhiễm bệnh Pesta — cấp hiệu dụng 0. */
+      plagueInfected?: boolean;
     }[],
   ) => void;
   /**
@@ -313,6 +326,10 @@ export interface BoardView {
     }[];
     /** v0.11.1: vùng băng Ma Mút — thành bão cột băng quanh biên vùng. */
     freezeZones?: readonly { c: number; r: number; side: Side; radius: number }[];
+    /** v0.12.0: vùng nhiễm Pesta quanh vật chủ + đếm ngược. */
+    plagueZones?: readonly { c: number; r: number; side: Side; radius: number; turnsLeft: number }[];
+    /** v0.12.0: đường chỉ đỏ nối hai quân bị buộc (chỉ khi cả hai đầu nhìn thấy được). */
+    fateLinks?: readonly { side: Side; a: { c: number; r: number }; b: { c: number; r: number } }[];
   }) => void;
   /**
    * v0.10.7: hoạt ảnh THỰC THI khả năng Đế Giang trên canvas hỗn mang
@@ -728,6 +745,9 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       forestBuff?: boolean;
       form?: string;
       tailsLeft?: number;
+      fateLinked?: boolean;
+      plagueHostTurns?: number;
+      plagueInfected?: boolean;
     }[],
   ): void {
     // E2 (v0.5): chụp lại các THẦN THÚ đang sống trên DOM TRƯỚC khi xóa —
@@ -902,6 +922,28 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
           p.tailsLeft > 0
             ? `Đuôi thế mạng còn ${p.tailsLeft} — sắp bị tiêu diệt sẽ tự cắt đuôi thoát sang ô trống kề`
             : 'Đã hết đuôi thế mạng — đòn chí tử tiếp theo sẽ hạ được Hồ Ly';
+        tok.appendChild(z);
+      }
+      if (p.fateLinked) {
+        const z = document.createElement('span');
+        z.className = 'fatebadge';
+        z.textContent = 'chỉ đỏ';
+        z.title =
+          'Đang bị buộc chỉ đỏ Nguyệt Lão — một trong hai quân bị buộc chết thì quân còn lại chết theo (bảo hộ đến sau không gỡ được dây)';
+        tok.appendChild(z);
+      }
+      if (p.plagueHostTurns !== undefined) {
+        const z = document.createElement('span');
+        z.className = 'plaguebadge';
+        z.textContent = `☠ bệnh ${p.plagueHostTurns} · cấp 0`;
+        z.title = `Vật chủ bệnh Pesta — cấp hiệu dụng 0 trong lúc nhiễm, chết sau ${p.plagueHostTurns} lượt của chủ Pesta (bảo hộ đến sau không cứu được)`;
+        tok.appendChild(z);
+      } else if (p.plagueInfected) {
+        const z = document.createElement('span');
+        z.className = 'plaguebadge';
+        z.textContent = '☠ cấp 0 · bệnh';
+        z.title =
+          'Đang nhiễm bệnh Pesta — cấp hiệu dụng 0 trong lúc nhiễm; hết bệnh/Pesta rời bàn thì hồi cấp';
         tok.appendChild(z);
       }
       cell.appendChild(tok);
@@ -2114,9 +2156,13 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     }[];
     /** v0.11.1: vùng băng Ma Mút — thành bão cột băng quanh biên vùng. */
     freezeZones?: readonly { c: number; r: number; side: Side; radius: number }[];
+    /** v0.12.0: vùng nhiễm Pesta quanh vật chủ + đếm ngược. */
+    plagueZones?: readonly { c: number; r: number; side: Side; radius: number; turnsLeft: number }[];
+    /** v0.12.0: đường chỉ đỏ nối hai quân bị buộc (chỉ khi cả hai đầu nhìn thấy được). */
+    fateLinks?: readonly { side: Side; a: { c: number; r: number }; b: { c: number; r: number } }[];
   }): void {
     board
-      .querySelectorAll('.fireov,.floodov,.auraov,.forestov,.burrowov,.turtledome,.chaosguard,.freezeov,.freezewall')
+      .querySelectorAll('.fireov,.floodov,.auraov,.forestov,.burrowov,.turtledome,.chaosguard,.freezeov,.freezewall,.plagueov,.fateline')
       .forEach((el) => el.remove());
     // v0.10.6: phát hiện ô RỪNG TẠO mới xuất hiện so với lần sync trước
     // (lần sync đầu / sau reset thì prevForestKeys null → không mọc).
@@ -2292,6 +2338,44 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
           }
         }
       }
+    }
+    // v0.12.0: VÙNG NHIỄM Pesta — phủ xanh bệnh trong vùng, nhãn đếm
+    // ngược trên ô vật chủ; ĐƯỜNG CHỈ ĐỎ nối hai quân bị buộc.
+    for (const z of effects.plagueZones ?? []) {
+      for (let dc = -z.radius; dc <= z.radius; dc++) {
+        for (let dr = -z.radius; dr <= z.radius; dr++) {
+          const c = z.c + dc;
+          const r = z.r + dr;
+          const cell = cells[r]?.[c];
+          if (!cell) continue;
+          const ov = document.createElement('div');
+          ov.className = `plagueov ${z.side}${dc === 0 && dr === 0 ? ' host' : ''}`;
+          ov.title =
+            'Vùng nhiễm Pesta — quân trong vùng chết ngay cả hai phe, trừ Pesta chủ bệnh, vật chủ tới khi đếm về 0 và bảo vệ tuyệt đối có từ trước khi nhiễm';
+          if (dc === 0 && dr === 0) {
+            const lbl = document.createElement('span');
+            lbl.className = 'plaguelbl';
+            lbl.textContent = `☠ BỆNH ${z.turnsLeft}`;
+            ov.appendChild(lbl);
+          }
+          cell.appendChild(ov);
+        }
+      }
+    }
+    for (const link of effects.fateLinks ?? []) {
+      const cell = cells[link.a.r]?.[link.a.c];
+      if (!cell) continue;
+      const line = document.createElement('div');
+      line.className = `fateline ${link.side}`;
+      line.setAttribute('aria-hidden', 'true');
+      const flip = viewSide === 'o' ? -1 : 1;
+      const dx = flip * (link.b.c - link.a.c);
+      const dy = flip * (link.b.r - link.a.r);
+      line.style.width = `${Math.hypot(dx, dy) * 100}%`;
+      line.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+      line.title =
+        'Chỉ đỏ Nguyệt Lão — một trong hai quân chết thì quân còn lại chết theo';
+      cell.appendChild(line);
     }
     // v0.10.6: ô cháy kéo dài — bỏ emoji 🔥, lửa nhỏ âm ỉ vẽ trên canvas
     // dùng chung (syncBurningFx bên dưới); overlay chỉ còn phủ cam + số

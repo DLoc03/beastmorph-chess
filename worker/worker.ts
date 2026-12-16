@@ -115,8 +115,18 @@ export class Room {
 
   private broadcast(): void {
     if (!this.core) return;
-    const payload = JSON.stringify(this.core.snapshot());
+    // v0.12.0: snapshot RIÊNG theo ghế của từng socket — sương Thần Sương
+    // được lọc phía server, không phát chung một payload cho cả hai.
+    const payloads = new Map<Side, string>();
     for (const ws of this.ctx.getWebSockets()) {
+      const attachment = ws.deserializeAttachment() as { side?: Side } | null;
+      const side = attachment?.side;
+      if (side !== 'm' && side !== 'o') continue;
+      let payload = payloads.get(side);
+      if (!payload) {
+        payload = JSON.stringify(this.core.snapshotFor(side));
+        payloads.set(side, payload);
+      }
       try {
         ws.send(payload);
       } catch {

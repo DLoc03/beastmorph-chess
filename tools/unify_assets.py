@@ -8,6 +8,7 @@ Dùng:
   python3 unify_assets.py dark  <bang_xem_thu_nen_den.png> <slug> <thu_muc_ra>
   python3 unify_assets.py terrain <dia_hinh_nen_den.png> <slug> <thu_muc_ra>
   python3 unify_assets.py rgba  <front_m.png> <back_m.png> <slug> <thu_muc_ra>
+  python3 unify_assets.py dark-pair <front_nen_den> <back_nen_den> <slug> <thu_muc_ra>
 """
 import sys
 import numpy as np
@@ -38,6 +39,13 @@ def from_dark_sheet_quadrant(path, quad):
     return np.clip(((q - bg).max(-1) - 6) / 200.0, 0, 1)
 
 
+def from_dark_single(path):
+    """Ảnh đơn nền tối (v0.12.0: mặt trước/sau là 2 file riêng)."""
+    P = np.asarray(Image.open(path).convert('RGB')).astype(np.float32)
+    bg = np.median(np.concatenate([P[:8].reshape(-1, 3), P[-8:].reshape(-1, 3)]), 0)
+    return np.clip(((P - bg).max(-1) - 6) / 200.0, 0, 1)
+
+
 def from_rgba(path):
     a = np.asarray(Image.open(path).convert('RGBA')).astype(np.float32) / 255
     return a[..., 3] * a[..., :3].max(-1)
@@ -52,6 +60,21 @@ def fit(I):
     cv = Image.new('L', (S, S), 0)
     cv.paste(im, ((S - w) // 2, S - h))
     return np.asarray(cv.resize((SIZE, SIZE), Image.LANCZOS)).astype(np.float32) / 255
+
+
+def fit_breathing(I, margin=20):
+    """Khung 512, trọn hình, khoảng thở ~margin px mọi phía (đáy đúng margin)."""
+    im = Image.fromarray((I * 255).astype(np.uint8))
+    bb = im.point(lambda v: 255 if v > 30 else 0).getbbox()
+    im = im.crop(bb)
+    w, h = im.size
+    avail = SIZE - 2 * margin
+    scale = min(avail / w, avail / h)
+    nw, nh = max(1, round(w * scale)), max(1, round(h * scale))
+    im = im.resize((nw, nh), Image.LANCZOS)
+    cv = Image.new('L', (SIZE, SIZE), 0)
+    cv.paste(im, ((SIZE - nw) // 2, SIZE - margin - nh))
+    return np.asarray(cv).astype(np.float32) / 255
 
 
 def silhouette(I):
@@ -92,6 +115,13 @@ def save_pair(I_front, I_back, slug, out):
             colorize(I, side).save(f'{out}/{slug}_{view}_{side}.png', optimize=True)
 
 
+def save_pair_breathing(I_front, I_back, slug, out):
+    for view, I in (('front', I_front), ('back', I_back)):
+        I = normalize(fit_breathing(I))
+        for side in 'mo':
+            colorize(I, side).save(f'{out}/{slug}_{view}_{side}.png', optimize=True)
+
+
 def terrain(path, slug, out):
     """Địa hình: 1 ảnh đơn nền tối -> <slug>_m / _o / _n (xanh, đỏ, trung tính)"""
     P = np.asarray(Image.open(path).convert('RGB')).astype(np.float32)
@@ -110,6 +140,9 @@ if __name__ == '__main__':
         _, _, path, slug, out = sys.argv
         f = from_sheet_quadrant if mode == 'sheet' else from_dark_sheet_quadrant
         save_pair(f(path, (0, 0)), f(path, (0, 1)), slug, out)
+    elif mode == 'dark-pair':
+        _, _, fm, bm, slug, out = sys.argv
+        save_pair_breathing(from_dark_single(fm), from_dark_single(bm), slug, out)
     else:
         _, _, fm, bm, slug, out = sys.argv
         save_pair(from_rgba(fm), from_rgba(bm), slug, out)

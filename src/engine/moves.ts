@@ -119,9 +119,16 @@ export function isAuraFrozen(state: GameState, piece: PieceState): boolean {
     return false;
   }
   if (isAbsolutelyProtected(state, piece)) return false;
+  // v0.12.0: Kỳ Lân đã giải đóng băng của đúng con Ma Mút này cho phe của quân.
+  const dispelled = new Set(
+    (state.dispels ?? [])
+      .filter((d) => d.side === piece.side && d.kind === 'freeze')
+      .map((d) => d.legendId),
+  );
   return stateIndex(state).auraSources['ma-mut-bang'].some(
     (p) =>
       p.id !== piece.id &&
+      !dispelled.has(p.id) &&
       Math.max(Math.abs(p.c - piece.c), Math.abs(p.r - piece.r)) <=
         (p.freezeRadius ?? 1),
   );
@@ -156,7 +163,32 @@ export function hasNguuLocBonus(state: GameState, piece: PieceState): boolean {
 }
 
 /**
+ * Quân này có đang NHIỄM BỆNH Pesta không (v0.12.0): là vật chủ, hoặc
+ * đang đứng trong vùng nhiễm mà còn sống. Chính Pesta chủ bệnh không
+ * nhiễm; quân bảo vệ tuyệt đối có từ trước miễn nhiễm nên không tính
+ * (vật chủ được bảo hộ SAU khi nhiễm vẫn nhiễm). Bệnh hết khi vật chủ
+ * chết, Kỳ Lân chữa, hoặc Pesta rời bàn — cấp hồi ngay.
+ */
+export function isPlagueInfected(state: GameState, piece: PieceState): boolean {
+  for (const plague of state.plagues ?? []) {
+    if (plague.hostId === piece.id) return true;
+    if (plague.legendId === piece.id) continue;
+    const host = state.pieces.find((p) => p.id === plague.hostId);
+    if (!host) continue;
+    if (
+      Math.max(Math.abs(piece.c - host.c), Math.abs(piece.r - host.r)) <=
+        plague.radius &&
+      !isAbsolutelyProtected(state, piece)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Cấp hiệu lực khi xét ăn quân (GDD §3): quân đứng trên bẫy của địch thì cấp = 0.
+ * Quân NHIỄM BỆNH Pesta cấp hiệu dụng = 0 trong lúc nhiễm (v0.12.0).
  * v0.7.0 (chỉ Thần Thoại, PLAN-v070 mục E1): quân đứng trong RỪNG TỰ NHIÊN
  * được +forest.naturalRankBonus cấp (địa hình trung tính — áp cho cả hai phe).
  * v0.8.0 (Ngưu Lộc): đồng minh trong RỪNG TẠO hoặc kề Ngưu Lộc được
@@ -167,6 +199,7 @@ export function hasNguuLocBonus(state: GameState, piece: PieceState): boolean {
  * nên Chuột trong rừng vẫn ăn được Voi như chốt câu 5 của PLAN.
  */
 export function effectiveRank(state: GameState, piece: PieceState): number {
+  if (piece.kind === 'normal' && isPlagueInfected(state, piece)) return 0;
   let rank = pieceDef(piece.slug)?.rank ?? 0;
   const trapOwner = trapOwnerAt(piece.c, piece.r, state.mode);
   if (trapOwner && trapOwner !== piece.side) return 0; // bẫy thắng rừng
@@ -755,6 +788,22 @@ const TRANSFORM_TIER_ENTRIES = Object.entries(TRANSFORM_TIERS);
 
 export function legalActions(state: GameState): Action[] {
   if (state.winner || isTerminal(state)) return [];
+  // v0.12.0: câu đố Nhân Sư đang chờ — lượt bị khóa vào việc trả lời /
+  // chọn quân bị ăn của người bị đố (không tốn lượt của họ).
+  const riddle = state.pendingRiddle;
+  if (riddle && riddle.answerSide === state.turn) {
+    if (riddle.phase === 'answer') {
+      return [-1, 0, 1, 2].map((choice) => ({ type: 'riddle' as const, choice }));
+    }
+    const candidates = state.pieces.filter(
+      (p) => p.side === state.turn && !isAbsolutelyProtected(state, p),
+    );
+    if (candidates.length === 0) return [{ type: 'riddle' }];
+    return candidates.map((p) => ({
+      type: 'riddle' as const,
+      sacrificeAt: { c: p.c, r: p.r },
+    }));
+  }
   const gate = deGiangGatePiece(state);
   if (gate) {
     return [

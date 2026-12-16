@@ -179,7 +179,9 @@ function actionKey(a: Action): string {
     case 'transform':
       return `t${a.form}:${a.from.c},${a.from.r}>${a.to.c},${a.to.r}`;
     case 'summon':
-      return `s${a.species}@${a.at.c},${a.at.r}${a.revive ? `+${a.revive.species}@${a.revive.at.c},${a.revive.at.r}` : ''}${a.forestCenter ? `f${a.forestCenter.c},${a.forestCenter.r}` : ''}`;
+      return `s${a.species}@${a.at.c},${a.at.r}${a.revive ? `+${a.revive.species}@${a.revive.at.c},${a.revive.at.r}` : ''}${a.forestCenter ? `f${a.forestCenter.c},${a.forestCenter.r}` : ''}${a.wish ? `w${a.wish}${a.wishSpecies ?? ''}${a.wishTarget ? `${a.wishTarget.c},${a.wishTarget.r}` : ''}${a.wishPassenger ? `p${a.wishPassenger.c},${a.wishPassenger.r}` : ''}` : ''}`;
+    case 'riddle':
+      return `r${a.choice ?? ''}${a.sacrificeAt ? `x${a.sacrificeAt.c},${a.sacrificeAt.r}` : ''}`;
     case 'skill':
       return `k${a.skill}@${a.at.c},${a.at.r}${a.target ? `>${a.target.c},${a.target.r}` : ''}${a.branch ?? ''}${a.mode ?? ''}${a.dir ?? ''}${a.passenger ? `p${a.passenger.c},${a.passenger.r}` : ''}${a.entry ? `e${a.entry.c},${a.entry.r}` : ''}`;
     case 'burrow':
@@ -291,6 +293,20 @@ function stateKey(state: GameState): string {
   for (const b of state.burrows ?? []) {
     mix((b.side === 'm' ? 21 : 22) * 100000 + (b.a.c * 32 + b.a.r) * 512 + (b.b.c * 32 + b.b.r));
   }
+  for (const l of state.fateLinks ?? []) {
+    mix((posOf.get(l.allyId) ?? -1) * 512 + (posOf.get(l.enemyId) ?? -1));
+  }
+  for (const pl of state.plagues ?? []) {
+    mix((posOf.get(pl.hostId) ?? -1) * 1000 + pl.radius * 10 + pl.turnsLeft);
+  }
+  for (const dsp of state.dispels ?? []) {
+    mix((posOf.get(dsp.legendId) ?? -1) * 4 + (dsp.kind === 'fog' ? 1 : 2));
+  }
+  if (state.pendingRiddle) {
+    mix(state.pendingRiddle.phase === 'answer' ? 9101 : 9102);
+    mixStr(state.pendingRiddle.riddleId);
+  }
+  mix((state.usedRiddleIds ?? []).length);
   for (const w of state.burrowWaiting ?? []) {
     mix(
       (posOf.get(w.pieceId) ?? -1) * 100000 +
@@ -348,6 +364,24 @@ function orderScore(state: GameState, a: Action, at: Map<string, PieceState>): n
       // v0.8.0: Ngưu Lộc — tâm rừng che càng nhiều đồng minh càng được duyệt
       // trước (nhiều tâm rừng cùng giá, thứ tự duyệt quyết định phần lớn).
       let bonus = a.revive ? 200 + (pieceDef(a.revive.species)?.rank ?? 0) * 30 : 0;
+      // v0.12.0: điều ước Djinn — hồi sinh quân cấp cao / tráo quân địch
+      // mạnh ra xa hang nhà được duyệt trước.
+      if (a.wish === 'hoi-sinh' && a.wishSpecies) {
+        bonus += 250 + (pieceDef(a.wishSpecies)?.rank ?? 0) * 45;
+      } else if (a.wish === 'trao-vi-tri' && a.wishTarget && a.wishPassenger) {
+        const ownDen = denCell(state.turn, state.mode);
+        const pa = at.get(posKey(a.wishTarget.c, a.wishTarget.r));
+        const pb = at.get(posKey(a.wishPassenger.c, a.wishPassenger.r));
+        const worth = (p: PieceState | undefined): number =>
+          !p ? 0 : p.kind === 'legend' ? (legendDef(p.slug)?.cost ?? 0) * 6 : (pieceDef(p.slug)?.rank ?? 0) * 22;
+        const nearOwn = (p: PieceState | undefined): number =>
+          p && p.side !== state.turn
+            ? Math.max(0, 8 - (Math.abs(p.c - ownDen.c) + Math.abs(p.r - ownDen.r))) * 14
+            : 0;
+        bonus += 120 + worth(pa) + worth(pb) + nearOwn(pa) + nearOwn(pb);
+      } else if (a.wish === 'tai-nguyen') {
+        bonus += 150;
+      }
       if (a.species === 'nguu-loc' && a.forestCenter) {
         const { c, r } = a.forestCenter;
         for (const p of state.pieces) {
@@ -449,6 +483,48 @@ function orderScore(state: GameState, a: Action, at: Map<string, PieceState>): n
         }
         return 170 - distDen * 7 + span * 5 + allyNear * 3 + occBonus;
       }
+      // v0.12.0: ra câu đố / buộc chỉ yếu–mạnh / gieo bệnh vào cụm địch /
+      // lao xuống sông kéo quân địch cấp cao chết cùng.
+      if (a.skill === 'ra-cau-do') return 350;
+      if (a.skill === 'buoc-chi-do' && a.target && a.passenger) {
+        const ally = at.get(posKey(a.target.c, a.target.r));
+        const enemy = at.get(posKey(a.passenger.c, a.passenger.r));
+        const allyRank = ally ? (pieceDef(ally.slug)?.rank ?? 0) : 0;
+        const enemyRank = enemy ? (pieceDef(enemy.slug)?.rank ?? 0) : 0;
+        return 200 + (enemyRank - allyRank) * 60 + enemyRank * 20;
+      }
+      if (a.skill === 'gieo-benh' && a.target) {
+        const host = at.get(posKey(a.target.c, a.target.r));
+        let cluster = 0;
+        if (host) {
+          for (const p of state.pieces) {
+            if (p.id === host.id) continue;
+            const d = Math.max(Math.abs(p.c - host.c), Math.abs(p.r - host.r));
+            if (d > 2) continue;
+            const worth =
+              p.kind === 'legend'
+                ? (legendDef(p.slug)?.cost ?? 0) * 5
+                : (pieceDef(p.slug)?.rank ?? 0) * 18;
+            cluster += (p.side !== state.turn ? worth : -worth) * (3 - d);
+          }
+        }
+        const hostWorth = host
+          ? host.kind === 'legend'
+            ? (legendDef(host.slug)?.cost ?? 0) * 8
+            : (pieceDef(host.slug)?.rank ?? 0) * 30
+          : 0;
+        return 220 + hostWorth + cluster;
+      }
+      if (a.skill === 'lao-xuong-song') {
+        const link = (state.fateLinks ?? []).find((l) => {
+          const ally = at.get(posKey(a.at.c, a.at.r));
+          return ally !== undefined && l.allyId === ally.id;
+        });
+        const enemy = link
+          ? state.pieces.find((p) => p.id === link.enemyId)
+          : undefined;
+        return 300 + (enemy ? (pieceDef(enemy.slug)?.rank ?? 0) * 60 : 0);
+      }
       return 100;
     }
     case 'burrow': {
@@ -539,8 +615,14 @@ function isBurnSuicidal(state: GameState, a: Action): boolean {
     }
     case 'summon':
       // Thần thú xuất hiện trên ô cháy cũng bị thiêu — trừ Rồng (v0.11.3
-      // miễn nhiễm lửa cháy nền).
-      return a.species !== 'rong' && hitsBurn(a.at.c, a.at.r);
+      // miễn nhiễm lửa cháy nền) và Kỳ Lân/Djinn tức thời (v0.12.0: hiệu
+      // ứng giải/ước vẫn phát huy rồi tan biến).
+      return (
+        a.species !== 'rong' &&
+        a.species !== 'ky-lan' &&
+        a.species !== 'djinn' &&
+        hitsBurn(a.at.c, a.at.r)
+      );
     case 'skill': {
       // v0.9.0: hoán đổi đưa Hồ Ly hoặc quân đồng minh bị đổi chỗ đáp
       // xuống ô cháy là tự sát (Hồ Ly tốn đuôi, đồng minh chết) — tránh.
@@ -603,6 +685,9 @@ function pruneWideActions(
     { pred: (a) => a.type === 'skill' && a.skill === 'dao-hang', cap: 12, count: 0 },
     { pred: (a) => a.type === 'skill' && a.skill === 'dang-nuoc', cap: 12, count: 0 },
     { pred: isQuietTransform, cap: 10, count: 0 },
+    { pred: (a) => a.type === 'summon' && a.wish === 'trao-vi-tri', cap: 16, count: 0 },
+    { pred: (a) => a.type === 'skill' && a.skill === 'buoc-chi-do', cap: 16, count: 0 },
+    { pred: (a) => a.type === 'skill' && a.skill === 'gieo-benh', cap: 12, count: 0 },
   ];
   for (const a of actions) {
     for (const w of wide) if (w.pred(a)) w.count += 1;
@@ -818,6 +903,9 @@ function quiescence(
   plyFromRoot: number,
 ): number {
   if (state.winner) return terminalScore(state);
+  if (state.pendingRiddle) {
+    return riddleNodeValue(state, 0, ctx, plyFromRoot);
+  }
   ctx.nodes += 1;
   if ((ctx.nodes & 127) === 0) checkDeadline(ctx);
   const standPat = ctx.evalFn(state, state.turn);
@@ -879,6 +967,45 @@ function recordCutoff(ctx: SearchCtx, plyFromRoot: number, a: Action, depth: num
   ctx.history.set(key, (ctx.history.get(key) ?? 0) + depth * depth);
 }
 
+
+/**
+ * Nút CÂU ĐỐ Nhân Sư (v0.12.0) trong tìm kiếm: trả lời/chọn quân bị ăn
+ * KHÔNG tốn lượt nên dấu negamax không lật. Người bị đố được mô hình
+ * đáp đúng với xác suất 50% (người chơi thật/máy đối thủ không rõ trình
+ * độ trong cây tìm kiếm); đáp sai thì họ chọn quân hy sinh tốt nhất cho
+ * họ. Điểm trả về theo góc nhìn phe đang tới lượt (người bị đố).
+ */
+function riddleNodeValue(
+  state: GameState,
+  depth: number,
+  ctx: SearchCtx,
+  plyFromRoot: number,
+): number {
+  const pending = state.pendingRiddle!;
+  const childValue = (child: GameState): number => {
+    if (child.winner) {
+      const w = child.winner;
+      if (w.winner === 'draw') return 0;
+      return w.winner === state.turn ? WIN_SCORE - child.ply : -(WIN_SCORE - child.ply);
+    }
+    return depth <= 0
+      ? ctx.evalFn(child, state.turn)
+      : negamax(child, depth, -Infinity, Infinity, ctx, plyFromRoot);
+  };
+  if (pending.phase === 'sacrifice') {
+    let best = -Infinity;
+    for (const a of legalActions(state)) {
+      best = Math.max(best, childValue(applyAction(state, a)));
+    }
+    return best === -Infinity ? ctx.evalFn(state, state.turn) : best;
+  }
+  const correctChoice = Math.max(0, Math.min(2, pending.correctIndex));
+  const wrongChoice = (correctChoice + 1) % 3;
+  const vc = childValue(applyAction(state, { type: 'riddle', choice: correctChoice }));
+  const vw = childValue(applyAction(state, { type: 'riddle', choice: wrongChoice }));
+  return 0.5 * vc + 0.5 * vw;
+}
+
 /** Negamax + alpha-beta + PVS + bảng transposition. Trả điểm cho phe đang tới lượt. */
 function negamax(
   state: GameState,
@@ -889,6 +1016,9 @@ function negamax(
   plyFromRoot: number,
 ): number {
   if (state.winner) return terminalScore(state);
+  if (state.pendingRiddle) {
+    return riddleNodeValue(state, depth, ctx, plyFromRoot);
+  }
   if (depth <= 0) {
     return ctx.qDepth > 0
       ? quiescence(state, alpha, beta, ctx, ctx.qDepth, plyFromRoot)
@@ -1147,6 +1277,44 @@ export function chooseBotTurn(
   const maxDepth = Math.min(opts.depth ?? levelDepth, depthCap ?? Infinity);
   const maxThinkMs = opts.maxThinkMs ?? level.maxThinkMs ?? BOT_MAX_THINK_MS;
   const blunderWindow = opts.blunderWindow ?? level.blunderWindow ?? 0;
+
+  // v0.12.0: bot bị Nhân Sư đố — trả lời đúng theo xác suất mức máy
+  // (Dễ 25% / Vừa 50% / Khó 75% / Cao thủ 90% trong rules.json); đáp
+  // sai thì hy sinh quân yếu nhất hợp lệ. Không tốn lượt của bot.
+  if (state.pendingRiddle && state.pendingRiddle.answerSide === state.turn) {
+    const pending = state.pendingRiddle;
+    if (pending.phase === 'answer') {
+      const accuracy = level.riddleAccuracy ?? 0.5;
+      const correct = Math.max(0, Math.min(2, pending.correctIndex));
+      const choice =
+        rng() < accuracy ? correct : (correct + 1 + Math.floor(rng() * 2)) % 3;
+      return {
+        converts: 0,
+        action: { type: 'riddle', choice },
+        value: 0,
+        depth: 0,
+        nodes: 0,
+      };
+    }
+    const candidates = state.pieces.filter(
+      (p) => p.side === state.turn && !isAbsolutelyProtected(state, p),
+    );
+    if (candidates.length === 0) {
+      return { converts: 0, action: { type: 'riddle' }, value: 0, depth: 0, nodes: 0 };
+    }
+    const worth = (p: PieceState): number =>
+      p.kind === 'legend'
+        ? 1000 + (legendDef(p.slug)?.cost ?? 0) * 40
+        : (pieceDef(p.slug)?.rank ?? 0) * 100;
+    const victim = [...candidates].sort((a, b) => worth(a) - worth(b))[0]!;
+    return {
+      converts: 0,
+      action: { type: 'riddle', sacrificeAt: { c: victim.c, r: victim.r } },
+      value: 0,
+      depth: 0,
+      nodes: 0,
+    };
+  }
 
   const actions = botActions(state);
   if (actions.length === 0) {

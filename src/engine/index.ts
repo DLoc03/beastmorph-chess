@@ -6,3 +6,5 @@ export * from './moves';
 export * from './legends';
 export * from './win';
 export * from './apply';
+export * from './riddles';
+export * from './fog';

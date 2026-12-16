@@ -46,7 +46,7 @@ describe('RoomCore — tạo phòng & ghế', () => {
   it('tạo phòng: ghế Xanh có token ngay, state là thế khai cuộc beastmorph, Xanh đi trước', () => {
     const room = makeRoom();
     expect(room.hostToken).toBe('tok-1');
-    const snap = room.snapshot();
+    const snap = room.snapshotFor('m');
     expect(snap.state.mode).toBe('beastmorph');
     expect(snap.state.turn).toBe('m');
     expect(snap.state.ply).toBe(0);
@@ -60,7 +60,7 @@ describe('RoomCore — tạo phòng & ghế', () => {
     const guest = room.claimSeat('', 'Bạn B');
     expect(guest.side).toBe('o');
     expect(guest.token).toBe('tok-2');
-    expect(room.snapshot().names.o).toBe('Bạn B');
+    expect(room.snapshotFor('m').names.o).toBe('Bạn B');
   });
 
   it('phòng đầy: token rỗng thứ hai bị từ chối; token lạ bị từ chối', () => {
@@ -79,13 +79,13 @@ describe('RoomCore — tạo phòng & ghế', () => {
     const { room } = makeFullRoom();
     room.setConnected('m', true, 100);
     room.setConnected('o', true, 100);
-    expect(room.snapshot().presence).toEqual({ m: true, o: true });
+    expect(room.snapshotFor('m').presence).toEqual({ m: true, o: true });
     room.setConnected('o', false, 5000);
-    const snap = room.snapshot();
+    const snap = room.snapshotFor('m');
     expect(snap.presence.o).toBe(false);
     expect(snap.disconnectedSince.o).toBe(5000);
     room.setConnected('o', true, 9000);
-    expect(room.snapshot().disconnectedSince.o).toBeNull();
+    expect(room.snapshotFor('m').disconnectedSince.o).toBeNull();
   });
 });
 
@@ -113,7 +113,7 @@ describe('RoomCore — nộp hành động', () => {
     room.submitAction('m', first);
     expect(room.state.ply).toBe(1);
     expect(room.state.turn).toBe('o');
-    const snap = room.snapshot();
+    const snap = room.snapshotFor('m');
     expect(snap.lastAction).toEqual(first);
     expect(snap.lastMover).toBe('m');
     expect(snap.seq).toBe(1);
@@ -135,7 +135,7 @@ describe('RoomCore — nộp hành động', () => {
     expect(room.state.spirit.m).toBe(spiritBefore + 1);
     expect(room.state.turn).toBe('m');
     expect(room.state.ply).toBe(0);
-    expect(room.snapshot().lastAction).toEqual({ type: 'convert' });
+    expect(room.snapshotFor('m').lastAction).toEqual({ type: 'convert' });
   });
 
   it("'convert' bị từ chối khi không đủ ⚡ hoặc sai ghế", () => {
@@ -186,7 +186,7 @@ describe('RoomCore — kết thúc ván: resign & claim_timeout', () => {
   it('resign ghi result riêng (winner = đối thủ), state engine KHÔNG bị giả mạo', () => {
     const { room } = makeFullRoom();
     room.resign('o');
-    const snap = room.snapshot();
+    const snap = room.snapshotFor('m');
     expect(snap.result).toEqual({ winner: 'm', reason: 'resign' });
     expect(snap.state.winner).toBeNull();
     // Ván đã kết thúc theo phòng: nộp hành động nữa bị từ chối.
@@ -207,7 +207,7 @@ describe('RoomCore — kết thúc ván: resign & claim_timeout', () => {
     expect(() => room.claimTimeout('m', t0 + DISCONNECT_TIMEOUT_MS)).toThrow(/chưa.*60 giây/i);
     // Quá 60 giây → thắng.
     room.claimTimeout('m', t0 + DISCONNECT_TIMEOUT_MS + 1);
-    expect(room.snapshot().result).toEqual({ winner: 'm', reason: 'timeout' });
+    expect(room.snapshotFor('m').result).toEqual({ winner: 'm', reason: 'timeout' });
   });
 });
 
@@ -222,14 +222,14 @@ describe('RoomCore — rematch', () => {
     const legal = legalActions(room.state);
     room.submitAction('m', legal[0]!);
     room.resign('m'); // Xanh đầu hàng → Đỏ thắng
-    expect(room.snapshot().result).toEqual({ winner: 'o', reason: 'resign' });
+    expect(room.snapshotFor('m').result).toEqual({ winner: 'o', reason: 'resign' });
 
     expect(room.rematch('o')).toBe(false);
-    expect(room.snapshot().rematchOffer).toEqual({ m: false, o: true });
-    expect(room.snapshot().result).not.toBeNull();
+    expect(room.snapshotFor('m').rematchOffer).toEqual({ m: false, o: true });
+    expect(room.snapshotFor('m').result).not.toBeNull();
 
     expect(room.rematch('m')).toBe(true);
-    const snap = room.snapshot();
+    const snap = room.snapshotFor('m');
     expect(snap.result).toBeNull();
     expect(snap.state.ply).toBe(0);
     expect(snap.state.turn).toBe('m');
@@ -252,9 +252,9 @@ describe('RoomCore — serialize/restore (DO storage)', () => {
     const legal = legalActions(room.state);
     room.submitAction('m', legal[0]!);
     room.setConnected('m', true, 42);
-    const before = room.snapshot();
+    const before = room.snapshotFor('m');
     const restored = RoomCore.restore(room.serialize(), seqTokens());
-    expect(restored.snapshot()).toEqual(before);
+    expect(restored.snapshotFor('m')).toEqual(before);
     // Và phòng khôi phục vẫn chơi tiếp được.
     const legal2 = legalActions(restored.state);
     restored.submitAction('o', legal2[0]!);

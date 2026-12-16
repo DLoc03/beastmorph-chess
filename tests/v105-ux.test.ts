@@ -335,7 +335,7 @@ describe('v0.10.5 — sự kiện bị động lớn', () => {
     room.submitAction('m', {
       type: 'skill', at: { c: 4, r: 7 }, skill: 'phun-lua', mode: 'vung-quanh',
     });
-    const snap = room.snapshot();
+    const snap = room.snapshotFor('m');
     expect(snap.passes).toEqual(['o']);
     expect((snap.state.legendEvents ?? []).some((e) => e.kind === 'dragon-fire')).toBe(true);
   });

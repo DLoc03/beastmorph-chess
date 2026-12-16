@@ -276,14 +276,14 @@ describe('v0.10.7 — Thần Thoại chơi online', () => {
     let n = 0;
     const room = RoomCore.create('than-thoai', () => `tok-${++n}`);
     room.claimSeat('', 'Khách');
-    const snap = room.snapshot();
+    const snap = room.snapshotFor('m');
     expect(snap.state.mode).toBe('than-thoai');
     expect(snap.state.pieces).toHaveLength(24);
     expect(snap.state.escalated).toBe(false);
     room.resign('o');
     expect(room.rematch('m')).toBe(false);
     expect(room.rematch('o')).toBe(true);
-    const after = room.snapshot();
+    const after = room.snapshotFor('m');
     expect(after.state.mode).toBe('than-thoai');
     expect(after.state.pieces).toHaveLength(24);
     expect(after.state.ply).toBe(0);

@@ -2,6 +2,46 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.12.0] — 2026-12-16
+
+**Thêm 6 thần thú mới (Nguyen chốt thông số, cân bằng sau trải nghiệm):**
+
+1. **Kỳ Lân** (11🔮): triệu hồi tại tế đàn, giải toàn bộ hiệu ứng bất
+   lợi địch gây lên phe mình (dập ô cháy; gỡ trói/kiệt sức/đóng băng;
+   miễn vùng băng Ma Mút và sương Thần Sương của đúng con địch đó;
+   gỡ rừng tạo/hang/nước dâng/chỉ đỏ/bệnh của địch) rồi tan biến ngay.
+   Không tan băng sông, không gỡ bảo hộ/hào quang địch.
+2. **Nhân Sư** (19🔮, sống 6, đi 1 ô 8 hướng): mỗi lượt chọn di chuyển
+   hoặc ra câu đố dân gian Việt Nam (36 câu, 3 đáp án, không lặp trong
+   ván, 30 giây, hết giờ tính sai, trả lời không tốn lượt). Đúng: Nhân
+   Sư tan biến. Sai: người bị đố tự chọn 1 quân của mình (trừ bảo vệ
+   tuyệt đối) cho nó ăn thịt. Máy đáp đúng theo mức Dễ 25% / Vừa 50% /
+   Khó 75% / Cao thủ 90%; online đối thủ thật trả lời qua máy chủ, đáp
+   án đúng không gửi xuống máy người trả lời.
+3. **Thần Đèn Djinn** (21🔮): ban đúng 1 điều ước rồi tan biến — hồi
+   sinh quân thường đã mất (không bảo hộ, không chọn vị trí, tự đặt
+   gần hang nhà), đầy 12⚡ +8🔮, hoặc tráo vị trí 2 quân bất kỳ cùng
+   môi trường đất/nước (không quân trong hang/bảo vệ tuyệt đối).
+4. **Thần Sương** (22🔮, sống 4, trượt 2 ô 8 hướng): đối thủ chỉ thấy
+   quân của mình, nước đi/nhật ký bị che, mù tuyệt đối kẻ tấn công;
+   chỉ Kỳ Lân giải sương. Online máy chủ lọc snapshot theo ghế nên
+   vị trí quân chủ sương không rò xuống máy đối thủ; máy bị sương nghĩ
+   trên bản đã lọc.
+5. **Nguyệt Lão** (17🔮, sống 6, đi 1 ô): buộc chỉ đỏ 1 quân thường nhà
+   + 1 quân thường địch (tối đa 1 cặp đang hoạt động), thông báo rõ cả
+   hai; một quân chết thì quân còn lại chết theo; quân nhà bị buộc kề
+   nước được lao xuống sông tự sát (Chuột không tự sát bằng nước).
+6. **Pesta** (18🔮, sống 6, trượt 2 ô): gieo bệnh lên quân địch, vùng
+   nhiễm vuông tâm vật chủ lan bán kính +1 mỗi lượt của chủ Pesta
+   (tối đa 2), quân trong vùng chết cả hai phe, vật chủ chết sau 3
+   lượt của chủ Pesta; quân nhiễm cấp hiệu dụng 0 (huy hiệu trên
+   quân), hết bệnh/Pesta rời bàn thì hồi cấp; hiển thị vùng nhiễm +
+   đếm ngược.
+7. Bảo vệ tuyệt đối **có từ trước** thì miễn nhiễm bệnh Pesta và miễn
+   gắn chỉ đỏ; bảo hộ đến **sau** không gỡ được bệnh/dây đã dính.
+8. Bot định giá + dùng được cả 6 loài; cẩm nang/drawer/chỉ dẫn từng
+   bước/thông báo hai phía đầy đủ. Thương Long vẫn tạm ngưng.
+
 ## [0.11.4] — 2026-12-16
 
 **Thương Long tạm ngưng khỏi danh sách thần thú (Nguyen chỉ đạo):**

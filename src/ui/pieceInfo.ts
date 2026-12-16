@@ -86,6 +86,39 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
     'LUẬT CHUI HANG: quân thường và quân biến hình (kể cả đang kiệt sức) đi vào một miệng hang thì ĐỨNG CHỜ tại miệng đó, lượt kết thúc và quân chờ BỊ ĂN ĐƯỢC như thường. Lượt sau của chủ quân, quân chờ ĐƯỢC CHỌN chui sang miệng kia (hết lượt quân đó) hoặc đi bình thường từ miệng vào. Hai chiều đối xứng — miệng đích cũng là miệng vào cho chiều ngược. CẢ HAI PHE đều chui được, địch chui nhờ được — đường hầm là hạ tầng hai lưỡi! Thần thú không chui lọt — kể cả chính Địa Long qua hang của mình (v0.11.0); chỉ quân thường/biến hình hai phe.',
     'CHẶN MIỆNG ĐÍCH: quân địch đứng tại miệng đích cấp hiệu dụng CAO HƠN quân chờ thì không chui qua được; bằng hoặc thấp hơn thì chui sang và ĂN luôn quân chặn (so cấp hiệu dụng tại ô đích, rừng +1 tính; quân chờ vào hang bằng biến hình dùng cấp gốc của loài). Thần thú đứng chặn, quân địch được bảo vệ tuyệt đối chặn, hoặc quân đồng minh đứng miệng đích đều không chui qua được.',
   ],
+  // v0.12.0: 6 thần thú mới (Nguyen chốt thông số, cân bằng sau trải nghiệm).
+  'ky-lan': [
+    'Giá 11🔮 — triệu hồi tại tế đàn nhà, GIẢI TOÀN BỘ hiệu ứng bất lợi địch gây lên phe mình rồi TAN BIẾN NGAY, không ở lại bàn.',
+    'Phạm vi giải: dập mọi ô cháy; gỡ trói/kiệt sức/đóng băng quân nhà; miễn vùng băng của Ma Mút địch và SƯƠNG của Thần Sương địch (theo đúng con đó tới khi nó rời bàn); gỡ rừng tạo, làm sập hang và rút nước dâng của địch; gỡ chỉ đỏ địch buộc quân nhà; chữa bệnh địch gieo.',
+    'Không xóa thân thần thú địch, không gỡ bảo hộ Phượng/hào quang Rùa của địch, không hồi quân đã chết, không tan băng hai nhánh sông (băng sông là cầu dùng chung).',
+  ],
+  'nhan-su': [
+    'Giá 19🔮, sống 6 lượt, đi 1 ô mọi hướng (8 hướng), đáp đất, ăn như thần thú thường.',
+    'RA CÂU ĐỐ (kỹ năng, tốn lượt): đố đối thủ một câu đố dân gian Việt Nam với 3 đáp án, không lặp câu trong ván. Đối thủ trả lời trong 30 giây, hết giờ tính sai; trả lời không tốn lượt của họ.',
+    'Đáp ĐÚNG: đối thủ không mất gì, Nhân Sư tan biến ngay. Đáp SAI: đối thủ tự chọn 1 quân của mình (quân thường hoặc thần thú, trừ bảo vệ tuyệt đối) cho Nhân Sư ăn thịt. Nhân Sư lặp lại câu đố ở các lượt sau tới khi đối thủ đáp đúng hoặc nó hết hạn.',
+    'Đấu máy: máy đáp đúng theo mức (Dễ ~25%, Vừa ~50%, Khó ~75%, Cao thủ ~90%); máy gọi Nhân Sư thì người chơi trả lời thật trên màn hình.',
+  ],
+  djinn: [
+    'Giá 21🔮 — xuất hiện tại tế đàn nhà, ban ĐÚNG 1 điều ước rồi TAN BIẾN NGAY.',
+    'Ước HỒI SINH: chọn loài quân thường đã mất; quân trở lại KHÔNG bảo hộ và KHÔNG được chọn vị trí — tự đặt ở ô đất trống gần hang nhà nhất (tránh hang/sông/nước dâng/ô cháy).',
+    'Ước TÀI NGUYÊN: đầy 12⚡ và +8🔮.',
+    'Ước TRÁO VỊ TRÍ: tráo vị trí 2 quân bất kỳ trên bàn (thường/thần thú, cả hai phe) cùng môi trường đất/nước; không tráo quân trong hang, không tráo quân bảo vệ tuyệt đối; đáp ô cháy xét như thường.',
+  ],
+  'than-suong': [
+    'Giá 22🔮, sống 4 lượt, trượt tối đa 2 ô 8 hướng (bị quân chặn), đáp đất, ăn như thần thú thường.',
+    'SƯƠNG MÙ: khi còn trên bàn, đối thủ CHỈ THẤY QUÂN CỦA MÌNH — quân của chủ sương, nước đi và nhật ký phía đối thủ bị che; chủ sương thấy toàn bàn. Mù tuyệt đối kẻ tấn công: quân bị ăn chỉ biến mất khỏi màn hình chủ nó.',
+    'CHỈ Kỳ Lân giải được sương (miễn sương cho phe gọi tới khi con Thần Sương đó rời bàn), ngoài hết hạn/bị hạ. Online máy chủ lọc snapshot nên vị trí quân chủ sương không xuống máy đối thủ.',
+  ],
+  'nguyet-lao': [
+    'Giá 17🔮, sống 6 lượt, đi 1 ô mọi hướng (8 hướng), đáp đất, ăn như thần thú thường.',
+    'BUỘC CHỈ ĐỎ (kỹ năng, tốn lượt): nối 1 quân thường nhà + 1 quân thường địch chưa bị buộc, tối đa 1 cặp đang hoạt động (buộc lại được sau khi cặp đứt), thông báo rõ cả hai quân cho hai người chơi. Quân đang được BẢO VỆ TUYỆT ĐỐI TỪ TRƯỚC thì miễn gắn dây.',
+    'Một trong hai quân bị buộc chết vì bất kỳ lý do gì thì quân còn lại chết theo — bảo hộ đến SAU khi gắn dây không gỡ được dây. Quân nhà bị buộc kề ô nước được LAO XUỐNG SÔNG TỰ SÁT kéo quân địch chết cùng (Chuột biết bơi không tự sát bằng nước được). Chỉ vẫn tồn tại cả khi Nguyệt Lão rời bàn.',
+  ],
+  pesta: [
+    'Giá 18🔮, sống 6 lượt, trượt tối đa 2 ô 8 hướng (bị quân chặn), đáp đất, ăn như thần thú thường.',
+    'GIEO BỆNH (kỹ năng, tốn lượt): chọn 1 quân địch (thường/thần thú) không bảo vệ tuyệt đối, không trong hang, chưa là vật chủ. Vùng nhiễm là BUFF NGƯỢC của rừng Ngưu Lộc — vùng vuông tâm vật chủ, di chuyển theo vật chủ, bán kính 0 lúc gieo, mỗi lượt của chủ Pesta sau lượt gieo bán kính +1 (tối đa 2).',
+    'Quân trong vùng nhiễm chết ngay CẢ HAI PHE, trừ chính Pesta, vật chủ (tới khi đếm về 0) và quân được BẢO VỆ TUYỆT ĐỐI TỪ TRƯỚC khi nhiễm. Vật chủ chết sau 3 lượt của chủ Pesta — bảo hộ Rùa/Phượng đến SAU không cứu được quân đã nhiễm. Quân nhiễm cấp hiệu dụng 0 trong lúc nhiễm (huy hiệu cấp 0 trên quân). Vật chủ chết sớm, Kỳ Lân chữa hoặc Pesta rời bàn thì bệnh tan và quân nhiễm hồi cấp.',
+  ],
 };
 
 /** Tên ngắn của từng hình dạng biến hình (tên đầy đủ + mốc ⚡ lấy từ rules.json). */
@@ -155,6 +188,7 @@ export const LEGEND_NOTES: string[] = [
   'Thần thú ăn quân thường bất kể cấp, và ăn lẫn nhau bằng cách đáp lên ô đối thủ. Hệ của thần thú chỉ là nhãn hiển thị — sức mạnh nằm ở năng lực riêng của từng loài.',
   'Thần thú không vào hang; bước vào bẫy của địch thì bị trói 1 lượt (không đi, không dùng kỹ năng). Lượt tồn tại chỉ trừ vào cuối mỗi lượt của chủ, không trừ khi ăn.',
   'Ngoại lệ ăn quân: Chim Lạc Việt không ăn được quân nào (chỉ bay đáp ô trống); Ngưu Lộc không di chuyển nên cũng không ăn quân.',
+  'Bảo vệ tuyệt đối có TỪ TRƯỚC thì miễn nhiễm bệnh Pesta và miễn gắn chỉ đỏ Nguyệt Lão; bảo hộ đến SAU không gỡ được bệnh/dây đã dính (v0.12.0).',
   'Miệng hang của Địa Long là hạ tầng dùng chung hai chiều: quân thường/biến hình cả hai phe đều chui được (địch chui nhờ), nhưng thần thú thì không — kể cả chính Địa Long. Quân vào miệng hang phải chờ một lượt và bị ăn được khi chờ, nên hãy canh miệng hang phía nhà mình và chặn miệng đích bằng quân cấp cao hơn!',
 ];
 

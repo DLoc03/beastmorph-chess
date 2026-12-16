@@ -12,6 +12,8 @@
 import {
   applyAction,
   createInitialState,
+  filterStateForViewer,
+  fogOwnerAgainst,
   legalActions,
   otherSide,
   type Action,
@@ -271,15 +273,21 @@ export class RoomCore {
     return false;
   }
 
-  /** Snapshot đầy đủ để phát cho cả hai người chơi. */
-  snapshot(): StateMessage {
+  /**
+   * Snapshot RIÊNG cho ghế `side` (v0.12.0): server lọc sương Thần Sương
+   * phía máy chủ — quân/nước đi/sự kiện của chủ sương không bao giờ
+   * xuống client đối thủ; đáp án câu đố Nhân Sư cũng bị che. lastAction
+   * của chủ sương bị bỏ (null) với người bị sương.
+   */
+  snapshotFor(side: Side): StateMessage {
     const d = this.data;
+    const fogOwner = fogOwnerAgainst(d.state, side);
     return {
       type: 'state',
       seq: d.seq,
       actionSeq: d.actionSeq,
-      state: d.state,
-      lastAction: d.lastAction,
+      state: filterStateForViewer(d.state, side),
+      lastAction: fogOwner && d.lastMover === fogOwner ? null : d.lastAction,
       lastMover: d.lastMover,
       passes: [...d.lastPasses],
       presence: { m: d.seats.m.connected, o: d.seats.o.connected },

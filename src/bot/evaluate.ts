@@ -45,6 +45,7 @@ import {
   isAncientLegend,
   isFullMode,
   isLegendDisabled,
+  isPlagueInfected,
   legendDef,
   maxLegendsOnBoard,
   otherSide,
@@ -84,6 +85,14 @@ const LEGEND_VALUE: Record<string, { base: number; perTurn: number }> = {
   // Thân ≈ 1324 + vùng nuốt chửng, nhưng kỳ vọng Hỗn Mang âm (mặt úp Sinh tử
   // 1/12 mỗi lần phân giải) kéo giá trị thật xuống ~1080 — vẫn trên Voi.
   'de-giang': { base: 1040, perTurn: 52 },
+  // v0.12.0: Kỳ Lân/Djinn tức thời (sống 1, tan ngay) — base là giá trị
+  // điều ước/giải hiệu ứng kỳ vọng; Nhân Sư + quyền ra câu đố chấm riêng.
+  'ky-lan': { base: 520, perTurn: 0 },
+  'nhan-su': { base: 560, perTurn: 38 },
+  djinn: { base: 980, perTurn: 0 },
+  'than-suong': { base: 700, perTurn: 55 },
+  'nguyet-lao': { base: 540, perTurn: 36 },
+  pesta: { base: 580, perTurn: 40 },
 };
 
 /** Giá trị quyền chọn kỹ năng MỘT LẦN chưa dùng (dùng rồi thì hệ quả tự chấm). */
@@ -94,6 +103,8 @@ const SKILL_OPTION = {
   tail: 48, // mỗi đuôi thế mạng còn lại của Hồ Ly
   swallowAura: 80, // vùng nuốt chửng kề Đế Giang (địch không dám áp sát)
   chaosExpectationTypical: -260, // kỳ vọng Hỗn Mang điển hình (âm) trong giá tươi Đế Giang
+  riddle: 120, // quyền ra câu đố Nhân Sư (kỳ vọng đối thủ đáp sai ~50%)
+  fog: 180, // sương mù Thần Sương còn che được đối thủ
 };
 
 /**
@@ -141,6 +152,10 @@ const ADJACENT_CAPTURERS = new Set([
   'ho-ly',
   'dia-long',
   'de-giang',
+  'nhan-su',
+  'than-suong',
+  'nguyet-lao',
+  'pesta',
 ]);
 
 /** Giá trị "tươi" của một loài thần thú (đủ lượt sống + kỹ năng một lần chưa dùng). */
@@ -155,7 +170,8 @@ function freshLegendValue(slug: string): number {
   else if (slug === 'ho-ly') total += SKILL_OPTION.tail * 3;
   else if (slug === 'de-giang') {
     total += SKILL_OPTION.swallowAura + SKILL_OPTION.chaosExpectationTypical;
-  }
+  } else if (slug === 'nhan-su') total += SKILL_OPTION.riddle;
+  else if (slug === 'than-suong') total += SKILL_OPTION.fog;
   return total;
 }
 
@@ -384,8 +400,16 @@ function isFrozen(ctx: EvalCtx, p: PieceState, protectedNow: boolean): boolean {
   ) {
     return false;
   }
+  const dispelled = new Set(
+    (ctx.state.dispels ?? [])
+      .filter((d) => d.side === p.side && d.kind === 'freeze')
+      .map((d) => d.legendId),
+  );
   return ctx.mammothList.some(
-    (m) => m.id !== p.id && chebyshev(m, p) <= (m.freezeRadius ?? 1),
+    (m) =>
+      m.id !== p.id &&
+      !dispelled.has(m.id) &&
+      chebyshev(m, p) <= (m.freezeRadius ?? 1),
   );
 }
 
@@ -552,6 +576,26 @@ function legendBoardValue(ctx: EvalCtx, p: PieceState, protectedNow: boolean): n
       total += Math.max(-380, Math.min(380, ev));
       break;
     }
+    case 'nhan-su':
+      total += SKILL_OPTION.riddle * (0.4 + 0.6 * Math.min(1, lifetime / 4));
+      break;
+    case 'than-suong': {
+      const dispelled = (ctx.state.dispels ?? []).some(
+        (d) => d.kind === 'fog' && d.legendId === p.id && d.side !== p.side,
+      );
+      if (!dispelled) total += SKILL_OPTION.fog;
+      break;
+    }
+    case 'nguyet-lao':
+      if (!(ctx.state.fateLinks ?? []).some((l) => l.legendId === p.id)) {
+        total += 60;
+      }
+      break;
+    case 'pesta':
+      if (!(ctx.state.plagues ?? []).some((pl) => pl.legendId === p.id)) {
+        total += 50;
+      }
+      break;
     default:
       break;
   }
@@ -696,7 +740,10 @@ export function evaluate(state: GameState, side: Side): number {
       score += sign * v;
       continue;
     }
-    const rank = pieceDef(p.slug)?.rank ?? 0;
+    // v0.12.0: quân nhiễm bệnh Pesta cấp hiệu dụng 0.
+    const rank = isPlagueInfected(state, p)
+      ? 0
+      : (pieceDef(p.slug)?.rank ?? 0);
     const idx = p.r * cols + p.c;
     const trapOwner = ctx.grid.trapOwner[idx];
     const onEnemyTrap = trapOwner !== null && trapOwner !== p.side;
@@ -788,6 +835,30 @@ export function evaluate(state: GameState, side: Side): number {
     }
     for (const burn of state.burning ?? []) {
       score += (burn.owner === side ? 1 : -1) * 6;
+    }
+    // v0.12.0: chỉ đỏ (buộc quân yếu nhà với quân mạnh địch càng lợi),
+    // bệnh Pesta (vật chủ càng giá trị/bán kính càng rộng càng lợi cho
+    // chủ bệnh), câu đố đang chờ (kỳ vọng đáp sai cho phe ra đố).
+    for (const link of state.fateLinks ?? []) {
+      const ally = state.pieces.find((p) => p.id === link.allyId);
+      const enemy = state.pieces.find((p) => p.id === link.enemyId);
+      if (!ally || !enemy) continue;
+      const allyRank = pieceDef(ally.slug)?.rank ?? 0;
+      const enemyRank = pieceDef(enemy.slug)?.rank ?? 0;
+      score +=
+        (link.side === side ? 1 : -1) * (90 + (enemyRank - allyRank) * 55);
+    }
+    for (const plague of state.plagues ?? []) {
+      const host = state.pieces.find((p) => p.id === plague.hostId);
+      if (!host) continue;
+      const hostValue =
+        host.kind === 'legend' ? 260 : (pieceDef(host.slug)?.rank ?? 0) * 45;
+      score +=
+        (plague.side === side ? 1 : -1) *
+        (hostValue + plague.radius * 35 + Math.max(0, 3 - plague.turnsLeft) * 20);
+    }
+    if (state.pendingRiddle) {
+      score += (state.pendingRiddle.askerSide === side ? 1 : -1) * 70;
     }
   }
   return score;

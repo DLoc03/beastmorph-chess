@@ -372,7 +372,7 @@ describe('v0.10.2 — online giữ sự kiện qua chuỗi pass tự động', (
     );
     const room = RoomCore.restore(data, () => `tok-${++n}`);
     room.submitAction('m', { type: 'skill', at: { c: 4, r: 7 }, skill: 'hon-mang' });
-    const snap = room.snapshot();
+    const snap = room.snapshotFor('m');
     expect(snap.passes).toEqual(['o']);
     expect(snap.state.turn).toBe('m');
     expect(snap.state.chaosEvents.some((e) => e.kind === 'flip')).toBe(true);

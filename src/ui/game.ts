@@ -26,10 +26,15 @@ import {
   createdForestCells,
   createInitialState,
   deGiangGatePiece,
+  djinnReviveCell,
+  filterStateForViewer,
+  fogOwnerAgainst,
   forestCenterCells,
   hasNguuLocBonus,
   isAbsolutelyProtected,
   isAuraFrozen,
+  isFogged,
+  isPlagueInfected,
   mammothAlive,
   floodSegmentCells,
   isFullMode,
@@ -53,6 +58,7 @@ import {
   type MoveAction,
   type PieceState,
   type Pos,
+  type RiddleAction,
   type Side,
   type SkillAction,
   type SummonAction,
@@ -171,6 +177,10 @@ const SKILL_LABELS: Record<string, string> = {
   'hoan-doi': 'Hoán đổi vị trí',
   'dao-hang': 'Đào hang',
   'hon-mang': 'Hỗn Mang tự phân giải',
+  'ra-cau-do': 'Ra câu đố',
+  'buoc-chi-do': 'Buộc chỉ đỏ',
+  'gieo-benh': 'Gieo bệnh',
+  'lao-xuong-song': 'Lao xuống sông tự sát',
 };
 
 const BRANCH_LABEL: Record<string, string> = { L: 'Trái', R: 'Phải' };
@@ -831,6 +841,12 @@ export function createGame(view: BoardView): GameController {
    * (chưa chọn chế độ thì chỉ hiện nút "Phun lửa"); null = chưa mở lựa chọn.
    */
   let fireChoice: Pos | null = null;
+  /** v0.12.0: tế đàn đã chọn cho Djinn, đang chờ chọn điều ước. */
+  let djinnSpawn: Pos | null = null;
+  /** v0.12.0: đồng hồ đếm ngược trả lời câu đố Nhân Sư (30 giây). */
+  let riddleTimer: ReturnType<typeof setInterval> | null = null;
+  let riddleShownKey: string | null = null;
+  let riddleDeadline = 0;
   /**
    * v0.6.2: nút chọn lửa đang được XEM TRƯỚC (hover/focus) — dùng làm khóa
    * để sự kiện rời chuột/mất focus của nút CŨ không xóa nhầm preview của
@@ -913,6 +929,41 @@ export function createGame(view: BoardView): GameController {
   let endOnlineSoundKey: string | null = null;
 
   const posKey = (c: number, r: number): string => `${c},${r}`;
+
+  // v0.12.0 — SƯƠNG Thần Sương: người xem hiện tại (online: ghế mình;
+  // vs Máy: người Xanh; 2 người cùng máy: phe tới lượt). displayState là
+  // bản đã lọc sương để VẼ; state đầy đủ vẫn là nguồn luật offline.
+  function viewerSide(): Side {
+    if (online && mySide) return mySide;
+    if (opponent === 'bot') return 'm';
+    return state.turn;
+  }
+  function fogOwnerForViewer(): Side | null {
+    return fogOwnerAgainst(state, viewerSide());
+  }
+  function displayState(): GameState {
+    const viewer = viewerSide();
+    return isFogged(state, viewer) ? filterStateForViewer(state, viewer) : state;
+  }
+  function syncFogBanner(): void {
+    const el = $('fogBanner');
+    if (!el) return;
+    const owner = fogOwnerForViewer();
+    el.hidden = !owner;
+    if (owner) {
+      el.textContent =
+        `SƯƠNG MÙ của ${SIDE_LABEL[owner]} — bạn chỉ thấy quân của mình. ` +
+        'Chỉ Kỳ Lân giải được sương (ngoài hết hạn/bị hạ).';
+    }
+  }
+
+  /** Nhật ký hành động của chủ sương bị che thành dòng chung chung. */
+  function actorLogText(before: GameState, actor: Side, text: string): string {
+    const foe = actor === 'm' ? 'o' : 'm';
+    return fogOwnerAgainst(before, foe) === actor
+      ? `${SIDE_LABEL[actor]} hành động trong sương mù`
+      : text;
+  }
 
   function rankSum(side: Side): number {
     return state.pieces
@@ -1119,6 +1170,15 @@ export function createGame(view: BoardView): GameController {
       legendTitle.textContent = `THẦN THÚ — LƯỢT ${SIDE_LABEL[side].toUpperCase()}`;
     }
     legendSlots.innerHTML = '';
+    // v0.12.0: người xem đang bị sương và chưa tới lượt mình — thanh thần
+    // thú của chủ sương bị che để không lộ loài đã dùng/còn lại.
+    if (fogOwnerForViewer() && side !== viewerSide()) {
+      const fog = document.createElement('div');
+      fog.className = 'lgslot lack';
+      fog.textContent = 'Sương mù che phủ — không thấy thần thú của đối thủ';
+      legendSlots.appendChild(fog);
+      return;
+    }
     // v0.7.0: giới hạn thần thú trên bàn theo thời điểm (Thần Thoại: 1 trước
     // điểm chuyển, 2 sau; hai chế độ còn lại luôn 1 — đọc từ engine/config).
     const sideLegendCount = state.pieces.filter(
@@ -1273,6 +1333,7 @@ export function createGame(view: BoardView): GameController {
 
   function cancelSummonFlow(): void {
     summonFlow = null;
+    djinnSpawn = null;
     targetingGuide = null;
     clearForestPreviewListeners();
     if (summonbar) summonbar.hidden = true;
@@ -1631,6 +1692,43 @@ export function createGame(view: BoardView): GameController {
             : 'Bạn chọn cả miệng vào lẫn miệng đích ở bất kỳ ô đất nào trừ bẫy, hang chính, sông và ô Địa Long đang đứng; Địa Long không tự chui qua hang của mình. Hoặc bấm ô đất sáng để nó đi tối đa 3 ô xuyên quân/bắt quân. Nó không băng sông.',
         };
       }
+      case 'nhan-su':
+        return {
+          step: 1,
+          total: 1,
+          title: 'Bấm Ra câu đố để đố đối thủ, hoặc bấm ô sáng để di chuyển 1 ô',
+          detail:
+            'Câu đố dân gian 3 đáp án, đối thủ trả lời trong 30 giây (không tốn lượt của họ). Đúng: Nhân Sư tan biến. Sai: đối thủ tự chọn 1 quân của mình cho Nhân Sư ăn thịt.',
+        };
+      case 'than-suong':
+        return {
+          step: 1,
+          total: 1,
+          title: 'Sương mù đang che quân của bạn khỏi đối thủ — bấm ô sáng để trượt tối đa 2 ô',
+          detail:
+            'Đối thủ chỉ thấy quân của họ tới khi Thần Sương rời bàn hoặc bị Kỳ Lân giải sương. Bạn thấy toàn bàn.',
+        };
+      case 'nguyet-lao': {
+        const linked = (state.fateLinks ?? []).some((l) => l.legendId === p.id);
+        return {
+          step: 1,
+          total: linked ? 1 : 3,
+          title: linked
+            ? 'Chỉ đỏ đang hoạt động — bấm ô sáng để di chuyển 1 ô'
+            : 'Bấm Buộc chỉ đỏ để nối 1 quân nhà với 1 quân địch',
+          detail: linked
+            ? 'Một trong hai quân bị buộc chết thì quân còn lại chết theo, kể cả bảo hộ đến sau. Quân nhà bị buộc kề nước được lao xuống sông tự sát.'
+            : 'Sau đó chọn quân nhà rồi quân địch (quân thường chưa bị buộc, không bảo vệ tuyệt đối từ trước). Tối đa 1 cặp đang hoạt động.',
+        };
+      }
+      case 'pesta':
+        return {
+          step: 1,
+          total: 2,
+          title: 'Bấm Gieo bệnh để chọn vật chủ địch, hoặc bấm ô sáng để trượt tối đa 2 ô',
+          detail:
+            'Vùng nhiễm lan bán kính +1 mỗi lượt của bạn (tối đa 2), quân trong vùng chết cả hai phe trừ bảo vệ tuyệt đối từ trước; vật chủ chết sau 3 lượt của bạn.',
+        };
       case 'de-giang':
         return {
           step: 1,
@@ -1878,6 +1976,24 @@ export function createGame(view: BoardView): GameController {
           b.textContent = label;
           b.addEventListener('click', () => void doSkill(list[0]!));
           skillbar.appendChild(b);
+        } else if (skill === 'ra-cau-do') {
+          const b = document.createElement('button');
+          b.dataset.skill = skill;
+          b.textContent = `${label} (đối thủ trả lời trong 30 giây)`;
+          b.addEventListener('click', () => void doSkill(list[0]!));
+          skillbar.appendChild(b);
+        } else if (skill === 'buoc-chi-do') {
+          const b = document.createElement('button');
+          b.dataset.skill = skill;
+          b.textContent = `${label} (chọn quân nhà rồi quân địch)`;
+          b.addEventListener('click', () => startFateTargeting(p));
+          skillbar.appendChild(b);
+        } else if (skill === 'gieo-benh') {
+          const b = document.createElement('button');
+          b.dataset.skill = skill;
+          b.textContent = `${label} (${list.length} vật chủ địch)`;
+          b.addEventListener('click', () => startPlagueTargeting(p));
+          skillbar.appendChild(b);
         } else if (skill === 'dao-hang') {
           // v0.11.0: Địa Long — bấm nút mở luồng chọn miệng vào rồi
           // miệng đích (cả hai tự chọn; đào mới thì cặp cũ sập).
@@ -1966,6 +2082,42 @@ export function createGame(view: BoardView): GameController {
       b.addEventListener('click', () => void doSacrifice());
       skillbar.appendChild(b);
     }
+    // v0.12.0: quân nhà bị buộc chỉ đỏ kề nước — nút lao xuống sông tự sát.
+    const suicideActs = legalActions(state).filter(
+      (a): a is SkillAction =>
+        a.type === 'skill' &&
+        a.skill === 'lao-xuong-song' &&
+        a.at.c === p.c &&
+        a.at.r === p.r,
+    );
+    if (suicideActs.length > 0) {
+      const link = (state.fateLinks ?? []).find((l) => l.allyId === p.id);
+      const enemy = link
+        ? state.pieces.find((q) => q.id === link.enemyId)
+        : undefined;
+      appendStepGuide(skillbar, {
+        step: 1,
+        total: 1,
+        title: `Quân này bị buộc chỉ đỏ với ${enemy ? pieceName(enemy.slug) : 'quân địch'} — lao xuống sông tự sát?`,
+        detail:
+          'Bấm nút để chọn ô nước kề: quân này chết đuối và kéo quân địch bị buộc chết theo (bảo hộ đến sau không gỡ được dây). Hoặc bấm ô sáng để đi như thường.',
+      });
+      const b = document.createElement('button');
+      b.dataset.skill = 'lao-xuong-song';
+      b.textContent = 'Lao xuống sông tự sát (kéo địch chết cùng)';
+      b.addEventListener('click', () => {
+        targetingGuide = {
+          step: 1,
+          total: 1,
+          title: 'Chọn ô nước kề để lao xuống tự sát',
+          detail: 'Bấm ô nước sáng vàng: quân này chết đuối, quân địch bị buộc chết theo.',
+        };
+        startCellTargeting(suicideActs);
+      });
+      skillbar.appendChild(b);
+      show();
+      return;
+    }
     if (waitGuide || sac) {
       show();
       return;
@@ -1983,6 +2135,7 @@ export function createGame(view: BoardView): GameController {
     renderSkillbar();
     renderTfHints();
     renderLegendTracker();
+    renderRiddle();
   }
 
   /**
@@ -2007,7 +2160,7 @@ export function createGame(view: BoardView): GameController {
     // thì không có hình nào dùng được ngay → hiện dòng chờ. OFFLINE giữ
     // nguyên hành vi cũ: tính theo phe đang tới lượt.
     const hintSide: Side =
-      online && mySide ? mySide : state.turn;
+      online && mySide ? mySide : fogOwnerForViewer() ? viewerSide() : state.turn;
     if (tfHintSide) tfHintSide.textContent = SIDE_LABEL[hintSide].toUpperCase();
     const energy = state.energy[hintSide];
     const notMyTurn = online !== null && mySide !== null && state.turn !== mySide;
@@ -2083,7 +2236,7 @@ export function createGame(view: BoardView): GameController {
     if (!trackerEl || !trackerList) return;
     // D (v0.5): ONLINE — panel chỉ hiện thần thú CỦA NGƯỜI XEM (mySide);
     // OFFLINE giữ nguyên: hiện cả hai phe như v0.3.
-    const legends = state.pieces.filter(
+    const legends = displayState().pieces.filter(
       (p) =>
         p.kind === 'legend' && (!online || !mySide || p.side === mySide),
     );
@@ -2224,6 +2377,8 @@ export function createGame(view: BoardView): GameController {
 
   function syncBoard(): void {
     syncIceAge();
+    syncFogBanner();
+    const ds = displayState();
     // v0.10.7: hồ sơ bàn luôn khớp mode của state — snapshot online Thần
     // Thoại (11×13) tự đổi bàn, rematch/reconnect giữ đúng mode phòng.
     view.setBoardMode(state.mode);
@@ -2241,7 +2396,7 @@ export function createGame(view: BoardView): GameController {
       showEscalationBanner();
     }
     view.syncPieces(
-      state.pieces.map((p) => {
+      ds.pieces.map((p) => {
         // v0.5.1 (E3): figure hiện hình quân đích trong đúng khoảng quân
         // còn kiệt sức sau nước biến hình; ngoài khoảng đó thì dọn bản đồ
         // (tự lành khi hoàn tác / quân bị ăn) và hiện hình thú.
@@ -2283,6 +2438,13 @@ export function createGame(view: BoardView): GameController {
           form,
           // v0.9.0: huy hiệu đuôi thế mạng trên token Hồ Ly.
           tailsLeft: p.slug === 'ho-ly' ? (p.tailsLeft ?? 3) : undefined,
+          fateLinked: (state.fateLinks ?? []).some(
+            (l) => l.allyId === p.id || l.enemyId === p.id,
+          ),
+          plagueHostTurns: (state.plagues ?? []).find(
+            (pl) => pl.hostId === p.id,
+          )?.turnsLeft,
+          plagueInfected: isPlagueInfected(state, p),
         };
       }),
     );
@@ -2295,7 +2457,7 @@ export function createGame(view: BoardView): GameController {
     // v0.8.0: biên bàn theo hồ sơ của chế độ đang chơi (Thần Thoại 11×13) —
     // trước đây còn dùng rules.board 9×11 nên hào quang bị cắt ở Thần Thoại.
     const prof = boardProfile(state.mode);
-    for (const t of state.pieces) {
+    for (const t of ds.pieces) {
       if (t.kind !== 'legend' || t.slug !== 'rua-co-dai') continue;
       for (let dc = -2; dc <= 2; dc++) {
         for (let dr = -2; dr <= 2; dr++) {
@@ -2333,31 +2495,46 @@ export function createGame(view: BoardView): GameController {
         b: b.b,
       })),
       // v0.10.9: nhãn CHỜ CHUI tại miệng vào đang có quân đứng chờ.
-      burrowWaiting: (state.burrowWaiting ?? []).flatMap((w) => {
-        const piece = state.pieces.find((p) => p.id === w.pieceId);
+      burrowWaiting: (ds.burrowWaiting ?? []).flatMap((w) => {
+        const piece = ds.pieces.find((p) => p.id === w.pieceId);
         return piece ? [{ c: w.entry.c, r: w.entry.r, side: piece.side }] : [];
       }),
       // v0.10.6: vị trí Rùa để board vẽ vòm mai đá phủ 5×5 quanh mỗi con.
-      turtles: state.pieces
+      turtles: ds.pieces
         .filter((p) => p.kind === 'legend' && p.slug === 'rua-co-dai')
         .map((p) => ({ c: p.c, r: p.r, side: p.side })),
       // v0.10.7: vòng cảnh báo Đế Giang — alert khi quân địch trong bán
       // kính 2 ô (sắp bước vào vùng nuốt chửng kề bên).
-      freezeZones: state.pieces
+      freezeZones: ds.pieces
         .filter((p) => p.kind === 'legend' && p.slug === 'ma-mut-bang')
         .map((p) => ({ c: p.c, r: p.r, side: p.side, radius: p.freezeRadius ?? 1 })),
-      chaosGuards: state.pieces
+      chaosGuards: ds.pieces
         .filter((p) => p.kind === 'legend' && p.slug === 'de-giang')
         .map((p) => ({
           c: p.c,
           r: p.r,
           side: p.side,
-          alert: state.pieces.some(
+          alert: ds.pieces.some(
             (q) =>
               q.side !== p.side &&
               Math.max(Math.abs(q.c - p.c), Math.abs(q.r - p.r)) <= 2,
           ),
         })),
+      // v0.12.0: vùng nhiễm Pesta (chỉ khi vật chủ nhìn thấy được) +
+      // đường chỉ đỏ (chỉ khi cả hai đầu nhìn thấy được — không rò sương).
+      plagueZones: (state.plagues ?? []).flatMap((pl) => {
+        const host = ds.pieces.find((p) => p.id === pl.hostId);
+        return host
+          ? [{ c: host.c, r: host.r, side: pl.side, radius: pl.radius, turnsLeft: pl.turnsLeft }]
+          : [];
+      }),
+      fateLinks: (state.fateLinks ?? []).flatMap((l) => {
+        const ally = ds.pieces.find((p) => p.id === l.allyId);
+        const enemy = ds.pieces.find((p) => p.id === l.enemyId);
+        return ally && enemy
+          ? [{ side: l.side, a: { c: ally.c, r: ally.r }, b: { c: enemy.c, r: enemy.r } }]
+          : [];
+      }),
     });
   }
 
@@ -2441,6 +2618,36 @@ export function createGame(view: BoardView): GameController {
         detail: 'Bấm một ô tế đàn sáng vàng của phe mình.' + cost,
       };
     }
+    if (species === 'ky-lan') {
+      return {
+        step,
+        total,
+        title: 'Chọn tế đàn cho Kỳ Lân xuất hiện rồi tan biến',
+        detail:
+          'Kỳ Lân giải toàn bộ hiệu ứng bất lợi địch gây lên phe mình (ô cháy, đóng băng/sương của đúng thần thú địch, rừng/hang/nước dâng/chỉ đỏ/bệnh của địch) rồi tan biến ngay.' +
+          cost,
+      };
+    }
+    if (species === 'djinn') {
+      return {
+        step: 1,
+        total: 3,
+        title: 'Chọn tế đàn cho Thần Đèn Djinn xuất hiện',
+        detail:
+          'Sau đó bạn chọn đúng 1 trong 3 điều ước: hồi sinh quân đã mất, đầy ⚡ +8🔮, hoặc tráo vị trí 2 quân. Ban ước xong Djinn tan biến.' +
+          cost,
+      };
+    }
+    if (species === 'than-suong') {
+      return {
+        step,
+        total,
+        title: 'Chọn tế đàn cho Thần Sương xuất hiện',
+        detail:
+          'Khi Thần Sương còn trên bàn, đối thủ chỉ thấy quân của họ; chỉ Kỳ Lân giải được sương.' +
+          cost,
+      };
+    }
     return {
       step,
       total,
@@ -2499,6 +2706,30 @@ export function createGame(view: BoardView): GameController {
       renderSkillbar();
       return;
     }
+    if (species === 'djinn') {
+      const spawns = legalActions(state).filter(
+        (a): a is SummonAction => a.type === 'summon' && a.species === species,
+      );
+      if (spawns.length === 0) return;
+      cancelTransformMode();
+      view.clearSelection();
+      selected = null;
+      const map = new Map<string, Action | (() => void)>();
+      const cells: Pos[] = [];
+      const seen = new Set<string>();
+      for (const a of spawns) {
+        const k = posKey(a.at.c, a.at.r);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        cells.push(a.at);
+        map.set(k, () => pickDjinnSpawn(a.at));
+      }
+      targeting = { map };
+      targetingGuide = summonGuide(species);
+      view.highlightCells(cells, true);
+      renderSkillbar();
+      return;
+    }
     const actions = legalActions(state).filter(
       (a): a is SummonAction => a.type === 'summon' && a.species === species && !a.revive,
     );
@@ -2551,6 +2782,281 @@ export function createGame(view: BoardView): GameController {
     };
     view.highlightCells(centers, true);
     renderSkillbar();
+  }
+
+
+  /** v0.12.0: Djinn bước 2 — chọn 1 trong 3 điều ước trên thanh triệu hồi. */
+  function pickDjinnSpawn(spawnAt: Pos): void {
+    djinnSpawn = spawnAt;
+    if (!summonbar) return;
+    summonbar.innerHTML = '';
+    appendStepGuide(summonbar, {
+      step: 2,
+      total: 3,
+      title: 'Chọn đúng 1 điều ước của Thần Đèn Djinn',
+      detail:
+        'Hồi sinh: chọn loài đã mất, đặt tự động gần hang nhà, không bảo hộ. Tài nguyên: đầy 12⚡ và +8🔮 ngay. Tráo vị trí: chọn 2 quân cùng môi trường đất/nước, không quân trong hang/bảo vệ tuyệt đối. Ban ước xong Djinn tan biến và hết lượt.',
+    });
+    const actions = legalActions(state).filter(
+      (a): a is SummonAction =>
+        a.type === 'summon' &&
+        a.species === 'djinn' &&
+        a.at.c === spawnAt.c &&
+        a.at.r === spawnAt.r,
+    );
+    const reviveSpecies = [
+      ...new Set(
+        actions
+          .filter((a) => a.wish === 'hoi-sinh' && a.wishSpecies)
+          .map((a) => a.wishSpecies!),
+      ),
+    ];
+    if (reviveSpecies.length > 0) {
+      const cell = djinnReviveCell(state, state.turn);
+      const b = document.createElement('button');
+      b.dataset.wish = 'hoi-sinh';
+      b.textContent = `Ước hồi sinh (đặt gần hang nhà${cell ? ` tại (${cell.c},${cell.r})` : ''}, không bảo hộ)`;
+      b.addEventListener('click', () => pickWishRevive(reviveSpecies));
+      summonbar.appendChild(b);
+    }
+    const resource = actions.find((a) => a.wish === 'tai-nguyen');
+    if (resource) {
+      const b = document.createElement('button');
+      b.dataset.wish = 'tai-nguyen';
+      b.textContent = 'Ước tài nguyên (đầy 12⚡ và +8🔮)';
+      b.addEventListener('click', () => {
+        djinnSpawn = null;
+        if (summonbar) summonbar.hidden = true;
+        void doSummon(resource);
+      });
+      summonbar.appendChild(b);
+    }
+    if (actions.some((a) => a.wish === 'trao-vi-tri')) {
+      const b = document.createElement('button');
+      b.dataset.wish = 'trao-vi-tri';
+      b.textContent = 'Ước tráo vị trí 2 quân bất kỳ';
+      b.addEventListener('click', () => startWishSwap());
+      summonbar.appendChild(b);
+    }
+    const cancel = document.createElement('button');
+    cancel.textContent = 'Hủy';
+    cancel.addEventListener('click', () => cancelSummonFlow());
+    summonbar.appendChild(cancel);
+    summonbar.hidden = false;
+    renderSkillbar();
+  }
+
+  /** v0.12.0: Djinn ước hồi sinh bước 3 — chọn loài đã mất. */
+  function pickWishRevive(speciesList: string[]): void {
+    if (!summonbar || !djinnSpawn) return;
+    const spawnAt = djinnSpawn;
+    summonbar.innerHTML = '';
+    appendStepGuide(summonbar, {
+      step: 3,
+      total: 3,
+      title: 'Chọn quân thường đã mất để Djinn hồi sinh',
+      detail:
+        'Quân trở lại ở ô đất trống gần hang nhà nhất, không bảo hộ và không được chọn vị trí. Bấm loài là ban ước ngay.',
+    });
+    for (const slug of speciesList) {
+      const b = document.createElement('button');
+      b.dataset.wishSpecies = slug;
+      b.textContent = pieceName(slug);
+      b.addEventListener('click', () => {
+        djinnSpawn = null;
+        if (summonbar) summonbar.hidden = true;
+        void doSummon({
+          type: 'summon',
+          species: 'djinn',
+          at: spawnAt,
+          wish: 'hoi-sinh',
+          wishSpecies: slug,
+        });
+      });
+      summonbar.appendChild(b);
+    }
+    const cancel = document.createElement('button');
+    cancel.textContent = 'Hủy';
+    cancel.addEventListener('click', () => cancelSummonFlow());
+    summonbar.appendChild(cancel);
+    summonbar.hidden = false;
+  }
+
+  /** v0.12.0: Djinn ước tráo vị trí bước 3 — chọn quân thứ nhất. */
+  function startWishSwap(): void {
+    if (!djinnSpawn) return;
+    if (summonbar) summonbar.hidden = true;
+    const spawnAt = djinnSpawn;
+    const actions = legalActions(state).filter(
+      (a): a is SummonAction =>
+        a.type === 'summon' &&
+        a.species === 'djinn' &&
+        a.wish === 'trao-vi-tri' &&
+        a.at.c === spawnAt.c &&
+        a.at.r === spawnAt.r,
+    );
+    const map = new Map<string, Action | (() => void)>();
+    const cells: Pos[] = [];
+    const seen = new Set<string>();
+    for (const a of actions) {
+      for (const pos of [a.wishTarget, a.wishPassenger]) {
+        if (!pos) continue;
+        const k = posKey(pos.c, pos.r);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        cells.push(pos);
+        map.set(k, () => pickWishFirst(pos));
+      }
+    }
+    targeting = { map };
+    targetingGuide = {
+      step: 3,
+      total: 4,
+      title: 'Chọn quân thứ nhất để tráo vị trí',
+      detail:
+        'Bấm quân sáng vàng bất kỳ (thường/thần thú, cả hai phe), trừ quân trong hang và bảo vệ tuyệt đối. Sau đó chọn quân thứ hai cùng môi trường đất/nước.',
+    };
+    view.highlightCells(cells, true);
+    renderSkillbar();
+  }
+
+  /** v0.12.0: Djinn ước tráo vị trí bước 4 — chọn quân thứ hai. */
+  function pickWishFirst(first: Pos): void {
+    if (!djinnSpawn) return;
+    const spawnAt = djinnSpawn;
+    const actions = legalActions(state).filter(
+      (a): a is SummonAction =>
+        a.type === 'summon' &&
+        a.species === 'djinn' &&
+        a.wish === 'trao-vi-tri' &&
+        a.at.c === spawnAt.c &&
+        a.at.r === spawnAt.r &&
+        ((a.wishTarget?.c === first.c && a.wishTarget?.r === first.r) ||
+          (a.wishPassenger?.c === first.c && a.wishPassenger?.r === first.r)),
+    );
+    const map = new Map<string, Action | (() => void)>();
+    const cells: Pos[] = [];
+    for (const a of actions) {
+      const second =
+        a.wishTarget?.c === first.c && a.wishTarget?.r === first.r
+          ? a.wishPassenger
+          : a.wishTarget;
+      if (!second) continue;
+      map.set(posKey(second.c, second.r), a);
+      cells.push(second);
+    }
+    targeting = { map };
+    const p = pieceAt(state, first.c, first.r);
+    targetingGuide = {
+      step: 4,
+      total: 4,
+      title: `Chọn quân thứ hai tráo vị trí với ${p ? pieceName(p.slug) : 'quân đã chọn'}`,
+      detail:
+        'Bấm quân sáng vàng cùng môi trường đất/nước với quân thứ nhất; tráo xong Djinn tan biến và hết lượt. Đáp ô cháy xét như thường.',
+    };
+    view.highlightCells(cells, true);
+    renderSkillbar();
+  }
+
+  /** v0.12.0: Nguyệt Lão buộc chỉ đỏ bước 2 — chọn quân nhà. */
+  function startFateTargeting(legend: PieceState): void {
+    if (animating || state.winner) return;
+    const actions = legalActions(state).filter(
+      (a): a is SkillAction =>
+        a.type === 'skill' &&
+        a.skill === 'buoc-chi-do' &&
+        a.at.c === legend.c &&
+        a.at.r === legend.r,
+    );
+    if (actions.length === 0) {
+      showToast('Không có cặp quân nào buộc chỉ đỏ được lúc này.');
+      return;
+    }
+    cancelTransformMode();
+    view.clearSelection();
+    selected = null;
+    const map = new Map<string, Action | (() => void)>();
+    const cells: Pos[] = [];
+    const seen = new Set<string>();
+    for (const a of actions) {
+      if (!a.target) continue;
+      const k = posKey(a.target.c, a.target.r);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      cells.push(a.target);
+      const ally = a.target;
+      map.set(k, () => pickFateAlly(legend, ally));
+    }
+    targeting = { map };
+    targetingGuide = {
+      step: 2,
+      total: 3,
+      title: 'Chọn quân thường NHÀ để buộc chỉ đỏ',
+      detail:
+        'Bấm quân nhà sáng vàng chưa bị buộc và không bảo vệ tuyệt đối từ trước. Sau đó chọn quân địch bị nối cùng.',
+    };
+    view.highlightCells(cells, true);
+    renderSkillbar();
+  }
+
+  /** v0.12.0: Nguyệt Lão buộc chỉ đỏ bước 3 — chọn quân địch. */
+  function pickFateAlly(legend: PieceState, ally: Pos): void {
+    const actions = legalActions(state).filter(
+      (a): a is SkillAction =>
+        a.type === 'skill' &&
+        a.skill === 'buoc-chi-do' &&
+        a.at.c === legend.c &&
+        a.at.r === legend.r &&
+        a.target?.c === ally.c &&
+        a.target?.r === ally.r,
+    );
+    if (actions.length === 0) {
+      cancelTargeting();
+      return;
+    }
+    view.clearHighlights();
+    const map = new Map<string, Action | (() => void)>();
+    const cells: Pos[] = [];
+    for (const a of actions) {
+      if (!a.passenger) continue;
+      map.set(posKey(a.passenger.c, a.passenger.r), a);
+      cells.push(a.passenger);
+    }
+    targeting = { map };
+    const p = pieceAt(state, ally.c, ally.r);
+    targetingGuide = {
+      step: 3,
+      total: 3,
+      title: `Chọn quân địch nối chỉ đỏ với ${p ? pieceName(p.slug) : 'quân nhà'}`,
+      detail:
+        'Bấm quân địch sáng vàng: một trong hai chết thì quân còn lại chết theo, kể cả bảo hộ đến sau. Buộc chỉ hết lượt và thông báo rõ cả hai quân.',
+    };
+    view.highlightCells(cells, true);
+    renderSkillbar();
+  }
+
+  /** v0.12.0: Pesta gieo bệnh — chọn vật chủ địch. */
+  function startPlagueTargeting(legend: PieceState): void {
+    if (animating || state.winner) return;
+    const actions = legalActions(state).filter(
+      (a): a is SkillAction =>
+        a.type === 'skill' &&
+        a.skill === 'gieo-benh' &&
+        a.at.c === legend.c &&
+        a.at.r === legend.r,
+    );
+    if (actions.length === 0) {
+      showToast('Không có quân địch nào gieo bệnh được lúc này.');
+      return;
+    }
+    targetingGuide = {
+      step: 2,
+      total: 2,
+      title: 'Chọn quân địch làm vật chủ bệnh',
+      detail:
+        'Bấm quân địch sáng vàng (không bảo vệ tuyệt đối từ trước, không trong hang). Vùng nhiễm lan bán kính +1 mỗi lượt của bạn tới tối đa 2; quân trong vùng chết cả hai phe; vật chủ chết sau 3 lượt của bạn.',
+    };
+    startCellTargeting(actions);
   }
 
   /**
@@ -2905,6 +3411,12 @@ export function createGame(view: BoardView): GameController {
     view.drawer.close();
     cancelChaosStage();
     hideChaosNotice();
+    stopRiddleTimer();
+    riddleShownKey = null;
+    const riddleDlg = $('riddleDlg');
+    if (riddleDlg) riddleDlg.hidden = true;
+    const fogEl = $('fogBanner');
+    if (fogEl) fogEl.hidden = true;
     refreshInfoBtn();
   }
 
@@ -2976,6 +3488,11 @@ export function createGame(view: BoardView): GameController {
       rngState: s.rngState ?? base.rngState,
       chaosEvents: s.chaosEvents ?? [],
       legendEvents: s.legendEvents ?? [],
+      fateLinks: s.fateLinks ?? [],
+      plagues: s.plagues ?? [],
+      dispels: s.dispels ?? [],
+      pendingRiddle: s.pendingRiddle ?? null,
+      usedRiddleIds: s.usedRiddleIds ?? [],
     };
     history = [];
     logs = [];
@@ -3026,7 +3543,23 @@ export function createGame(view: BoardView): GameController {
    */
   function noteActionEvents(before: GameState, after: GameState): void {
     const chaos = freshChaosEvents(before, after);
-    const legend = freshLegendEvents(before, after);
+    const viewer = viewerSide();
+    const legend = freshLegendEvents(before, after).map((ev) =>
+      ev.side !== viewer &&
+      (fogOwnerAgainst(before, viewer) === ev.side ||
+        fogOwnerAgainst(after, viewer) === ev.side)
+        ? {
+            ...ev,
+            legendId: undefined,
+            legendSlug: '',
+            branch: undefined,
+            title: 'SƯƠNG MÙ CHE PHỦ',
+            lines: ['Đối thủ vừa hành động trong sương — bạn không thấy quân của họ.'],
+            logText: 'Sương mù che phủ — đối thủ vừa hành động trong sương.',
+            highlights: [],
+          }
+        : ev,
+    );
     if (chaos.length === 0 && legend.length === 0) return;
     for (const ev of legend) {
       logs.push(`— ${legendEventText(ev, ev.logText)}`);
@@ -3123,7 +3656,10 @@ export function createGame(view: BoardView): GameController {
       (p) => !next.pieces.some((q) => q.id === p.id),
     );
     logLine(
-      `${SIDE_LABEL[moving.side]} · ${who} (${from.c},${from.r}) → (${endPos.c},${endPos.r})` +
+      actorLogText(
+        before,
+        moving.side,
+        `${SIDE_LABEL[moving.side]} · ${who} (${from.c},${from.r}) → (${endPos.c},${endPos.r})` +
         (capturedGone.length > 1
           ? ` ăn chuỗi ${capturedGone.map((p) => pieceName(p.slug)).join(', ')}`
           : capturedGone[0]
@@ -3132,6 +3668,7 @@ export function createGame(view: BoardView): GameController {
               : ` ăn ${pieceName(capturedGone[0].slug)}`
             : '') +
         (waitingNow ? ' — vào hang đứng chờ' : ''),
+      ),
     );
     audio.play(capturedGone.length > 0 ? 'capture' : 'move');
     // Animation: đi thường 1 đoạn; ăn chuỗi T-Rex trượt qua từng ô đáp của path
@@ -3187,10 +3724,14 @@ export function createGame(view: BoardView): GameController {
       (w) => w.pieceId === moving.id,
     );
     logLine(
-      `${SIDE_LABEL[moving.side]} · ${pieceName(moving.slug)} ` +
-        `biến hình ${formShortName(form)} (${from.c},${from.r}) → (${to.c},${to.r})` +
-        (captured ? ` ăn ${pieceName(captured.slug)}` : '') +
-        (waitingNow ? ' — vào hang đứng chờ' : ''),
+      actorLogText(
+        before,
+        moving.side,
+        `${SIDE_LABEL[moving.side]} · ${pieceName(moving.slug)} ` +
+          `biến hình ${formShortName(form)} (${from.c},${from.r}) → (${to.c},${to.r})` +
+          (captured ? ` ăn ${pieceName(captured.slug)}` : '') +
+          (waitingNow ? ' — vào hang đứng chờ' : ''),
+      ),
     );
     // v0.2: thông báo biến hình trên màn hình + tiếng transformation.mp3
     showTransformBanner(
@@ -3237,13 +3778,24 @@ export function createGame(view: BoardView): GameController {
     if (recordHistory) pushHistory();
     state = next;
     logLine(
-      `${SIDE_LABEL[side]} triệu hồi ${pieceName(action.species)} tại (${action.at.c},${action.at.r})` +
-        (action.revive
-          ? ` + hồi sinh ${pieceName(action.revive.species)} tại (${action.revive.at.c},${action.revive.at.r})`
-          : '') +
-        (action.forestCenter
-          ? ` + tạo rừng 5×5 tâm (${action.forestCenter.c},${action.forestCenter.r})`
-          : ''),
+      actorLogText(
+        before,
+        side,
+        `${SIDE_LABEL[side]} triệu hồi ${pieceName(action.species)} tại (${action.at.c},${action.at.r})` +
+          (action.revive
+            ? ` + hồi sinh ${pieceName(action.revive.species)} tại (${action.revive.at.c},${action.revive.at.r})`
+            : '') +
+          (action.forestCenter
+            ? ` + tạo rừng 5×5 tâm (${action.forestCenter.c},${action.forestCenter.r})`
+            : '') +
+          (action.wish === 'hoi-sinh'
+            ? ` + ước hồi sinh ${pieceName(action.wishSpecies ?? '')} gần hang nhà`
+            : action.wish === 'tai-nguyen'
+              ? ' + ước tài nguyên (đầy ⚡, +8🔮)'
+              : action.wish === 'trao-vi-tri'
+                ? ' + ước tráo vị trí 2 quân'
+                : ''),
+      ),
     );
     if (action.species !== 'de-giang') audio.play('summon');
     // Hiệu ứng triệu hồi đầy đủ; quân chỉ xuất hiện trên bàn ở khoảnh khắc giáng xuống
@@ -3312,7 +3864,13 @@ export function createGame(view: BoardView): GameController {
                   `ở (${action.target.c},${action.target.r})`
                 : action.skill === 'dao-hang' && action.target
                   ? ` — miệng vào (${action.entry?.c},${action.entry?.r}) ↔ miệng đích (${action.target.c},${action.target.r})`
-                  : '';
+                  : action.skill === 'buoc-chi-do' && action.target && action.passenger
+                    ? ` ${pieceName(pieceAt(before, action.target.c, action.target.r)?.slug ?? '')} ↔ ${pieceName(pieceAt(before, action.passenger.c, action.passenger.r)?.slug ?? '')}`
+                    : action.skill === 'gieo-benh' && action.target
+                      ? ` lên ${pieceName(pieceAt(before, action.target.c, action.target.r)?.slug ?? '')} ở (${action.target.c},${action.target.r})`
+                      : action.skill === 'lao-xuong-song' && action.target
+                        ? ` xuống nước (${action.target.c},${action.target.r})`
+                        : '';
     const goneText =
       action.skill !== 'hon-mang' && gone.length > 0
         ? ` — tiêu diệt ${gone.map((p) => pieceName(p.slug)).join(', ')}`
@@ -3344,7 +3902,7 @@ export function createGame(view: BoardView): GameController {
       );
       if (!completed) return;
     } else {
-      logLine(`${SIDE_LABEL[side]} · ${name} dùng ${label}${detail}${goneText}`);
+      logLine(actorLogText(before, side, `${SIDE_LABEL[side]} · ${name} dùng ${label}${detail}${goneText}`));
       if (gone.length > 0) audio.play('capture');
       syncBoard();
       noteActionEvents(before, next);
@@ -3384,9 +3942,13 @@ export function createGame(view: BoardView): GameController {
         ? blocker
         : null;
     logLine(
-      `${SIDE_LABEL[moving.side]} · ${pieceName(moving.slug)} chui hang ` +
-        `(${action.from.c},${action.from.r}) → (${action.to.c},${action.to.r})` +
-        (blockerGone ? ` ăn luôn quân chặn ${pieceName(blockerGone.slug)}` : ''),
+      actorLogText(
+        before,
+        moving.side,
+        `${SIDE_LABEL[moving.side]} · ${pieceName(moving.slug)} chui hang ` +
+          `(${action.from.c},${action.from.r}) → (${action.to.c},${action.to.r})` +
+          (blockerGone ? ` ăn luôn quân chặn ${pieceName(blockerGone.slug)}` : ''),
+      ),
     );
     audio.play(blockerGone ? 'capture' : 'move');
     await view.animateMove(action.from, action.to);
@@ -3424,10 +3986,159 @@ export function createGame(view: BoardView): GameController {
     state = next;
     const rank = rules.pieces[piece.slug]?.rank ?? 0;
     logLine(
-      `${SIDE_LABEL[piece.side]} hiến tế ${pieceName(piece.slug)} tại tế đàn (+${rank}🔮)`,
+      actorLogText(
+        before,
+        piece.side,
+        `${SIDE_LABEL[piece.side]} hiến tế ${pieceName(piece.slug)} tại tế đàn (+${rank}🔮)`,
+      ),
     );
     view.clearSelection();
     selected = null;
+    syncBoard();
+    noteActionEvents(before, next);
+    animating = false;
+    renderHud();
+    renderBanner();
+    if (recordHistory) advanceGame();
+  }
+
+
+  // ——— v0.12.0: dialog câu đố Nhân Sư ———
+  function stopRiddleTimer(): void {
+    if (riddleTimer) clearInterval(riddleTimer);
+    riddleTimer = null;
+  }
+
+  function renderRiddle(): void {
+    const dlgEl = $('riddleDlg');
+    if (!dlgEl) return;
+    const pending = state.pendingRiddle;
+    const viewer = viewerSide();
+    const humanAnswerer =
+      pending &&
+      pending.answerSide === viewer &&
+      !(opponent === 'bot' && pending.answerSide === 'o');
+    if (!pending || state.winner) {
+      dlgEl.hidden = true;
+      stopRiddleTimer();
+      riddleShownKey = null;
+      return;
+    }
+    const title = $('riddleTitle');
+    const question = $('riddleQuestion');
+    const timerEl = $('riddleTimer');
+    const opts = $('riddleOpts');
+    if (!title || !question || !timerEl || !opts) return;
+    if (!humanAnswerer) {
+      // Người ra đố chờ đối thủ trả lời (online/vs Máy); máy bị đố thì
+      // bot tự trả lời theo xác suất mức máy, không hiện dialog.
+      if (opponent === 'bot' && pending.answerSide === 'o') {
+        dlgEl.hidden = true;
+        stopRiddleTimer();
+        riddleShownKey = null;
+        return;
+      }
+      title.textContent = 'Đang chờ đối thủ trả lời câu đố Nhân Sư';
+      question.textContent = `“${pending.question}”`;
+      timerEl.textContent =
+        pending.phase === 'answer'
+          ? 'Đối thủ có 30 giây; đáp đúng Nhân Sư tan biến, đáp sai phải chọn 1 quân cho nó ăn thịt.'
+          : 'Đối thủ đáp sai — đang chọn 1 quân của họ cho Nhân Sư ăn thịt.';
+      opts.innerHTML = '';
+      dlgEl.hidden = false;
+      return;
+    }
+    if (pending.phase === 'sacrifice') {
+      stopRiddleTimer();
+      riddleShownKey = null;
+      title.textContent = 'Đáp sai — chọn 1 quân của bạn cho Nhân Sư ăn thịt';
+      question.textContent = `“${pending.question}” Chọn quân hy sinh (không bảo vệ tuyệt đối); chọn xong bạn đi lượt thường của mình.`;
+      timerEl.textContent = 'Bước 2/2 — chọn quân bị ăn thịt';
+      opts.innerHTML = '';
+      const candidates = legalActions(state).filter(
+        (a): a is RiddleAction => a.type === 'riddle' && !!a.sacrificeAt,
+      );
+      if (candidates.length === 0) {
+        const b = document.createElement('button');
+        b.textContent = 'Không còn quân nào để Nhân Sư ăn';
+        b.addEventListener('click', () => void doRiddle({ type: 'riddle' }));
+        opts.appendChild(b);
+      }
+      for (const a of candidates) {
+        const piece = pieceAt(state, a.sacrificeAt!.c, a.sacrificeAt!.r);
+        const b = document.createElement('button');
+        b.dataset.sacrificeAt = `${a.sacrificeAt!.c},${a.sacrificeAt!.r}`;
+        b.textContent = `${piece ? pieceName(piece.slug) : 'Quân'} tại (${a.sacrificeAt!.c},${a.sacrificeAt!.r})`;
+        b.addEventListener('click', () => void doRiddle(a));
+        opts.appendChild(b);
+      }
+      dlgEl.hidden = false;
+      return;
+    }
+    const key = `${pending.riddleId}:${pending.askerSide}:${(state.usedRiddleIds ?? []).length}`;
+    title.textContent = 'Trả lời đúng để Nhân Sư tan biến';
+    question.textContent = `“${pending.question}”`;
+    if (riddleShownKey !== key) {
+      riddleShownKey = key;
+      riddleDeadline = Date.now() + 30_000;
+      opts.innerHTML = '';
+      pending.options.forEach((opt, i) => {
+        const b = document.createElement('button');
+        b.dataset.riddleChoice = String(i);
+        b.textContent = `${String.fromCharCode(65 + i)}. ${opt}`;
+        b.addEventListener('click', () => {
+          stopRiddleTimer();
+          void doRiddle({ type: 'riddle', choice: i });
+        });
+        opts.appendChild(b);
+      });
+      stopRiddleTimer();
+      riddleTimer = setInterval(() => {
+        const left = Math.max(0, Math.ceil((riddleDeadline - Date.now()) / 1000));
+        timerEl.textContent = `Bước 1/2 — còn ${left} giây (hết giờ tính sai)`;
+        if (left <= 0) {
+          stopRiddleTimer();
+          void doRiddle({ type: 'riddle', choice: -1 });
+        }
+      }, 250);
+    }
+    const left = Math.max(0, Math.ceil((riddleDeadline - Date.now()) / 1000));
+    timerEl.textContent = `Bước 1/2 — còn ${left} giây (hết giờ tính sai)`;
+    dlgEl.hidden = false;
+  }
+
+  async function doRiddle(
+    action: RiddleAction,
+    recordHistory = true,
+    presetNext?: GameState,
+  ): Promise<void> {
+    if (animating || state.winner) return;
+    if (online && !presetNext) {
+      stopRiddleTimer();
+      submitOnline(action);
+      return;
+    }
+    let next: GameState;
+    try {
+      next = presetNext ?? applyAction(state, action);
+    } catch {
+      return;
+    }
+    stopRiddleTimer();
+    riddleShownKey = null;
+    const before = state;
+    animating = true;
+    if (recordHistory) pushHistory();
+    state = next;
+    logLine(
+      actorLogText(
+        before,
+        before.turn,
+        action.sacrificeAt
+          ? `${SIDE_LABEL[before.turn]} chọn quân tại (${action.sacrificeAt.c},${action.sacrificeAt.r}) cho Nhân Sư ăn thịt`
+          : `${SIDE_LABEL[before.turn]} trả lời câu đố Nhân Sư`,
+      ),
+    );
     syncBoard();
     noteActionEvents(before, next);
     animating = false;
@@ -3474,7 +4185,13 @@ export function createGame(view: BoardView): GameController {
     botThinking = true;
     renderHud();
     const gen = ++botGen;
-    void botClient.think(state, botLevel).then((plan) => {
+    // v0.12.0: máy bị sương thì nghĩ trên bản đã lọc (chỉ thấy quân mình)
+    // — đánh giá mù/suy giảm; nước chọn ra được kiểm hợp lệ trên state
+    // thật ở applyBotPlan, không dùng vị trí ẩn để tối ưu.
+    const thinkState = isFogged(state, 'o')
+      ? filterStateForViewer(state, 'o')
+      : state;
+    void botClient.think(thinkState, botLevel).then((plan) => {
       if (gen !== botGen) return; // yêu cầu đã bị hủy — bỏ qua kết quả
       if (!plan) {
         botThinking = false;
@@ -3508,8 +4225,25 @@ export function createGame(view: BoardView): GameController {
         renderEnergy();
       }
     }
-    const a = plan.action;
-    if (a.type === 'move') await doMove(a.from, a.to, false, a);
+    let a = plan.action;
+    // v0.12.0: nước máy chọn trong sương có thể không hợp lệ trên bàn
+    // thật (ô đích có quân ẩn) — thay bằng một nước hợp lệ ngẫu nhiên,
+    // chỉ kiểm tính hợp lệ chứ không tối ưu theo vị trí ẩn.
+    if (
+      a.type !== 'convert' &&
+      !(a.type === 'pass' && legalActions(state).length === 0) &&
+      !legalActions(state).some(
+        (x) => JSON.stringify(x) === JSON.stringify(a),
+      )
+    ) {
+      const legal = legalActions(state);
+      const pool = legal.filter((x) => x.type !== 'summon');
+      a = (pool.length > 0 ? pool : legal)[
+        Math.floor(Math.random() * (pool.length > 0 ? pool.length : legal.length))
+      ] ?? { type: 'pass' };
+    }
+    if (a.type === 'riddle') await doRiddle(a, false);
+    else if (a.type === 'move') await doMove(a.from, a.to, false, a);
     else if (a.type === 'transform') await doTransform(a.from, a.to, a.form, false);
     else if (a.type === 'summon') await doSummon(a, false);
     else if (a.type === 'skill') await doSkill(a, false);
@@ -3983,6 +4717,8 @@ export function createGame(view: BoardView): GameController {
         await doBurrow(action, false, next);
       } else if (action.type === 'sacrifice') {
         await doSacrifice(action.at, false, next);
+      } else if (action.type === 'riddle') {
+        await doRiddle(action, false, next);
       } else if (action.type === 'pass') {
         const before = state;
         state = next;
@@ -4000,6 +4736,16 @@ export function createGame(view: BoardView): GameController {
           `${SIDE_LABEL[msg.passes[0]!]} không có nước đi khả dụng — bỏ qua lượt`,
         );
       }
+    } else if (msg.actionSeq > netActionSeq && msg.lastMover) {
+      // v0.12.0: hành động của chủ sương bị server che (lastAction null) —
+      // đồng bộ state đã lọc + nhật ký chung chung, không lộ nước đi.
+      netActionSeq = msg.actionSeq;
+      const before = state;
+      state = msg.state;
+      logLine(`${SIDE_LABEL[msg.lastMover]} hành động trong sương mù`);
+      syncBoard();
+      noteActionEvents(before, msg.state);
+      renderHud();
     } else if (msg.seq !== prevSeq) {
       // Thay đổi không kèm hành động (đầu hàng, nhận thắng, mời đánh lại…):
       // nhận state máy chủ nguyên vẹn.
