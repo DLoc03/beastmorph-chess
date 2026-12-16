@@ -94,6 +94,8 @@ export function canLegendCapture(
   target: PieceState,
 ): boolean {
   if (target.side === legend.side) return false;
+  // v0.12.1 (Nguyen đính chính): Pesta và Nguyệt Lão KHÔNG ăn quân được.
+  if (legend.slug === 'pesta' || legend.slug === 'nguyet-lao') return false;
   if (isAbsolutelyProtected(state, target)) return false;
   return true;
 }
@@ -332,7 +334,8 @@ export function legendMoveTargets(state: GameState, piece: PieceState): Pos[] {
     }
     case 'nhan-su':
     case 'nguyet-lao': {
-      // v0.12.0: đi 1 ô mọi hướng (8 hướng), đáp đất, ăn như thần thú.
+      // v0.12.0: đi 1 ô mọi hướng (8 hướng), đáp đất. Nhân Sư ăn như
+      // thần thú; Nguyệt Lão KHÔNG ăn quân (v0.12.1, classifyLanding chặn).
       const out: Pos[] = [];
       for (const [dc, dr] of DIRS8) {
         const c = piece.c + dc;
@@ -344,7 +347,8 @@ export function legendMoveTargets(state: GameState, piece: PieceState): Pos[] {
     case 'than-suong':
     case 'pesta': {
       // v0.12.0: trượt tối đa 2 ô 8 hướng, bị quân chặn đường như slider;
-      // đáp đất, ăn như thần thú (không xuống sông, không vào hang).
+      // đáp đất (không xuống sông, không vào hang). Thần Sương ăn như thần
+      // thú; Pesta KHÔNG ăn quân (v0.12.1, classifyLanding chặn ô địch).
       const maxSteps = legendDetailNumber(piece.slug, 'move', 'maxSteps') ?? 2;
       const out: Pos[] = [];
       for (const [dc, dr] of DIRS8) {
@@ -492,6 +496,12 @@ export function skillUsesLeft(state: GameState, legend: PieceState, skill: strin
     switch (skill) {
       case 'phun-lua':
         return legendDetailNumber('rong', 'fireBreath', 'uses');
+      case 'buoc-chi-do':
+        // v0.12.1: Nguyệt Lão buộc chỉ đỏ ĐÚNG 1 lần duy nhất trong đời.
+        return legendDetailNumber('nguyet-lao', 'fateLink', 'uses');
+      case 'gieo-benh':
+        // v0.12.1: Pesta gieo bệnh ĐÚNG 1 lần duy nhất trong đời.
+        return legendDetailNumber('pesta', 'plague', 'uses');
       case 'dang-nuoc':
         // v0.11.2: dâng nước bành trướng 1 ô mỗi lượt, không giới hạn
         // số lần — config không còn flood.uses nên trả Infinity.
@@ -1042,6 +1052,28 @@ export function suicideWaterCells(state: GameState, piece: PieceState): Pos[] {
 }
 
 /**
+ * Ô thần thú địch kề (8 hướng) quân nhà bị buộc chỉ LAO ĐẦU VÀO tự sát
+ * được (v0.12.1, Nguyen chốt): nước đi bình thường không khả dụng (quân
+ * thường không ăn được thần thú), chỉ ngoại lệ cho quân nối dây định
+ * mệnh. Quân tự sát chết, thần thú địch không hề hấn, chỉ đỏ kéo quân
+ * địch bị buộc chết theo. Chuột cũng lao được (khác tự sát bằng nước).
+ */
+export function suicideLegendCells(state: GameState, piece: PieceState): Pos[] {
+  if (piece.kind !== 'normal') return [];
+  const link = (state.fateLinks ?? []).find((l) => l.allyId === piece.id);
+  if (!link || link.side !== piece.side) return [];
+  const out: Pos[] = [];
+  for (const [dc, dr] of DIRS8) {
+    const c = piece.c + dc;
+    const r = piece.r + dr;
+    if (!inBounds(c, r, state.mode)) continue;
+    const occ = pieceAt(state, c, r);
+    if (occ && occ.kind === 'legend' && occ.side !== piece.side) out.push({ c, r });
+  }
+  return out;
+}
+
+/**
  * Vật chủ Pesta gieo bệnh được: quân địch bất kỳ (thường + thần thú),
  * không bảo vệ tuyệt đối, không trong hang, chưa là vật chủ bệnh nào.
  */
@@ -1179,7 +1211,9 @@ export function skillActionsFor(state: GameState, legend: PieceState): SkillActi
       break;
     }
     case 'nguyet-lao': {
-      // v0.12.0: BUỘC CHỈ ĐỎ — target = quân nhà, passenger = quân địch.
+      // v0.12.1: BUỘC CHỈ ĐỎ đúng 1 lần duy nhất — target = quân nhà,
+      // passenger = quân địch. Sau khi buộc chỉ di chuyển.
+      if (!left('buoc-chi-do')) break;
       for (const { ally, enemy } of fateLinkPairs(state, legend)) {
         out.push({
           type: 'skill',
@@ -1192,7 +1226,8 @@ export function skillActionsFor(state: GameState, legend: PieceState): SkillActi
       break;
     }
     case 'pesta': {
-      // v0.12.0: GIEO BỆNH — target = ô vật chủ địch.
+      // v0.12.1: GIEO BỆNH đúng 1 lần duy nhất — sau khi gieo chỉ di chuyển.
+      if (!left('gieo-benh')) break;
       for (const host of plagueTargets(state, legend)) {
         out.push({
           type: 'skill',
@@ -1312,6 +1347,15 @@ export function generateLegendActions(state: GameState): Action[] {
         type: 'skill',
         at: { c: p.c, r: p.r },
         skill: 'lao-xuong-song',
+        target,
+      });
+    }
+    // v0.12.1: hoặc lao đầu vào thần thú địch kề bên để chết.
+    for (const target of suicideLegendCells(state, p)) {
+      out.push({
+        type: 'skill',
+        at: { c: p.c, r: p.r },
+        skill: 'lao-vao-than-thu',
         target,
       });
     }

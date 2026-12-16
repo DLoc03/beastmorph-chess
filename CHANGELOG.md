@@ -2,6 +2,17 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.12.1] — 2026-12-16
+
+**Vá luật Pesta + Nguyệt Lão (Nguyen đính chính):** Pesta gieo bệnh
+ĐÚNG 1 LẦN duy nhất trong đời, sau khi gieo chỉ di chuyển; Nguyệt Lão
+buộc chỉ đỏ cũng ĐÚNG 1 LẦN duy nhất; Pesta và Nguyệt Lão KHÔNG có khả
+năng ăn quân (ô quân địch không phải ô đích hợp lệ). Quân nhà bị buộc
+chỉ được TỰ SÁT hai cách kéo quân địch chết cùng: lao xuống sông chết
+đuối, hoặc lao đầu vào thần thú địch kề bên để chết (kể cả Chuột;
+thần thú địch không hề hấn). **Rùa Cổ Đại đổi tên thành Huyền Vũ**
+khắp giao diện (slug nội bộ giữ nguyên).
+
 ## [0.12.0] — 2026-12-16
 
 **Thêm 6 thần thú mới (Nguyen chốt thông số, cân bằng sau trải nghiệm):**

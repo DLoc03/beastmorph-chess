@@ -530,7 +530,7 @@ export interface BoardGameHooks {
   onPieceBlocked?: (c: number, r: number, slug: string, side: Side) => void;
   /**
    * v0.2 (toast lý do): đang có quân được chọn mà người chơi bấm vào quân ĐỊCH ở ô
-   * KHÔNG ăn được — game.ts kiểm tra các lý do cụ thể (hào quang Rùa, bảo hộ Phượng,
+   * KHÔNG ăn được — game.ts kiểm tra các lý do cụ thể (hào quang Huyền Vũ, bảo hộ Phượng,
    * thần thú miễn nhiễm, sông cản biến hình…) và báo toast nếu có.
    */
   onTargetRejected?: (from: { c: number; r: number }, c: number, r: number) => void;
@@ -842,12 +842,12 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
         tok.classList.add('aura-prot');
         const ring = document.createElement('span');
         ring.className = 'auraring';
-        ring.title = 'Đang được Rùa cổ đại bảo vệ — không thể bị tiêu diệt';
+        ring.title = 'Đang được Huyền Vũ bảo vệ — không thể bị tiêu diệt';
         tok.appendChild(ring);
         const stone = document.createElement('span');
         stone.className = 'stoneshield';
         stone.innerHTML = STONE_SHIELD_SVG;
-        stone.title = 'Đang được Rùa cổ đại bảo vệ — không thể bị tiêu diệt';
+        stone.title = 'Đang được Huyền Vũ bảo vệ — không thể bị tiêu diệt';
         tok.appendChild(stone);
       }
       if (p.guarded) {
@@ -2268,7 +2268,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       if (!cell) continue;
       const ov = document.createElement('div');
       ov.className = `auraov ${a.side}`;
-      ov.title = 'Hào quang Rùa cổ đại — quân đồng minh trong vùng được bảo vệ tuyệt đối';
+      ov.title = 'Hào quang Huyền Vũ — quân đồng minh trong vùng được bảo vệ tuyệt đối';
       cell.appendChild(ov);
     }
     // v0.10.6: VÒM MAI ĐÁ của Rùa — phủ 3×3 quanh ô tâm (định vị theo ô
@@ -2282,7 +2282,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       dome.className = `turtledome ${t.side}`;
       dome.style.setProperty('--ph', String(fxPhase(t.c, t.r)));
       dome.title =
-        'Vòm mai đá của Rùa cổ đại — quân đồng minh trong vùng 5×5 được bảo vệ tuyệt đối';
+        'Vòm mai đá của Huyền Vũ — quân đồng minh trong vùng 5×5 được bảo vệ tuyệt đối';
       for (const cls of ['dome-fill', 'dome-wall', 'dome-rim']) {
         const layer = document.createElement('i');
         layer.className = cls;

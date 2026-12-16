@@ -515,7 +515,7 @@ function orderScore(state: GameState, a: Action, at: Map<string, PieceState>): n
           : 0;
         return 220 + hostWorth + cluster;
       }
-      if (a.skill === 'lao-xuong-song') {
+      if (a.skill === 'lao-xuong-song' || a.skill === 'lao-vao-than-thu') {
         const link = (state.fateLinks ?? []).find((l) => {
           const ally = at.get(posKey(a.at.c, a.at.r));
           return ally !== undefined && l.allyId === ally.id;

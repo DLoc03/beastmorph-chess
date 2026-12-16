@@ -91,8 +91,8 @@ const LEGEND_VALUE: Record<string, { base: number; perTurn: number }> = {
   'nhan-su': { base: 560, perTurn: 38 },
   djinn: { base: 980, perTurn: 0 },
   'than-suong': { base: 700, perTurn: 55 },
-  'nguyet-lao': { base: 540, perTurn: 36 },
-  pesta: { base: 580, perTurn: 40 },
+  'nguyet-lao': { base: 500, perTurn: 36 }, // v0.12.1: không ăn quân
+  pesta: { base: 520, perTurn: 40 }, // v0.12.1: gieo bệnh 1 lần, không ăn quân
 };
 
 /** Giá trị quyền chọn kỹ năng MỘT LẦN chưa dùng (dùng rồi thì hệ quả tự chấm). */
@@ -587,14 +587,12 @@ function legendBoardValue(ctx: EvalCtx, p: PieceState, protectedNow: boolean): n
       break;
     }
     case 'nguyet-lao':
-      if (!(ctx.state.fateLinks ?? []).some((l) => l.legendId === p.id)) {
-        total += 60;
-      }
+      // v0.12.1: quyền chọn buộc chỉ chỉ còn khi chưa buộc lần nào.
+      if (used('buoc-chi-do') === 0) total += 90;
       break;
     case 'pesta':
-      if (!(ctx.state.plagues ?? []).some((pl) => pl.legendId === p.id)) {
-        total += 50;
-      }
+      // v0.12.1: quyền chọn gieo bệnh chỉ còn khi chưa gieo lần nào.
+      if (used('gieo-benh') === 0) total += 90;
       break;
     default:
       break;

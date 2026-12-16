@@ -23,14 +23,14 @@ export const DESCRIPTIONS: Record<string, string> = {
 export const LEGEND_SKILLS: Record<string, string[]> = {
   rong: [
     'Bay tối đa 3 ô cả thẳng lẫn chéo (8 hướng, v0.11.1), bay qua mọi vật cản; chỉ đáp xuống ô đất (không đáp sông, không vào hang), ăn quân bằng đáp xuống đích.',
-    'Phun lửa (CHỈ 1 LẦN cho mỗi lần triệu hồi — chọn 1 trong 3 lựa chọn, dùng lựa chọn nào thì các lựa chọn còn lại bị KHÓA): ĐỐT XUNG QUANH — thiêu diệt NGAY mọi quân trong 8 ô xung quanh; ĐƯỜNG THẲNG DỌC — MỘT dải rộng 3 cột chạy SUỐT 11 hàng (11×3), Rồng ở tâm dải; ĐƯỜNG THẲNG NGANG — MỘT dải rộng 3 hàng chạy SUỐT 9 cột (3×9), Rồng ở tâm dải. Cả ba lựa chọn đều diệt quân thường lẫn thần thú của CẢ HAI PHE (trừ chính Rồng và trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Rùa của phe nó).',
+    'Phun lửa (CHỈ 1 LẦN cho mỗi lần triệu hồi — chọn 1 trong 3 lựa chọn, dùng lựa chọn nào thì các lựa chọn còn lại bị KHÓA): ĐỐT XUNG QUANH — thiêu diệt NGAY mọi quân trong 8 ô xung quanh; ĐƯỜNG THẲNG DỌC — MỘT dải rộng 3 cột chạy SUỐT 11 hàng (11×3), Rồng ở tâm dải; ĐƯỜNG THẲNG NGANG — MỘT dải rộng 3 hàng chạy SUỐT 9 cột (3×9), Rồng ở tâm dải. Cả ba lựa chọn đều diệt quân thường lẫn thần thú của CẢ HAI PHE (trừ chính Rồng và trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Huyền Vũ của phe nó).',
     'Ô CHÁY KÉO DÀI: Đốt xung quanh để ô cháy mọi ô đất trúng lửa; đòn Đường thẳng để ô cháy ở TRỤC TRUNG TÂM của dải (hàng/cột của Rồng, v0.11.1), hai biên chỉ thiêu quân không cháy kéo dài. Ô cháy tiếp tục cháy 2 lượt, quân BƯỚC VÀO bị tiêu diệt ngay (trừ bảo vệ tuyệt đối). RỒNG MIỄN NHIỄM lửa cháy nền (v0.11.3): vào và đứng trên ô cháy — của chính nó hay Rồng địch — đều an toàn.',
     'Lửa phun trúng nhánh sông đang đóng băng sẽ phá băng cả nhánh.',
   ],
   'phuong-hoang': [
     'Bay tối đa 3 ô cả thẳng lẫn chéo (8 hướng, v0.11.1), bay qua sông và mọi vật cản; chỉ đáp xuống ô đất, ăn quân bằng đáp xuống đích.',
     'Triệu hồi kèm hồi sinh (tùy chọn): chọn 1 quân thường đã mất của mình, đặt vào bất kỳ ô trống thuộc nửa bàn phe mình, trừ ô sông.',
-    'Quân hồi sinh nhận BẢO HỘ PHƯỢNG — chuẩn BẢO VỆ TUYỆT ĐỐI như hào quang Rùa: không thể bị tiêu diệt bởi bất cứ thứ gì (ăn trực tiếp, lửa Rồng, đóng băng sông, tan băng, ô cháy) và không bị vùng băng của Ma Mút giữ chân — CHỪNG NÀO Phượng hoàng còn trên bàn; Phượng rời bàn là bảo hộ mất ngay.',
+    'Quân hồi sinh nhận BẢO HỘ PHƯỢNG — chuẩn BẢO VỆ TUYỆT ĐỐI như hào quang Huyền Vũ: không thể bị tiêu diệt bởi bất cứ thứ gì (ăn trực tiếp, lửa Rồng, đóng băng sông, tan băng, ô cháy) và không bị vùng băng của Ma Mút giữ chân — CHỪNG NÀO Phượng hoàng còn trên bàn; Phượng rời bàn là bảo hộ mất ngay.',
   ],
   't-rex': [
     'Trượt tối đa 2 ô theo cả 8 hướng (ngang, dọc và chéo), bị chặn bởi quân trên đường.',
@@ -39,8 +39,8 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
   'rua-co-dai': [
     'Không di chuyển — thuần phòng thủ.',
     'Xuất hiện ở tế đàn mình hoặc ô trống kề hang mình.',
-    'ĐẨY LÙI DÂY CHUYỀN khi xuất hiện: CHỈ đẩy quân ĐỊCH trong 8 ô xung quanh ra xa Rùa 1 ô (quân mình đứng yên và chặn chuỗi đẩy); ô đích không hợp lệ (ngoài bàn, sông với quân không biết bơi, hang) thì quân đó đứng yên và chuỗi phía sau dừng.',
-    'HÀO QUANG BẢO VỆ TUYỆT ĐỐI (v0.3): mọi quân ĐỒNG MINH (thường + thần thú, trừ chính Rùa) đứng trong bán kính 2 ô quanh Rùa (vùng 5×5, v0.11.1) thì KHÔNG THỂ BỊ TIÊU DIỆT bởi bất cứ thứ gì — ăn trực tiếp, lửa Rồng và ô cháy, đóng băng sông Ma Mút, tan băng — và không bị vùng băng của Ma Mút giữ chân. Rời vùng hoặc Rùa rời bàn là mất bảo vệ ngay.',
+    'ĐẨY LÙI DÂY CHUYỀN khi xuất hiện: CHỈ đẩy quân ĐỊCH trong 8 ô xung quanh ra xa Huyền Vũ 1 ô (quân mình đứng yên và chặn chuỗi đẩy); ô đích không hợp lệ (ngoài bàn, sông với quân không biết bơi, hang) thì quân đó đứng yên và chuỗi phía sau dừng.',
+    'HÀO QUANG BẢO VỆ TUYỆT ĐỐI (v0.3): mọi quân ĐỒNG MINH (thường + thần thú, trừ chính Huyền Vũ) đứng trong bán kính 2 ô quanh Huyền Vũ (vùng 5×5, v0.11.1) thì KHÔNG THỂ BỊ TIÊU DIỆT bởi bất cứ thứ gì — ăn trực tiếp, lửa Rồng và ô cháy, đóng băng sông Ma Mút, tan băng — và không bị vùng băng của Ma Mút giữ chân. Rời vùng hoặc Huyền Vũ rời bàn là mất bảo vệ ngay.',
   ],
   // v0.11.4: Thương Long TẠM NGƯNG khỏi roster — mục này giữ cho drawer
   // ván đang dở có nó trên bàn; cẩm nang/thanh triệu hồi không hiện nữa.
@@ -50,7 +50,7 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
     'BƠI XUYÊN LÃNH HẢI (v0.11.3): tới bất kỳ ô nước nào liên thông với vùng nước của nó trong một lượt (sông + nước bành trướng nối nhau); không lên bờ, không bơi xuyên qua quân, không đáp ô hang ngập.',
     'ĐỚP MỒI: mỗi lượt ăn tối đa 1 quân địch như một phần của nước đi — đáp xuống ô nước có quân địch, hoặc từ ô nước đứng cuối ĐỚP quân địch trên ô ĐẤT tiếp giáp (8 hướng) với ô nước đó. BẢO VỆ TUYỆT ĐỐI chặn như mọi thần thú.',
     'KÉO MỒI XUỐNG NƯỚC (v0.11.3): thay lượt di chuyển/đớp, kéo một quân địch thường (kể cả biến hình, không thần thú) đứng kề vùng nước của nó xuống nước chết đuối; bảo vệ tuyệt đối miễn, quân trong hang không kéo được.',
-    'VÙNG DIỆT: mọi quân KHÁC (quân thường lẫn thần thú, cả hai phe, không ngoại lệ trừ BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng / hào quang Rùa) đứng trên bất kỳ ô nào thuộc VÙNG NƯỚC của nó (nhánh sông nó đang ở + nước đã bành trướng) đều bị tiêu diệt — kiểm tra ngay khi nó xuất hiện và sau mọi hành động.',
+    'VÙNG DIỆT: mọi quân KHÁC (quân thường lẫn thần thú, cả hai phe, không ngoại lệ trừ BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng / hào quang Huyền Vũ) đứng trên bất kỳ ô nào thuộc VÙNG NƯỚC của nó (nhánh sông nó đang ở + nước đã bành trướng) đều bị tiêu diệt — kiểm tra ngay khi nó xuất hiện và sau mọi hành động.',
     'THỦY TRIỀU DÂNG ĐOẠN BỜ (v0.11.3): mỗi lượt dâng nước một ĐOẠN BỜ 3 Ô — chọn ô trung tâm kề vùng nước và hướng đoạn ngang/dọc, cả đoạn thành nước thuộc vùng diệt, lấn về bất kỳ phía nào kể cả sân đối thủ; tốn lượt, không giới hạn số lần. CHỈ Ô BẪY bất khả xâm phạm (ô bẫy trong đoạn giữ nguyên, ô còn lại vẫn ngập) — rừng tạo, rừng nguyên thủy, tế đàn, hang bị ngập mất tác dụng trong lúc ngập (rừng nguyên thủy trở về khi nước rút); quân trên ô vừa dâng chết đuối cả hai phe trừ bảo vệ tuyệt đối. Nước tồn tại khi nó còn trên bàn, rời bàn rút hết; dập tắt ô cháy bị ngập.',
     'KHẮC TINH: Ma Mút Băng xuất hiện thì mọi Thương Long trên bàn (cả hai phe) bị tiêu diệt ngay và vùng nước bành trướng biến mất theo (trừ bảo vệ tuyệt đối). Khi Ma Mút đang sống, hai nhánh sông đóng băng nên Thương Long không triệu hồi được.',
   ],
@@ -90,7 +90,7 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
   'ky-lan': [
     'Giá 11🔮 — triệu hồi tại tế đàn nhà, GIẢI TOÀN BỘ hiệu ứng bất lợi địch gây lên phe mình rồi TAN BIẾN NGAY, không ở lại bàn.',
     'Phạm vi giải: dập mọi ô cháy; gỡ trói/kiệt sức/đóng băng quân nhà; miễn vùng băng của Ma Mút địch và SƯƠNG của Thần Sương địch (theo đúng con đó tới khi nó rời bàn); gỡ rừng tạo, làm sập hang và rút nước dâng của địch; gỡ chỉ đỏ địch buộc quân nhà; chữa bệnh địch gieo.',
-    'Không xóa thân thần thú địch, không gỡ bảo hộ Phượng/hào quang Rùa của địch, không hồi quân đã chết, không tan băng hai nhánh sông (băng sông là cầu dùng chung).',
+    'Không xóa thân thần thú địch, không gỡ bảo hộ Phượng/hào quang Huyền Vũ của địch, không hồi quân đã chết, không tan băng hai nhánh sông (băng sông là cầu dùng chung).',
   ],
   'nhan-su': [
     'Giá 19🔮, sống 6 lượt, đi 1 ô mọi hướng (8 hướng), đáp đất, ăn như thần thú thường.',
@@ -110,13 +110,13 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
     'CHỈ Kỳ Lân giải được sương (miễn sương cho phe gọi tới khi con Thần Sương đó rời bàn), ngoài hết hạn/bị hạ. Online máy chủ lọc snapshot nên vị trí quân chủ sương không xuống máy đối thủ.',
   ],
   'nguyet-lao': [
-    'Giá 17🔮, sống 6 lượt, đi 1 ô mọi hướng (8 hướng), đáp đất, ăn như thần thú thường.',
-    'BUỘC CHỈ ĐỎ (kỹ năng, tốn lượt): nối 1 quân thường nhà + 1 quân thường địch chưa bị buộc, tối đa 1 cặp đang hoạt động (buộc lại được sau khi cặp đứt), thông báo rõ cả hai quân cho hai người chơi. Quân đang được BẢO VỆ TUYỆT ĐỐI TỪ TRƯỚC thì miễn gắn dây.',
-    'Một trong hai quân bị buộc chết vì bất kỳ lý do gì thì quân còn lại chết theo — bảo hộ đến SAU khi gắn dây không gỡ được dây. Quân nhà bị buộc kề ô nước được LAO XUỐNG SÔNG TỰ SÁT kéo quân địch chết cùng (Chuột biết bơi không tự sát bằng nước được). Chỉ vẫn tồn tại cả khi Nguyệt Lão rời bàn.',
+    'Giá 17🔮, sống 6 lượt, đi 1 ô mọi hướng (8 hướng), đáp đất, KHÔNG ăn quân được.',
+    'BUỘC CHỈ ĐỎ (kỹ năng, tốn lượt, ĐÚNG 1 LẦN duy nhất trong đời — sau khi buộc chỉ di chuyển): nối 1 quân thường nhà + 1 quân thường địch chưa bị buộc, thông báo rõ cả hai quân cho hai người chơi. Quân đang được BẢO VỆ TUYỆT ĐỐI TỪ TRƯỚC thì miễn gắn dây.',
+    'Một trong hai quân bị buộc chết vì bất kỳ lý do gì thì quân còn lại chết theo — bảo hộ đến SAU khi gắn dây không gỡ được dây. Quân nhà bị buộc được TỰ SÁT hai cách kéo quân địch chết cùng: LAO XUỐNG SÔNG chết đuối (kề ô nước; Chuột biết bơi không tự sát bằng nước được) hoặc LAO ĐẦU VÀO THẦN THÚ ĐỊCH kề bên để chết (kể cả Chuột, thần thú địch không hề hấn). Chỉ vẫn tồn tại cả khi Nguyệt Lão rời bàn.',
   ],
   pesta: [
-    'Giá 18🔮, sống 6 lượt, trượt tối đa 2 ô 8 hướng (bị quân chặn), đáp đất, ăn như thần thú thường.',
-    'GIEO BỆNH (kỹ năng, tốn lượt): chọn 1 quân địch (thường/thần thú) không bảo vệ tuyệt đối, không trong hang, chưa là vật chủ. Vùng nhiễm là BUFF NGƯỢC của rừng Ngưu Lộc — vùng vuông tâm vật chủ, di chuyển theo vật chủ, bán kính 0 lúc gieo, mỗi lượt của chủ Pesta sau lượt gieo bán kính +1 (tối đa 2).',
+    'Giá 18🔮, sống 6 lượt, trượt tối đa 2 ô 8 hướng (bị quân chặn), đáp đất, KHÔNG ăn quân được.',
+    'GIEO BỆNH (kỹ năng, tốn lượt, ĐÚNG 1 LẦN duy nhất trong đời — sau khi gieo chỉ di chuyển): chọn 1 quân địch (thường/thần thú) không bảo vệ tuyệt đối, không trong hang, chưa là vật chủ. Vùng nhiễm là BUFF NGƯỢC của rừng Ngưu Lộc — vùng vuông tâm vật chủ, di chuyển theo vật chủ, bán kính 0 lúc gieo, mỗi lượt của chủ Pesta sau lượt gieo bán kính +1 (tối đa 2).',
     'Quân trong vùng nhiễm chết ngay CẢ HAI PHE, trừ chính Pesta, vật chủ (tới khi đếm về 0) và quân được BẢO VỆ TUYỆT ĐỐI TỪ TRƯỚC khi nhiễm. Vật chủ chết sau 3 lượt của chủ Pesta — bảo hộ Rùa/Phượng đến SAU không cứu được quân đã nhiễm. Quân nhiễm cấp hiệu dụng 0 trong lúc nhiễm (huy hiệu cấp 0 trên quân). Vật chủ chết sớm, Kỳ Lân chữa hoặc Pesta rời bàn thì bệnh tan và quân nhiễm hồi cấp.',
   ],
 };

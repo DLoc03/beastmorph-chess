@@ -217,7 +217,7 @@ function legendPane(): string {
       Thần thú sống số lượt ghi trên thẻ, đếm ngược cuối mỗi lượt của chủ rồi tự rời bàn khi hết hạn.</p>
       <p class="bk-note">Thần thú <b>không phân cấp</b>; trong phạm vi tấn công, chúng ăn được quân thường và ăn lẫn nhau,
       trừ các ngoại lệ ghi riêng từng loài. Năng lực diện rộng có thể hại cả quân mình.
-      <b>Bảo vệ tuyệt đối</b> từ hào quang Rùa hoặc bảo hộ Phượng chặn mọi cách tiêu diệt, kể cả hiệu ứng diện rộng và ô cháy/nước dâng;
+      <b>Bảo vệ tuyệt đối</b> từ hào quang Huyền Vũ hoặc bảo hộ Phượng chặn mọi cách tiêu diệt, kể cả hiệu ứng diện rộng và ô cháy/nước dâng;
       bảo vệ mất ngay khi nguồn bảo vệ rời bàn hoặc quân rời phạm vi.</p>
       <p class="bk-note">Khi một thần thú thực thi khả năng, game hiện thẻ hậu quả, highlight quân/ô liên quan và ghi nhật ký
       để cả hai người chơi đều biết chuyện gì vừa xảy ra.</p>

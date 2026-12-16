@@ -32,6 +32,7 @@ import {
   reviveCells,
   skillActionsFor,
   spawnCells,
+  suicideLegendCells,
   suicideWaterCells,
   wishSwapPairs,
   teleportDestinations,
@@ -2752,8 +2753,10 @@ function applySkill(state: GameState, action: SkillAction): GameState {
   if (!isFullMode(state.mode)) {
     throw new Error('Chế độ Cổ điển không có kỹ năng bá chủ.');
   }
-  // v0.12.0: lao xuống sông tự sát là hành động của quân thường bị buộc chỉ.
-  if (action.skill === 'lao-xuong-song') {
+  // v0.12.0/0.12.1: tự sát là hành động của quân thường bị buộc chỉ —
+  // lao xuống sông chết đuối hoặc lao đầu vào thần thú địch kề bên.
+  if (action.skill === 'lao-xuong-song' || action.skill === 'lao-vao-than-thu') {
+    const intoLegend = action.skill === 'lao-vao-than-thu';
     const piece = pieceAt(state, action.at.c, action.at.r);
     if (!piece || piece.side !== state.turn || piece.kind !== 'normal') {
       throw new Error('Chỉ quân nhà bị buộc chỉ đỏ mới lao xuống sông được.');
@@ -2761,34 +2764,53 @@ function applySkill(state: GameState, action: SkillAction): GameState {
     if (isImmobilized(state, piece)) {
       throw new Error('Quân này đang bị đứng im, không lao xuống sông được.');
     }
-    const ok = suicideWaterCells(state, piece).some(
+    const cells = intoLegend
+      ? suicideLegendCells(state, piece)
+      : suicideWaterCells(state, piece);
+    const ok = cells.some(
       (c) => c.c === action.target?.c && c.r === action.target?.r,
     );
     if (!ok || !action.target) {
-      throw new Error('Ô nước tự sát không hợp lệ (Chuột biết bơi không tự sát bằng nước được).');
+      throw new Error(
+        intoLegend
+          ? 'Chỉ lao vào được thần thú địch kề bên khi đang bị buộc chỉ đỏ.'
+          : 'Ô nước tự sát không hợp lệ (Chuột biết bơi không tự sát bằng nước được).',
+      );
     }
     const d = makeDraft(state);
     const dp = draftPieceAt(d, piece.c, piece.r)!;
     const before = { ...dp };
-    dp.c = action.target.c;
-    dp.r = action.target.r;
+    const targetPiece = draftPieceAt(d, action.target.c, action.target.r);
+    if (!intoLegend) {
+      dp.c = action.target.c;
+      dp.r = action.target.r;
+    }
     pushLegendEvent(d, {
       kind: 'fate-suicide',
       side: piece.side,
       legendSlug: 'nguyet-lao',
-      title: `${enginePieceName(piece.slug).toUpperCase()} ${SIDE_NAME[piece.side].toUpperCase()} LAO XUỐNG SÔNG TỰ SÁT`,
+      title: intoLegend
+        ? `${enginePieceName(piece.slug).toUpperCase()} ${SIDE_NAME[piece.side].toUpperCase()} LAO ĐẦU VÀO THẦN THÚ ĐỊCH TỰ SÁT`
+        : `${enginePieceName(piece.slug).toUpperCase()} ${SIDE_NAME[piece.side].toUpperCase()} LAO XUỐNG SÔNG TỰ SÁT`,
       lines: [
-        `${pieceRef(before)} lao xuống nước (${action.target.c},${action.target.r}) tự sát — chỉ đỏ kéo quân địch bị buộc chết cùng (trừ bảo vệ tuyệt đối).`,
+        intoLegend
+          ? `${pieceRef(before)} lao đầu vào ${targetPiece ? legendRef(targetPiece) : 'thần thú địch'} tự sát — thần thú địch không hề hấn, chỉ đỏ kéo quân địch bị buộc chết cùng (trừ bảo vệ tuyệt đối).`
+          : `${pieceRef(before)} lao xuống nước (${action.target.c},${action.target.r}) tự sát — chỉ đỏ kéo quân địch bị buộc chết cùng (trừ bảo vệ tuyệt đối).`,
       ],
       highlights: [
         hl(before.c, before.r, 'neutral', 'Ô quân tự sát rời đi'),
-        hl(action.target.c, action.target.r, 'harm', 'Ô nước quân tự sát lao xuống'),
+        hl(
+          action.target.c,
+          action.target.r,
+          'harm',
+          intoLegend ? 'Thần thú địch bị lao vào' : 'Ô nước quân tự sát lao xuống',
+        ),
       ],
     });
     destroyPiece(d, dp, undefined, {
       sourceSlug: 'nguyet-lao',
       sourceSide: piece.side,
-      cause: 'lao xuống sông tự sát',
+      cause: intoLegend ? 'lao đầu vào thần thú địch tự sát' : 'lao xuống sông tự sát',
     });
     return transition(state, d);
   }
@@ -3293,7 +3315,10 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       break;
     }
     case 'buoc-chi-do': {
-      // Nguyệt Lão (v0.12.0): buộc chỉ đỏ 1 quân nhà + 1 quân địch.
+      // Nguyệt Lão (v0.12.1): buộc chỉ đỏ ĐÚNG 1 lần duy nhất trong đời.
+      if ((dl.skillsUsed?.['buoc-chi-do'] ?? 0) >= 1) {
+        throw new Error('Nguyệt Lão đã buộc chỉ đỏ rồi — chỉ buộc được 1 lần duy nhất.');
+      }
       useSkill('buoc-chi-do');
       const ally = action.target
         ? draftPieceAt(d, action.target.c, action.target.r)
@@ -3327,7 +3352,10 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       break;
     }
     case 'gieo-benh': {
-      // Pesta (v0.12.0): gieo bệnh lên vật chủ địch, vùng nhiễm bán kính 0.
+      // Pesta (v0.12.1): gieo bệnh ĐÚNG 1 lần duy nhất trong đời.
+      if ((dl.skillsUsed?.['gieo-benh'] ?? 0) >= 1) {
+        throw new Error('Pesta đã gieo bệnh rồi — chỉ gieo được 1 lần duy nhất.');
+      }
       useSkill('gieo-benh');
       const host = action.target
         ? draftPieceAt(d, action.target.c, action.target.r)

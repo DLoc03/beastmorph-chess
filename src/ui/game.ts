@@ -181,6 +181,7 @@ const SKILL_LABELS: Record<string, string> = {
   'buoc-chi-do': 'Buộc chỉ đỏ',
   'gieo-benh': 'Gieo bệnh',
   'lao-xuong-song': 'Lao xuống sông tự sát',
+  'lao-vao-than-thu': 'Lao đầu vào thần thú địch tự sát',
 };
 
 const BRANCH_LABEL: Record<string, string> = { L: 'Trái', R: 'Phải' };
@@ -1587,7 +1588,7 @@ export function createGame(view: BoardView): GameController {
         return {
           step: 1,
           total: 1,
-          title: 'Rùa Cổ Đại tự bảo vệ đồng minh trong vùng 5×5',
+          title: 'Huyền Vũ tự bảo vệ đồng minh trong vùng 5×5',
           detail:
             'Nó không di chuyển và không có nút kỹ năng; giữ đồng minh trong bán kính 2 ô quanh nó để được bảo vệ tuyệt đối.',
         };
@@ -1710,25 +1711,32 @@ export function createGame(view: BoardView): GameController {
         };
       case 'nguyet-lao': {
         const linked = (state.fateLinks ?? []).some((l) => l.legendId === p.id);
+        const used = (p.skillsUsed?.['buoc-chi-do'] ?? 0) >= 1;
         return {
           step: 1,
-          total: linked ? 1 : 3,
+          total: used ? 1 : 3,
           title: linked
-            ? 'Chỉ đỏ đang hoạt động — bấm ô sáng để di chuyển 1 ô'
-            : 'Bấm Buộc chỉ đỏ để nối 1 quân nhà với 1 quân địch',
+            ? 'Chỉ đỏ đang hoạt động — bấm ô sáng để di chuyển 1 ô (Nguyệt Lão không ăn quân được)'
+            : used
+              ? 'Đã buộc chỉ đỏ (chỉ 1 lần duy nhất) — bấm ô sáng để di chuyển 1 ô'
+              : 'Bấm Buộc chỉ đỏ để nối 1 quân nhà với 1 quân địch (chỉ 1 lần duy nhất)',
           detail: linked
-            ? 'Một trong hai quân bị buộc chết thì quân còn lại chết theo, kể cả bảo hộ đến sau. Quân nhà bị buộc kề nước được lao xuống sông tự sát.'
-            : 'Sau đó chọn quân nhà rồi quân địch (quân thường chưa bị buộc, không bảo vệ tuyệt đối từ trước). Tối đa 1 cặp đang hoạt động.',
+            ? 'Một trong hai quân bị buộc chết thì quân còn lại chết theo, kể cả bảo hộ đến sau. Quân nhà bị buộc được tự sát lao xuống sông hoặc lao đầu vào thần thú địch kề bên.'
+            : 'Sau đó chọn quân nhà rồi quân địch (quân thường chưa bị buộc, không bảo vệ tuyệt đối từ trước).',
         };
       }
-      case 'pesta':
+      case 'pesta': {
+        const seeded = (p.skillsUsed?.['gieo-benh'] ?? 0) >= 1;
         return {
           step: 1,
-          total: 2,
-          title: 'Bấm Gieo bệnh để chọn vật chủ địch, hoặc bấm ô sáng để trượt tối đa 2 ô',
+          total: seeded ? 1 : 2,
+          title: seeded
+            ? 'Đã gieo bệnh (chỉ 1 lần duy nhất) — bấm ô sáng để trượt tối đa 2 ô, Pesta không ăn quân được'
+            : 'Bấm Gieo bệnh để chọn vật chủ địch (chỉ 1 lần duy nhất), hoặc bấm ô sáng để trượt tối đa 2 ô',
           detail:
             'Vùng nhiễm lan bán kính +1 mỗi lượt của bạn (tối đa 2), quân trong vùng chết cả hai phe trừ bảo vệ tuyệt đối từ trước; vật chủ chết sau 3 lượt của bạn.',
         };
+      }
       case 'de-giang':
         return {
           step: 1,
@@ -2082,11 +2090,12 @@ export function createGame(view: BoardView): GameController {
       b.addEventListener('click', () => void doSacrifice());
       skillbar.appendChild(b);
     }
-    // v0.12.0: quân nhà bị buộc chỉ đỏ kề nước — nút lao xuống sông tự sát.
+    // v0.12.0/0.12.1: quân nhà bị buộc chỉ đỏ — nút tự sát lao xuống
+    // sông hoặc lao đầu vào thần thú địch kề bên.
     const suicideActs = legalActions(state).filter(
       (a): a is SkillAction =>
         a.type === 'skill' &&
-        a.skill === 'lao-xuong-song' &&
+        (a.skill === 'lao-xuong-song' || a.skill === 'lao-vao-than-thu') &&
         a.at.c === p.c &&
         a.at.r === p.r,
     );
@@ -2098,19 +2107,19 @@ export function createGame(view: BoardView): GameController {
       appendStepGuide(skillbar, {
         step: 1,
         total: 1,
-        title: `Quân này bị buộc chỉ đỏ với ${enemy ? pieceName(enemy.slug) : 'quân địch'} — lao xuống sông tự sát?`,
+        title: `Quân này bị buộc chỉ đỏ với ${enemy ? pieceName(enemy.slug) : 'quân địch'} — tự sát kéo địch chết cùng?`,
         detail:
-          'Bấm nút để chọn ô nước kề: quân này chết đuối và kéo quân địch bị buộc chết theo (bảo hộ đến sau không gỡ được dây). Hoặc bấm ô sáng để đi như thường.',
+          'Bấm nút để chọn cách tự sát: lao xuống ô nước kề chết đuối, hoặc lao đầu vào thần thú địch kề bên. Quân này chết và kéo quân địch bị buộc chết theo (bảo hộ đến sau không gỡ được dây). Hoặc bấm ô sáng để đi như thường.',
       });
       const b = document.createElement('button');
       b.dataset.skill = 'lao-xuong-song';
-      b.textContent = 'Lao xuống sông tự sát (kéo địch chết cùng)';
+      b.textContent = 'Tự sát kéo địch chết cùng (lao xuống sông / lao vào thần thú địch)';
       b.addEventListener('click', () => {
         targetingGuide = {
           step: 1,
           total: 1,
-          title: 'Chọn ô nước kề để lao xuống tự sát',
-          detail: 'Bấm ô nước sáng vàng: quân này chết đuối, quân địch bị buộc chết theo.',
+          title: 'Chọn ô nước kề hoặc thần thú địch kề để tự sát',
+          detail: 'Bấm ô sáng vàng: quân này chết, quân địch bị buộc chết theo. Thần thú địch bị lao vào không hề hấn.',
         };
         startCellTargeting(suicideActs);
       });
@@ -2450,7 +2459,7 @@ export function createGame(view: BoardView): GameController {
     );
     view.setRiverFrozen('L', state.frozen.L);
     view.setRiverFrozen('R', state.frozen.R);
-    // v0.3: quầng sáng hào quang Rùa — mọi ô trong vùng 1 ô quanh mỗi Rùa
+    // v0.3: quầng sáng hào quang Huyền Vũ — mọi ô trong vùng 1 ô quanh mỗi Rùa
     // đang trên bàn, nhuộm theo phe của Rùa đó.
     const auraCells: { c: number; r: number; side: Side }[] = [];
     const auraSeen = new Set<string>();
@@ -2597,7 +2606,7 @@ export function createGame(view: BoardView): GameController {
         total,
         title: `Chọn nơi ${name} xuất hiện`,
         detail:
-          'Bấm ô sáng vàng: tế đàn trống của phe mình hoặc ô trống kề hang mình. Khi xuất hiện, Rùa đẩy lùi quân địch đứng kề.' +
+          'Bấm ô sáng vàng: tế đàn trống của phe mình hoặc ô trống kề hang mình. Khi xuất hiện, Huyền Vũ đẩy lùi quân địch đứng kề.' +
           cost,
       };
     }
@@ -3054,7 +3063,7 @@ export function createGame(view: BoardView): GameController {
       total: 2,
       title: 'Chọn quân địch làm vật chủ bệnh',
       detail:
-        'Bấm quân địch sáng vàng (không bảo vệ tuyệt đối từ trước, không trong hang). Vùng nhiễm lan bán kính +1 mỗi lượt của bạn tới tối đa 2; quân trong vùng chết cả hai phe; vật chủ chết sau 3 lượt của bạn.',
+        'Bấm quân địch sáng vàng (không bảo vệ tuyệt đối từ trước, không trong hang). Chỉ gieo được 1 lần duy nhất. Vùng nhiễm lan bán kính +1 mỗi lượt của bạn tới tối đa 2; quân trong vùng chết cả hai phe; vật chủ chết sau 3 lượt của bạn.',
     };
     startCellTargeting(actions);
   }
@@ -3870,6 +3879,8 @@ export function createGame(view: BoardView): GameController {
                       ? ` lên ${pieceName(pieceAt(before, action.target.c, action.target.r)?.slug ?? '')} ở (${action.target.c},${action.target.r})`
                       : action.skill === 'lao-xuong-song' && action.target
                         ? ` xuống nước (${action.target.c},${action.target.r})`
+                        : action.skill === 'lao-vao-than-thu' && action.target
+                          ? ` vào ${pieceName(pieceAt(before, action.target.c, action.target.r)?.slug ?? '')} ở (${action.target.c},${action.target.r})`
                         : '';
     const goneText =
       action.skill !== 'hon-mang' && gone.length > 0
@@ -4575,7 +4586,7 @@ export function createGame(view: BoardView): GameController {
         return;
       }
       if (isProtectedByAura(state, target)) {
-        showToast(`${tName} đang được Rùa cổ đại bảo vệ — không ăn được.`);
+        showToast(`${tName} đang được Huyền Vũ bảo vệ — không ăn được.`);
         return;
       }
       if (target.kind === 'legend' && attacker.kind === 'normal') {
