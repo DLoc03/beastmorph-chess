@@ -259,6 +259,8 @@ export function createGame(view: BoardView): GameController {
   const chaosStageDetailEl = $('chaosStageDetail');
   const chaosStageNextBtn = $('chaosStageNext') as HTMLButtonElement | null;
   const chaosStageSkipBtn = $('chaosStageSkip') as HTMLButtonElement | null;
+  const chaosLineEl = $('chaosLine');
+  const chaosLineTextEl = $('chaosLineText');
 
   const soundOn = (): boolean =>
     !sndBtn || sndBtn.getAttribute('aria-pressed') === 'true';
@@ -329,12 +331,25 @@ export function createGame(view: BoardView): GameController {
   // ——— v0.10.2: thẻ hậu quả Đế Giang — hiện đủ lâu để đọc, bấm × đóng,
   // highlight trên bàn/thanh tài nguyên đi kèm và tắt cùng thẻ. ———
   let chaosNoticeTimer: ReturnType<typeof setTimeout> | null = null;
-  function hideChaosNotice(): void {
+  let chaosNoticeFadeTimer: ReturnType<typeof setTimeout> | null = null;
+  function hideChaosNotice(fade = false): void {
     if (chaosNoticeTimer) clearTimeout(chaosNoticeTimer);
     chaosNoticeTimer = null;
-    if (chaosNoticeEl) {
-      chaosNoticeEl.hidden = true;
+    if (chaosNoticeFadeTimer) clearTimeout(chaosNoticeFadeTimer);
+    chaosNoticeFadeTimer = null;
+    if (chaosNoticeEl && fade && !chaosNoticeEl.hidden) {
+      // v0.12.2: tự đóng bằng fade out thay vì biến mất đột ngột.
       chaosNoticeEl.classList.remove('show');
+      chaosNoticeEl.classList.add('fading');
+      chaosNoticeFadeTimer = setTimeout(() => {
+        if (chaosNoticeEl) {
+          chaosNoticeEl.hidden = true;
+          chaosNoticeEl.classList.remove('fading');
+        }
+      }, 400);
+    } else if (chaosNoticeEl) {
+      chaosNoticeEl.hidden = true;
+      chaosNoticeEl.classList.remove('show', 'fading');
     }
     view.clearChaosHighlights();
     view.clearChaosExecution();
@@ -342,7 +357,21 @@ export function createGame(view: BoardView): GameController {
       .querySelectorAll('.erow.chaos-resource-flash')
       .forEach((el) => el.classList.remove('chaos-resource-flash'));
   }
-  chaosCloseBtn?.addEventListener('click', hideChaosNotice);
+  chaosCloseBtn?.addEventListener('click', () => hideChaosNotice(true));
+  // v0.12.2: bấm ra ngoài thẻ hậu quả là đóng luôn; rê chuột/giữ trên thẻ
+  // thì tạm dừng đếm tự đóng để đọc cho hết.
+  document.addEventListener('pointerdown', (e) => {
+    if (!chaosNoticeEl || chaosNoticeEl.hidden) return;
+    if (!chaosNoticeEl.contains(e.target as Node)) hideChaosNotice(true);
+  });
+  chaosNoticeEl?.addEventListener('mouseenter', () => {
+    if (chaosNoticeTimer) clearTimeout(chaosNoticeTimer);
+    chaosNoticeTimer = null;
+  });
+  chaosNoticeEl?.addEventListener('mouseleave', () => {
+    if (!chaosNoticeEl || chaosNoticeEl.hidden || chaosNoticeTimer) return;
+    chaosNoticeTimer = setTimeout(() => hideChaosNotice(true), 2500);
+  });
 
   function flashChaosResources(notice: ChaosNoticeContent): void {
     document
@@ -435,11 +464,11 @@ export function createGame(view: BoardView): GameController {
     );
     chaosNoticeEl.hidden = false;
     chaosNoticeEl.scrollTop = 0;
-    chaosNoticeEl.classList.remove('show');
+    chaosNoticeEl.classList.remove('show', 'fading');
     void (chaosNoticeEl as HTMLElement).offsetWidth;
     chaosNoticeEl.classList.add('show');
     if (chaosNoticeTimer) clearTimeout(chaosNoticeTimer);
-    chaosNoticeTimer = setTimeout(hideChaosNotice, notice.durationMs);
+    chaosNoticeTimer = setTimeout(() => hideChaosNotice(true), notice.durationMs);
   }
 
   function legendEventText(ev: LegendEvent, text: string): string {
@@ -484,7 +513,7 @@ export function createGame(view: BoardView): GameController {
     }
     showEventNotice({
       kicker: isStage3
-        ? 'GIAI ĐOẠN 3/3 · HẬU QUẢ'
+        ? 'HẬU QUẢ'
         : 'ĐẾ GIANG VỪA TÁC ĐỘNG LÊN BÀN CỜ',
       title: notice.title,
       lines: [
@@ -501,7 +530,7 @@ export function createGame(view: BoardView): GameController {
         ...(legendNotice?.highlights ?? []),
       ],
       resources: notice.resources,
-      durationMs: 10000,
+      durationMs: 6000,
     });
   }
 
@@ -519,6 +548,15 @@ export function createGame(view: BoardView): GameController {
   let chaosStageTimer: ReturnType<typeof setTimeout> | null = null;
   let chaosPendingOnline = false;
   let chaosSkipNextOnline = false;
+  // v0.12.2: tự phân giải Đế Giang — tới lượt chủ, chờ ngắn để giữ quyền
+  // lăn thay thế rồi tự triển khai, không bắt bấm nút phân giải nữa.
+  let chaosAutoTimer: ReturnType<typeof setTimeout> | null = null;
+  let chaosAutoKey: string | null = null;
+  function cancelChaosAuto(): void {
+    if (chaosAutoTimer) clearTimeout(chaosAutoTimer);
+    chaosAutoTimer = null;
+    chaosAutoKey = null;
+  }
 
   function chaosReducedMotion(): boolean {
     try {
@@ -549,70 +587,51 @@ export function createGame(view: BoardView): GameController {
     });
   }
 
-  function renderChaosStageSteps(stage: 1 | 2 | 3): void {
-    chaosStageEl
-      ?.querySelectorAll<HTMLElement>('[data-chaos-step]')
-      .forEach((el) => {
-        const n = Number(el.dataset.chaosStep);
-        el.classList.toggle('on', n === stage);
-        el.classList.toggle('done', n < stage);
-      });
-  }
 
-  function showChaosStage(
-    stage: 1 | 2,
-    prep: ChaosPreparationContent,
-  ): void {
-    if (!chaosStageEl) return;
-    chaosStageEl.hidden = false;
-    chaosStageEl.classList.toggle('executing', stage === 2);
-    if (chaosStageKickerEl) {
-      chaosStageKickerEl.textContent =
-        stage === 1
-          ? 'GIAI ĐOẠN 1/3 · CHUẨN BỊ'
-          : 'GIAI ĐOẠN 2/3 · ĐANG THỰC HIỆN';
-    }
-    if (chaosStageTitleEl) {
-      chaosStageTitleEl.textContent =
-        stage === 1 ? prep.title : `ĐANG THỰC HIỆN · ${prep.effectLabel.toUpperCase()}`;
-    }
-    if (chaosStageBodyEl) chaosStageBodyEl.textContent = prep.line;
-    if (chaosStageDetailEl) chaosStageDetailEl.textContent = prep.detail;
-    if (chaosStageNextBtn) {
-      chaosStageNextBtn.disabled = false;
-      chaosStageNextBtn.textContent =
-        stage === 1 ? 'Thực hiện ngay' : 'Xem hậu quả';
-    }
-    if (chaosStageSkipBtn) chaosStageSkipBtn.disabled = false;
-    renderChaosStageSteps(stage);
+
+  // v0.12.2: dòng chữ nhẹ fade in/out báo Đế Giang chuẩn bị thi triển gì,
+  // thay dialog chuẩn bị giữa màn hình. Bấm vào dòng chữ = bỏ qua trình diễn.
+  function showChaosLine(text: string): void {
+    if (!chaosLineEl) return;
+    if (chaosLineTextEl) chaosLineTextEl.textContent = text;
+    chaosLineEl.hidden = false;
+    chaosLineEl.classList.remove('show', 'fading');
+    void (chaosLineEl as HTMLElement).offsetWidth;
+    chaosLineEl.classList.add('show');
   }
+  function fadeChaosLine(): void {
+    if (!chaosLineEl || chaosLineEl.hidden) return;
+    chaosLineEl.classList.remove('show');
+    chaosLineEl.classList.add('fading');
+    setTimeout(() => {
+      if (chaosLineEl) {
+        chaosLineEl.hidden = true;
+        chaosLineEl.classList.remove('fading');
+      }
+    }, 460);
+  }
+  function hideChaosLine(): void {
+    if (chaosLineEl) {
+      chaosLineEl.hidden = true;
+      chaosLineEl.classList.remove('show', 'fading');
+    }
+  }
+  chaosLineEl?.addEventListener('click', () => {
+    if (chaosPendingOnline) {
+      chaosSkipNextOnline = true;
+      chaosPendingOnline = false;
+      hideChaosLine();
+      return;
+    }
+    settleChaosStage('skip');
+  });
+
+
 
   function showChaosPendingOnline(): void {
     chaosPendingOnline = true;
     chaosSkipNextOnline = false;
-    if (!chaosStageEl) return;
-    chaosStageEl.hidden = false;
-    chaosStageEl.classList.remove('executing');
-    if (chaosStageKickerEl) {
-      chaosStageKickerEl.textContent = 'GIAI ĐOẠN 1/3 · CHUẨN BỊ';
-    }
-    if (chaosStageTitleEl) {
-      chaosStageTitleEl.textContent = 'ĐẾ GIANG CHUẨN BỊ PHÂN GIẢI';
-    }
-    if (chaosStageBodyEl) {
-      chaosStageBodyEl.textContent =
-        'Hỗn mang đang chuyển động — đang chờ máy chủ xác nhận mặt và hiệu ứng…';
-    }
-    if (chaosStageDetailEl) {
-      chaosStageDetailEl.textContent =
-        'Ngay khi máy chủ xác nhận, game sẽ công bố Đế Giang sắp làm gì rồi mới thực hiện trên bàn.';
-    }
-    if (chaosStageNextBtn) {
-      chaosStageNextBtn.disabled = true;
-      chaosStageNextBtn.textContent = 'Đang chờ xác nhận…';
-    }
-    if (chaosStageSkipBtn) chaosStageSkipBtn.disabled = false;
-    renderChaosStageSteps(1);
+    showChaosLine('Đế Giang chuẩn bị thi triển kỹ năng…');
   }
 
   function hideChaosStage(): void {
@@ -620,9 +639,11 @@ export function createGame(view: BoardView): GameController {
       chaosStageEl.hidden = true;
       chaosStageEl.classList.remove('executing');
     }
+    hideChaosLine();
   }
 
   function cancelChaosStage(): void {
+    cancelChaosAuto();
     chaosStageGen += 1;
     chaosPendingOnline = false;
     chaosSkipNextOnline = false;
@@ -682,15 +703,18 @@ export function createGame(view: BoardView): GameController {
     hideChaosNotice();
 
     if (!skipAll) {
-      showChaosStage(1, prep);
+      // v0.12.2: thông báo nhẹ fade in/out + nhiễu sóng, không dialog chặn.
+      showChaosLine(
+        `Đế Giang chuẩn bị thi triển: ${prep.effectLabel} (${prep.faceLabel})`,
+      );
       audio.play('summon');
-      const action = await waitChaosStage(reduced ? 750 : 1550, gen);
+      const action = await waitChaosStage(reduced ? 700 : 1500, gen);
       if (action === 'cancel' || gen !== chaosStageGen) return false;
       skipAll = action === 'skip';
+      fadeChaosLine();
     }
 
     if (!skipAll) {
-      showChaosStage(2, prep);
       view.markChaosExecution(notice.highlights);
       flashChaosResources(notice);
       if (plan) view.playChaosExecution(plan, 'charge');
@@ -1741,9 +1765,9 @@ export function createGame(view: BoardView): GameController {
         return {
           step: 1,
           total: 1,
-          title: 'Chọn tự phân giải hoặc lăn Đế Giang',
+          title: 'Bấm ô kề để lăn Đế Giang, hoặc để nó tự phân giải',
           detail:
-            'Bấm Hỗn Mang tự phân giải để xem dialog chuẩn bị, hiệu ứng trên bàn rồi hậu quả; hoặc bấm ô kề để lăn và mất lần phân giải lượt này.',
+            'Không bấm gì thì Đế Giang tự thi triển kỹ năng sau ít giây. Lăn thì mất lần phân giải lượt này.',
         };
       default:
         return {
@@ -1832,20 +1856,49 @@ export function createGame(view: BoardView): GameController {
       appendStepGuide(skillbar, {
         step: 1,
         total: 1,
-        title: 'Lượt này thuộc về Đế Giang — chọn tự phân giải hoặc lăn chính nó',
+        title: 'Đế Giang sắp tự thi triển kỹ năng…',
         detail:
-          'Bấm nút để xem dialog chuẩn bị, hiệu ứng trên bàn rồi hậu quả; hoặc chọn Đế Giang rồi bấm ô kề để lăn và mất lần phân giải.',
+          'Không cần bấm gì — kỹ năng tự triển khai sau ít giây. Muốn lăn Đế Giang thay thế (mất lần phân giải lượt này) thì bấm nút bên dưới rồi chọn ô kề.',
       });
-      const b = document.createElement('button');
-      b.dataset.skill = 'hon-mang';
-      b.textContent = 'Hỗn Mang tự phân giải';
-      b.addEventListener('click', () =>
-        void doSkill({ type: 'skill', at: { c: gate.c, r: gate.r }, skill: 'hon-mang' }),
-      );
-      skillbar.appendChild(b);
+      const roll = document.createElement('button');
+      roll.dataset.skill = 'lan-de-giang';
+      roll.textContent = 'Lăn Đế Giang thay thế';
+      roll.addEventListener('click', () => {
+        cancelChaosAuto();
+        const tok = view.cells[gate.r]?.[gate.c]?.querySelector('.tok') as
+          | HTMLElement
+          | null;
+        tok?.click();
+      });
+      skillbar.appendChild(roll);
+      const now = document.createElement('button');
+      now.dataset.skill = 'hon-mang';
+      now.textContent = 'Thi triển ngay';
+      now.addEventListener('click', () => {
+        cancelChaosAuto();
+        void doSkill({ type: 'skill', at: { c: gate.c, r: gate.r }, skill: 'hon-mang' });
+      });
+      skillbar.appendChild(now);
       show();
+      // Hẹn tự phân giải một lần cho đúng lượt này (khóa theo quân + số
+      // nước + lượt sống còn lại để render lại không hẹn chồng).
+      const key = `${gate.id}:${moveNo}:${gate.lifetimeLeft ?? 0}:${state.turn}`;
+      if (chaosAutoKey !== key) {
+        cancelChaosAuto();
+        chaosAutoKey = key;
+        const gatePos = { c: gate.c, r: gate.r };
+        chaosAutoTimer = setTimeout(() => {
+          chaosAutoTimer = null;
+          const g = deGiangGatePiece(state);
+          if (!g || g.c !== gatePos.c || g.r !== gatePos.r) return;
+          if (animating || botThinking || state.winner) return;
+          if (online && mySide !== state.turn) return;
+          void doSkill({ type: 'skill', at: gatePos, skill: 'hon-mang' });
+        }, chaosReducedMotion() ? 1600 : 3000);
+      }
       return;
     }
+    if (!gate || (p && p.id === gate.id)) cancelChaosAuto();
     if (!p || p.side !== state.turn || animating) {
       skillbar.hidden = true;
       return;

@@ -306,6 +306,7 @@ describe('v0.10.2 — thẻ thông báo + highlight trong game', () => {
       '<div id="tfbanner" hidden><span id="tfbText"></span></div>' +
        '<section id="chaosNotice" hidden><div id="chaosKicker"></div><h2 id="chaosTitle"></h2><ul id="chaosBody"></ul><button id="chaosClose">×</button></section>' +
       '<div id="chaosStage" hidden><div id="chaosStageKicker"></div><h2 id="chaosStageTitle"></h2><p id="chaosStageBody"></p><p id="chaosStageDetail"></p><div id="chaosStageSteps"></div><button id="chaosStageNext"></button><button id="chaosStageSkip"></button></div>' +
+      '<div id="chaosLine" hidden><span id="chaosLineText"></span></div>' +
       '<div id="tfmenu" hidden></div><div id="skillbar" hidden></div><div id="summonbar" hidden></div>' +
       '<button id="newGameBtn"></button><button id="undoBtn"></button><button id="tfBtn"></button>' +
       '<button id="convertBtn"></button><button id="infoBtn"></button><button id="skipBtn"></button>' +
@@ -314,7 +315,7 @@ describe('v0.10.2 — thẻ thông báo + highlight trong game', () => {
     return { view, game: createGame(view) };
   }
 
-  it('bấm tự phân giải hiện thẻ hậu quả, highlight ô bị diệt, nhật ký cùng nội dung; đóng thẻ xóa highlight', async () => {
+  it('thi triển hiện thẻ hậu quả, highlight ô bị diệt, nhật ký cùng nội dung; đóng thẻ xóa highlight', async () => {
     const { view, game } = buildGame();
     game.loadState(flipState('heads', 'nuot-ke-manh', [
       P('bao', 'o', 8, 2),
@@ -323,13 +324,13 @@ describe('v0.10.2 — thẻ thông báo + highlight trong game', () => {
       L('rua-co-dai', 'o', 2, 2, 8),
     ]));
     const btn = [...document.querySelectorAll('#skillbar button')].find((b) =>
-      b.textContent?.includes('Hỗn Mang tự phân giải'),
+      b.textContent?.includes('Thi triển ngay'),
     ) as HTMLButtonElement | undefined;
     expect(btn).toBeDefined();
     btn!.click();
     await new Promise((r) => setTimeout(r, 30));
     // v0.10.5: bỏ qua hai giai đoạn trình diễn để tới thẻ hậu quả.
-    (document.getElementById('chaosStageSkip') as HTMLButtonElement).click();
+    (document.getElementById('chaosLine') as HTMLElement).click();
     await new Promise((r) => setTimeout(r, 80));
 
     const notice = document.getElementById('chaosNotice')!;
@@ -348,6 +349,8 @@ describe('v0.10.2 — thẻ thông báo + highlight trong game', () => {
     );
 
     (document.getElementById('chaosClose') as HTMLButtonElement).click();
+    // v0.12.2: đóng bằng fade out — ẩn hẳn sau nhịp fade.
+    await new Promise((r) => setTimeout(r, 500));
     expect(notice.hidden).toBe(true);
     expect(view.cells[2]![8]!.classList.contains('chaos-hit')).toBe(false);
   });

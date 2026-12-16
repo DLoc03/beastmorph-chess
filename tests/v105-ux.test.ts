@@ -391,6 +391,7 @@ describe('v0.10.5 — chỉ dẫn từng bước trong UI', () => {
       '<section id="chaosNotice" hidden><div id="chaosKicker"></div><h2 id="chaosTitle"></h2><ul id="chaosBody"></ul><button id="chaosClose">×</button></section>' +
       '<div id="chaosStage" hidden><div id="chaosStageKicker"></div><h2 id="chaosStageTitle"></h2><p id="chaosStageBody"></p><p id="chaosStageDetail"></p>' +
       '<div id="chaosStageSteps"></div><button id="chaosStageNext"></button><button id="chaosStageSkip"></button></div>' +
+      '<div id="chaosLine" hidden><span id="chaosLineText"></span></div>' +
       '<div id="tfmenu" hidden></div><div id="skillbar" hidden></div><div id="summonbar" hidden></div>' +
       '<button id="newGameBtn"></button><button id="undoBtn"></button><button id="tfBtn"></button>' +
       '<button id="convertBtn"></button><button id="infoBtn"></button><button id="skipBtn"></button>' +
@@ -401,7 +402,7 @@ describe('v0.10.5 — chỉ dẫn từng bước trong UI', () => {
   const tick = () => new Promise((r) => setTimeout(r, 20));
 
 
-  it('Đế Giang: dialog chuẩn bị giữa màn hình → thực hiện trên bàn → thẻ hậu quả', async () => {
+  it('Đế Giang v0.12.2: dòng chữ nhẹ báo kỹ năng → thực hiện → thẻ hậu quả tự đóng', async () => {
     let seed = 1;
     for (;; seed++) {
       const a = chaosRandomStep(seed);
@@ -415,27 +416,49 @@ describe('v0.10.5 — chỉ dẫn từng bước trong UI', () => {
       { rngState: seed, spirit: { m: 8, o: 0 } },
     ));
     await tick();
+    // Không bắt bấm phân giải: có nút lăn thay thế + thi triển ngay,
+    // và hẹn tự thi triển sau cửa sổ chờ.
     const btn = [...document.querySelectorAll('#skillbar button')].find((b) =>
-      b.textContent?.includes('Hỗn Mang tự phân giải'),
+      b.textContent?.includes('Thi triển ngay'),
     ) as HTMLButtonElement;
+    expect(btn).toBeDefined();
+    expect(
+      [...document.querySelectorAll('#skillbar button')].some((b) =>
+        b.textContent?.includes('Lăn Đế Giang thay thế'),
+      ),
+    ).toBe(true);
     btn.click();
     await tick();
-    const stage = document.getElementById('chaosStage')!;
-    expect(stage.hidden).toBe(false);
-    expect(document.getElementById('chaosStageTitle')!.textContent).toContain('MẶT NGỬA · KHO TRỜI');
-    expect(document.getElementById('chaosStageBody')!.textContent).toContain('Kho trời mở cho phe Xanh');
-    (document.getElementById('chaosStageNext') as HTMLButtonElement).click();
-    await tick();
-    expect(stage.classList.contains('executing')).toBe(true);
-    expect(document.getElementById('chaosStageTitle')!.textContent).toContain('ĐANG THỰC HIỆN');
-    (document.getElementById('chaosStageSkip') as HTMLButtonElement).click();
-    await new Promise((r) => setTimeout(r, 80));
-    expect(stage.hidden).toBe(true);
+    const line = document.getElementById('chaosLine')!;
+    expect(line.hidden).toBe(false);
+    expect(document.getElementById('chaosLineText')!.textContent).toContain(
+      'Đế Giang chuẩn bị thi triển: Kho trời',
+    );
+    // Bấm dòng chữ = bỏ qua trình diễn, tới thẻ hậu quả.
+    line.click();
+    await new Promise((r) => setTimeout(r, 120));
     expect(document.getElementById('chaosNotice')!.hidden).toBe(false);
-    expect(document.getElementById('chaosKicker')!.textContent).toContain('GIAI ĐOẠN 3');
     expect(document.getElementById('chaosBody')!.textContent).toContain('+12🔮');
     expect(document.getElementById('movelog')!.textContent).toContain('+12🔮');
+    // Bấm ra ngoài thẻ = đóng (fade out).
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 500));
+    expect(document.getElementById('chaosNotice')!.hidden).toBe(true);
   });
+
+  it('Đế Giang v0.12.2: không bấm gì cũng tự thi triển sau cửa sổ chờ', async () => {
+    const { game } = buildGame();
+    game.loadState(bm(
+      [L('de-giang', 'm', 4, 7), P('meo', 'm', 0, 10), P('meo', 'o', 0, 0)],
+      { spirit: { m: 8, o: 0 } },
+    ));
+    await tick();
+    // Chờ qua cửa sổ tự phân giải (3s) + trình diễn, không bấm nút nào.
+    await new Promise((r) => setTimeout(r, 6500));
+    const log = document.getElementById('movelog')!.textContent ?? '';
+    const noticeShown = !document.getElementById('chaosNotice')!.hidden;
+    expect(log.includes('Đế Giang') || noticeShown).toBe(true);
+  }, 15000);
 
   it('Phượng hồi sinh: bước 1 chọn quân, bước 2 tế đàn, bước 3 nơi đặt quân hồi sinh', async () => {
     const { view, game } = buildGame();

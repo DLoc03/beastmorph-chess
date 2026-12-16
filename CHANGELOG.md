@@ -2,6 +2,16 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.12.2] — 2026-12-16
+
+**Cải thiện UX Đế Giang (Nguyen đề xuất):** tới lượt chủ Đế Giang, kỹ
+năng TỰ triển khai sau cửa sổ chờ ngắn để giữ quyền lăn thay thế —
+không còn bắt người chơi tự bấm phân giải. Dòng chữ nhẹ fade in/out
+báo Đế Giang chuẩn bị thi triển kỹ năng gì thay dialog chuẩn bị; hiệu
+ứng nhiễu sóng/hỗn độn giữ nguyên; màn hình trở về bình thường mới
+hiện thẻ hậu quả. Thẻ hậu quả fade in, tự đóng fade out sau ~6 giây,
+bấm ra ngoài đóng luôn, rê chuột trên thẻ tạm dừng đếm.
+
 ## [0.12.1] — 2026-12-16
 
 **Vá luật Pesta + Nguyệt Lão (Nguyen đính chính):** Pesta gieo bệnh
