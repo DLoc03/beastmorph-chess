@@ -1,51 +1,109 @@
-// Kho câu đố dân gian Việt Nam cho Nhân Sư (v0.12.0).
-// Mỗi câu có đúng 3 đáp án; `correct` là chỉ số đáp án đúng trong `options`.
-// Engine chọn câu bằng RNG trong state và không lặp câu trong một ván
-// (state.usedRiddleIds). Đáp án đúng KHÔNG được gửi xuống client của người
-// phải trả lời khi chơi online (xem filterStateForViewer ở fog.ts).
+// Ngân hàng câu đố Nhân Sư (v0.13.0): nhập tay, phân tầng dễ 20/vừa 40/khó trừu tượng 40.
+export type RiddleTier = 'de' | 'vua' | 'kho';
+export interface Riddle { id: string; question: string; answers: readonly string[]; tier: RiddleTier; }
 
-export interface Riddle {
-  id: string;
-  question: string;
-  options: readonly [string, string, string];
-  correct: number;
+/** Chuẩn hóa đáp án nhập tay: bỏ dấu, thường hóa, gọn khoảng trắng/dấu câu. */
+export function normalizeRiddleAnswer(text: string): string {
+  return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/** Đáp án nhập tay có khớp một cách gọi đúng không (bỏ tiền tố cái/con/quả/cây). */
+export function riddleAnswerMatches(given: string, answers: readonly string[]): boolean {
+  const strip = (t: string): string => normalizeRiddleAnswer(t).replace(/^(cai|con|qua|cay|chiec|dong) /, '');
+  const g = strip(given);
+  if (!g) return false;
+  return answers.some((a) => strip(a) === g || normalizeRiddleAnswer(a) === normalizeRiddleAnswer(given));
 }
 
 export const RIDDLES: readonly Riddle[] = [
-  { id: 'cay-dua', question: 'Cây gì không lá không cành, mà sinh ra quả ngọt lành ai ơi?', options: ['Cây cau', 'Cây chuối', 'Cây dừa'], correct: 2 },
-  { id: 'con-ong', question: 'Con gì bé tí tẹo teo, bay đi khắp chốn làm mật nuôi đời?', options: ['Con ong', 'Con ruồi', 'Con muỗi'], correct: 0 },
-  { id: 'cai-bong', question: 'Cái gì đi theo mình suốt ngày mà không bao giờ nắm được?', options: ['Cái bóng', 'Cơn gió', 'Tiếng vang'], correct: 0 },
-  { id: 'qua-trung', question: 'Quả gì không hái trên cây, vỏ trắng lòng đỏ, nở ra con gà?', options: ['Quả cam', 'Quả trứng', 'Quả bưởi'], correct: 1 },
-  { id: 'cay-tre', question: 'Cây gì thân đốt từng đoạn, lá xanh rì rào, làm nhà làm phên?', options: ['Cây mía', 'Cây tre', 'Cây ngô'], correct: 1 },
-  { id: 'con-tam', question: 'Con gì ăn lá dâu xanh, nhả ra sợi trắng dệt thành áo ai?', options: ['Con tằm', 'Con sâu', 'Con nhện'], correct: 0 },
-  { id: 'mat-troi', question: 'Cái gì sáng sớm mọc ở đằng đông, chiều về lặn xuống đằng tây?', options: ['Mặt trăng', 'Mặt trời', 'Ngôi sao'], correct: 1 },
-  { id: 'con-ca', question: 'Con gì không chân mà bơi giỏi, không phổi mà sống dưới nước?', options: ['Con ếch', 'Con cá', 'Con vịt'], correct: 1 },
-  { id: 'cai-den', question: 'Cái gì ban ngày đi ngủ, ban đêm thức dậy soi sáng nhà?', options: ['Cái đèn', 'Cái quạt', 'Cái gương'], correct: 0 },
-  { id: 'qua-dua-hau', question: 'Quả gì vỏ xanh ruột đỏ, hạt đen nhánh, ăn vào mát ruột ngày hè?', options: ['Quả thanh long', 'Quả dưa hấu', 'Quả đu đủ'], correct: 1 },
-  { id: 'con-kien', question: 'Con gì nhỏ bé siêng năng, tha mồi về tổ xếp hàng dài dài?', options: ['Con kiến', 'Con gián', 'Con dế'], correct: 0 },
-  { id: 'cai-thang', question: 'Cái gì có bậc mà không chân, giúp người leo lên mái nhà?', options: ['Cái ghế', 'Cái thang', 'Cái bàn'], correct: 1 },
-  { id: 'cay-lua', question: 'Cây gì hạt vàng trĩu bông, nuôi sống bao người khắp chốn quê hương?', options: ['Cây lúa', 'Cây khoai', 'Cây sắn'], correct: 0 },
-  { id: 'con-ga', question: 'Con gì sáng sớm gáy vang, gọi mặt trời dậy, gọi người ra đồng?', options: ['Con vịt', 'Con ngỗng', 'Con gà trống'], correct: 2 },
-  { id: 'cai-guong', question: 'Cái gì nhìn vào thấy mình, mà không phải là tranh vẽ?', options: ['Cái gương', 'Cửa sổ', 'Mặt hồ'], correct: 0 },
-  { id: 'qua-chuoi', question: 'Quả gì cong cong như lưỡi liềm, vỏ vàng ruột trắng, bóc ra ăn liền?', options: ['Quả xoài', 'Quả chuối', 'Quả lê'], correct: 1 },
-  { id: 'con-trau', question: 'Con gì sừng cong như trăng lưỡi liềm, kéo cày giúp người trên đồng ruộng?', options: ['Con bò', 'Con trâu', 'Con ngựa'], correct: 1 },
-  { id: 'cai-non', question: 'Cái gì đội trên đầu che nắng che mưa, làm bằng lá cọ lá dừa?', options: ['Cái nón lá', 'Cái khăn', 'Cái ô'], correct: 0 },
-  { id: 'song', question: 'Cái gì chảy mãi không ngừng, ra biển lớn mà không bao giờ cạn?', options: ['Con đường', 'Dòng sông', 'Cơn mưa'], correct: 1 },
-  { id: 'con-cho', question: 'Con gì trung thành giữ nhà, nghe tiếng người lạ là sủa vang vang?', options: ['Con mèo', 'Con chó', 'Con lợn'], correct: 1 },
-  { id: 'cay-cau', question: 'Cây gì thân thẳng vươn cao, buồng quả sai trĩu, lá xòe như quạt?', options: ['Cây cau', 'Cây bàng', 'Cây đa'], correct: 0 },
-  { id: 'qua-cam', question: 'Quả gì vỏ vàng múi mọng, bóc ra thơm ngát, vắt nước uống ngon?', options: ['Quả chanh', 'Quả cam', 'Quả quýt'], correct: 1 },
-  { id: 'con-oc', question: 'Con gì nhà mang trên lưng, đi đâu cũng chậm, gặp nguy rụt đầu?', options: ['Con cua', 'Con ốc', 'Con tôm'], correct: 1 },
-  { id: 'cai-keo', question: 'Cái gì hai lưỡi sắc bén, cắt vải cắt giấy mà không ăn được?', options: ['Cái kéo', 'Con dao', 'Cái cưa'], correct: 0 },
-  { id: 'mat-trang', question: 'Cái gì tròn vành vạnh đêm rằm, soi sáng sân nhà, khuyết rồi lại tròn?', options: ['Mặt trời', 'Mặt trăng', 'Đèn lồng'], correct: 1 },
-  { id: 'con-meo', question: 'Con gì râu dài mắt sáng, đêm đi bắt chuột, ngày nằm sưởi nắng?', options: ['Con mèo', 'Con thỏ', 'Con sóc'], correct: 0 },
-  { id: 'cay-bang', question: 'Cây gì lá to như quạt, hè che bóng mát, đông rụng lá vàng?', options: ['Cây phượng', 'Cây bàng', 'Cây xoan'], correct: 1 },
-  { id: 'qua-mit', question: 'Quả gì gai góc xù xì, bổ ra múi vàng thơm nức cả nhà?', options: ['Quả mít', 'Quả sầu riêng', 'Quả dứa'], correct: 0 },
-  { id: 'con-vit', question: 'Con gì chân có màng bơi, kêu cạp cạp, đẻ trứng bên ao?', options: ['Con gà', 'Con vịt', 'Con ngan'], correct: 1 },
-  { id: 'cai-ao', question: 'Cái gì có cổ có tay mà không có đầu, mặc vào ấm người?', options: ['Cái áo', 'Cái quần', 'Cái mũ'], correct: 0 },
-  { id: 'lua', question: 'Cái gì càng cho ăn càng lớn, cho uống nước vào lại chết ngay?', options: ['Cây cối', 'Ngọn lửa', 'Con thú'], correct: 1 },
-  { id: 'con-nhen', question: 'Con gì giăng tơ khắp góc nhà, chờ ruồi muỗi mắc vào mà ăn?', options: ['Con nhện', 'Con kiến', 'Con bướm'], correct: 0 },
-  { id: 'qua-dua', question: 'Quả gì mắt chi chít quanh mình, gọt vỏ ăn giòn, lá dài như kiếm?', options: ['Quả dứa (thơm)', 'Quả na', 'Quả mãng cầu'], correct: 0 },
-  { id: 'cai-giuong', question: 'Cái gì có chân mà không đi, đêm người nằm ngủ, ngày người ngồi chơi?', options: ['Cái giường', 'Cái tủ', 'Cái ghế'], correct: 0 },
-  { id: 'con-buom', question: 'Con gì cánh mỏng đủ màu, bay lượn vườn hoa, xưa là sâu bướm?', options: ['Con chuồn chuồn', 'Con bướm', 'Con ong'], correct: 1 },
-  { id: 'tieng-vang', question: 'Cái gì nói theo mình từng tiếng, mà không hề có miệng?', options: ['Tiếng vang', 'Cái loa', 'Con vẹt'], correct: 0 },
-];
+  { id: 'mat-troi', question: 'Sáng mọc ở đằng đông, chiều lặn ở đằng tây, là gì?', answers: ["mặt trời", "mat troi"], tier: 'de' },
+  { id: 'mat-trang', question: 'Đêm rằm tròn vành vạnh, khuyết rồi lại tròn, là gì?', answers: ["mặt trăng", "mat trang"], tier: 'de' },
+  { id: 'con-ga-trong', question: 'Sáng sớm gáy vang gọi người thức dậy, là con gì?', answers: ["con gà trống", "gà trống", "con gà", "gà", "con ga trong", "ga trong", "con ga", "ga"], tier: 'de' },
+  { id: 'con-cho', question: 'Trung thành giữ nhà, thấy người lạ là sủa, là con gì?', answers: ["con chó", "chó", "con cho", "cho"], tier: 'de' },
+  { id: 'con-meo', question: 'Râu dài, mắt sáng, đêm đi bắt chuột, là con gì?', answers: ["con mèo", "mèo", "con meo", "meo"], tier: 'de' },
+  { id: 'qua-chuoi', question: 'Quả cong cong, vỏ vàng, bóc ra ăn liền, là quả gì?', answers: ["quả chuối", "chuối", "qua chuoi", "chuoi"], tier: 'de' },
+  { id: 'qua-trung', question: 'Vỏ trắng lòng đỏ, không hái trên cây, ấp nở ra gà con, là gì?', answers: ["quả trứng", "trứng", "qua trung", "trung"], tier: 'de' },
+  { id: 'cai-den', question: 'Ban đêm thắp lên soi sáng cả nhà, là cái gì?', answers: ["cái đèn", "đèn", "cai den", "den"], tier: 'de' },
+  { id: 'con-ca', question: 'Không chân mà bơi giỏi, sống cả đời dưới nước, là con gì?', answers: ["con cá", "cá", "con ca", "ca"], tier: 'de' },
+  { id: 'con-ong', question: 'Bé tí, bay khắp vườn hoa, làm mật ngọt nuôi đời, là con gì?', answers: ["con ong", "ong"], tier: 'de' },
+  { id: 'qua-dua-hau', question: 'Vỏ xanh ruột đỏ, hạt đen, ăn mát ngày hè, là quả gì?', answers: ["quả dưa hấu", "dưa hấu", "qua dua hau", "dua hau"], tier: 'de' },
+  { id: 'cai-guong', question: 'Nhìn vào thấy chính mình mà không phải tranh vẽ, là cái gì?', answers: ["cái gương", "gương", "cai guong", "guong"], tier: 'de' },
+  { id: 'con-trau', question: 'Sừng cong như trăng lưỡi liềm, kéo cày trên ruộng, là con gì?', answers: ["con trâu", "trâu", "con trau", "trau"], tier: 'de' },
+  { id: 'cai-non-la', question: 'Đội trên đầu che nắng che mưa, làm bằng lá, là cái gì?', answers: ["cái nón lá", "nón lá", "cái nón", "nón", "cai non la", "non la", "cai non", "non"], tier: 'de' },
+  { id: 'con-vit', question: 'Chân có màng bơi, kêu cạp cạp bên ao, là con gì?', answers: ["con vịt", "vịt", "con vit", "vit"], tier: 'de' },
+  { id: 'qua-cam', question: 'Vỏ vàng, múi mọng nước, vắt ra uống thơm ngon, là quả gì?', answers: ["quả cam", "cam", "qua cam"], tier: 'de' },
+  { id: 'cai-keo', question: 'Hai lưỡi sắc bén, cắt vải cắt giấy, là cái gì?', answers: ["cái kéo", "kéo", "cai keo", "keo"], tier: 'de' },
+  { id: 'con-kien', question: 'Nhỏ bé siêng năng, tha mồi về tổ xếp thành hàng dài, là con gì?', answers: ["con kiến", "kiến", "con kien", "kien"], tier: 'de' },
+  { id: 'cay-lua', question: 'Hạt vàng trĩu bông, xay ra gạo nuôi sống bao người, là cây gì?', answers: ["cây lúa", "lúa", "cay lua", "lua"], tier: 'vua' },
+  { id: 'con-tam', question: 'Ăn lá dâu, nhả sợi trắng dệt thành lụa, là con gì?', answers: ["con tằm", "tằm", "con tam", "tam"], tier: 'vua' },
+  { id: 'cay-dua', question: 'Thân cao không cành, quả chứa nước ngọt mát, là cây gì?', answers: ["cây dừa", "dừa", "cay dua", "dua"], tier: 'vua' },
+  { id: 'cai-thang', question: 'Có bậc mà không chân, giúp người leo lên cao, là cái gì?', answers: ["cái thang", "thang", "cai thang"], tier: 'vua' },
+  { id: 'cay-cau', question: 'Thân thẳng vươn cao, buồng quả sai, lá xòe như quạt, là cây gì?', answers: ["cây cau", "cau", "cay cau"], tier: 'vua' },
+  { id: 'con-oc', question: 'Nhà mang trên lưng, bò chậm chạp, gặp nguy rụt đầu vào vỏ, là con gì?', answers: ["con ốc", "ốc", "con oc", "oc"], tier: 'vua' },
+  { id: 'cay-bang', question: 'Lá to như quạt, hè che bóng mát, đông rụng lá, là cây gì?', answers: ["cây bàng", "bàng", "cay bang", "bang"], tier: 'vua' },
+  { id: 'qua-mit', question: 'Vỏ gai xù xì, bổ ra múi vàng thơm nức, là quả gì?', answers: ["quả mít", "mít", "qua mit", "mit"], tier: 'vua' },
+  { id: 'cai-ao', question: 'Có cổ có tay mà không có đầu, mặc vào ấm người, là cái gì?', answers: ["cái áo", "áo", "cai ao", "ao"], tier: 'vua' },
+  { id: 'ngon-lua', question: 'Càng cho củi càng lớn, dội nước vào thì tắt, là gì?', answers: ["ngọn lửa", "lửa", "ngon lua", "lua"], tier: 'vua' },
+  { id: 'con-nhen', question: 'Giăng tơ ở góc nhà, chờ ruồi muỗi mắc vào, là con gì?', answers: ["con nhện", "nhện", "con nhen", "nhen"], tier: 'vua' },
+  { id: 'qua-dua', question: 'Mắt chi chít quanh mình, lá dài như kiếm, gọt vỏ ăn giòn ngọt, là quả gì?', answers: ["quả dứa", "dứa", "quả thơm", "thơm", "qua dua", "dua", "qua thom", "thom"], tier: 'vua' },
+  { id: 'cai-giuong', question: 'Có chân mà không đi, đêm người nằm ngủ trên đó, là cái gì?', answers: ["cái giường", "giường", "cai giuong", "giuong"], tier: 'vua' },
+  { id: 'con-buom', question: 'Cánh mỏng đủ màu bay lượn vườn hoa, thuở nhỏ là sâu, là con gì?', answers: ["con bướm", "bướm", "con buom", "buom"], tier: 'vua' },
+  { id: 'con-cua', question: 'Tám cẳng hai càng, bò ngang, sống ở đồng nước, là con gì?', answers: ["con cua", "cua"], tier: 'vua' },
+  { id: 'con-tom', question: 'Râu dài, lưng cong, bơi giật lùi dưới nước, là con gì?', answers: ["con tôm", "tôm", "con tom", "tom"], tier: 'vua' },
+  { id: 'cay-chuoi', question: 'Thân mềm nhiều bẹ, lá to rách tua, buồng quả trĩu nặng, là cây gì?', answers: ["cây chuối", "chuối", "cay chuoi", "chuoi"], tier: 'vua' },
+  { id: 'cai-choi', question: 'Càng quét càng mòn, nhà sạch nhờ nó, là cái gì?', answers: ["cái chổi", "chổi", "cai choi", "choi"], tier: 'vua' },
+  { id: 'cai-noi', question: 'Bụng tròn đựng nước, ngồi trên bếp nấu cơm canh, là cái gì?', answers: ["cái nồi", "nồi", "cai noi", "noi"], tier: 'vua' },
+  { id: 'cai-quat', question: 'Xòe ra phe phẩy tạo gió mát ngày hè, là cái gì?', answers: ["cái quạt", "quạt", "cai quat", "quat"], tier: 'vua' },
+  { id: 'dong-ho', question: 'Có kim mà không khâu vá, chỉ giờ giấc cho người, là cái gì?', answers: ["đồng hồ", "cái đồng hồ", "dong ho", "cai dong ho"], tier: 'vua' },
+  { id: 'chia-khoa', question: 'Răng cưa nhỏ xíu, tra vào ổ là mở được cửa, là cái gì?', answers: ["chìa khóa", "chìa khoá", "chìa", "chia khoa", "chia"], tier: 'vua' },
+  { id: 'banh-chung', question: 'Vuông vức gói lá dong, nhân đỗ thịt, Tết mới có, là bánh gì?', answers: ["bánh chưng", "banh chung"], tier: 'vua' },
+  { id: 'cai-trong', question: 'Bụng rỗng da căng, đánh vào kêu thùng thùng, là cái gì?', answers: ["cái trống", "trống", "cai trong", "trong"], tier: 'vua' },
+  { id: 'con-rua', question: 'Mai cứng như đá, cổ rụt ra rụt vào, sống lâu trăm tuổi, là con gì?', answers: ["con rùa", "rùa", "con rua", "rua"], tier: 'vua' },
+  { id: 'con-voi', question: 'Tai to như quạt, vòi dài, ngà trắng, thân hình đồ sộ, là con gì?', answers: ["con voi", "voi"], tier: 'vua' },
+  { id: 'con-khi', question: 'Leo trèo thoăn thoắt, đuôi dài, thích ăn chuối, là con gì?', answers: ["con khỉ", "khỉ", "con khi", "khi"], tier: 'vua' },
+  { id: 'cay-phuong', question: 'Hè về hoa đỏ rực sân trường, báo mùa thi đến, là cây gì?', answers: ["cây phượng", "phượng", "cây hoa phượng", "hoa phượng", "cay phuong", "phuong", "cay hoa phuong", "hoa phuong"], tier: 'vua' },
+  { id: 'cai-ban', question: 'Bốn chân đứng yên, mặt phẳng để đặt sách vở, là cái gì?', answers: ["cái bàn", "bàn", "cai ban", "ban"], tier: 'vua' },
+  { id: 'doi-dep', question: 'Hai anh em song sinh, ngày ngày bị giẫm dưới chân, là gì?', answers: ["đôi dép", "dép", "doi dep", "dep"], tier: 'vua' },
+  { id: 'cai-mu', question: 'Đội trên đầu, có vành che nắng, không phải nón lá, là cái gì?', answers: ["cái mũ", "mũ", "cai mu", "mu"], tier: 'vua' },
+  { id: 'hoa-sen', question: 'Sống giữa bùn mà hoa thơm thanh khiết, hạt ăn bùi, là hoa gì?', answers: ["hoa sen", "sen", "cây sen", "cay sen"], tier: 'vua' },
+  { id: 'con-ech', question: 'Da xanh, nhảy xa, mưa xuống kêu ộp ộp ngoài ao, là con gì?', answers: ["con ếch", "ếch", "con ech", "ech"], tier: 'vua' },
+  { id: 'con-mua', question: 'Từ trời rơi xuống, tưới mát ruộng đồng, là gì?', answers: ["cơn mưa", "mưa", "con mua", "mua"], tier: 'vua' },
+  { id: 'con-gio', question: 'Không thấy hình, chỉ nghe tiếng xào xạc lá cây, là gì?', answers: ["cơn gió", "gió", "con gio", "gio"], tier: 'vua' },
+  { id: 'cai-thuyen', question: 'Không chân mà đi trên nước, chở người qua sông, là cái gì?', answers: ["cái thuyền", "thuyền", "con thuyền", "cai thuyen", "thuyen", "con thuyen"], tier: 'vua' },
+  { id: 'cai-ho', question: 'Càng lấy đất đi, nó càng lớn thêm, là gì?', answers: ["cái hố", "hố", "cai ho", "ho"], tier: 'kho' },
+  { id: 'ban-do', question: 'Có sông núi thành phố mà không có người ở, có đường mà không xe chạy, là gì?', answers: ["bản đồ", "cái bản đồ", "ban do", "cai ban do"], tier: 'kho' },
+  { id: 'ngay-mai', question: 'Luôn luôn sắp đến mà không bao giờ tới, là gì?', answers: ["ngày mai", "ngay mai"], tier: 'kho' },
+  { id: 'cai-ten', question: 'Của riêng bạn mà người khác dùng nhiều hơn bạn, là gì?', answers: ["cái tên", "tên", "cai ten", "ten"], tier: 'kho' },
+  { id: 'cai-khan', question: 'Càng lau khô cho người khác, chính nó càng ướt, là gì?', answers: ["cái khăn", "khăn", "cai khan", "khan"], tier: 'kho' },
+  { id: 'cau-thang', question: 'Đi lên đi xuống cả ngày mà chẳng hề di chuyển, là gì?', answers: ["cầu thang", "cái cầu thang", "cau thang", "cai cau thang"], tier: 'kho' },
+  { id: 'cai-chai', question: 'Có cổ mà không có đầu, có miệng mà không nói, là gì?', answers: ["cái chai", "chai", "cai chai"], tier: 'kho' },
+  { id: 'cam-lanh', question: 'Người ta mắc phải nó mà không ai nhìn thấy, mắc vào thì hắt hơi sổ mũi, là gì?', answers: ["cảm lạnh", "bệnh cảm lạnh", "cảm", "cam lanh", "benh cam lanh", "cam"], tier: 'kho' },
+  { id: 'tieng-vong', question: 'Nói gì nó đáp nấy, không miệng không lưỡi, càng xa càng nhỏ dần, là gì?', answers: ["tiếng vọng", "vọng", "tiếng vang", "vang", "tieng vong", "vong", "tieng vang"], tier: 'kho' },
+  { id: 'kien-thuc', question: 'Càng chia sẻ cho người khác, mình càng có nhiều hơn, là gì?', answers: ["kiến thức", "kien thuc"], tier: 'kho' },
+  { id: 'cay-kim', question: 'Có mắt mà không nhìn thấy, thân mảnh luồn chỉ khâu vá, là gì?', answers: ["cây kim", "kim", "cái kim", "cay kim", "cai kim"], tier: 'kho' },
+  { id: 'dong-song', question: 'Chạy mãi không ngừng, có bờ mà không có chân, đổ ra biển không bao giờ cạn, là gì?', answers: ["dòng sông", "sông", "con sông", "dong song", "song", "con song"], tier: 'kho' },
+  { id: 'bong-toi', question: 'Càng có nhiều ánh sáng, nó càng biến mất, là gì?', answers: ["bóng tối", "bong toi"], tier: 'kho' },
+  { id: 'bi-mat', question: 'Càng nhiều người biết, nó càng không còn là chính nó, là gì?', answers: ["bí mật", "bi mat"], tier: 'kho' },
+  { id: 'cai-luoc', question: 'Có răng mà không cắn, ngày ngày chải đầu cho người, là gì?', answers: ["cái lược", "lược", "cai luoc", "luoc"], tier: 'kho' },
+  { id: 'con-tem', question: 'Dán lên phong bì, đi khắp thế giới mà không rời chỗ, là gì?', answers: ["con tem", "tem", "cái tem", "cai tem"], tier: 'kho' },
+  { id: 'cay-nen', question: 'Thân càng cháy càng ngắn, nước mắt chảy dài mà không buồn, là gì?', answers: ["cây nến", "nến", "ngọn nến", "cay nen", "nen", "ngon nen"], tier: 'kho' },
+  { id: 'loi-hua', question: 'Nói ra thì nhẹ, giữ được mới nặng, phá vỡ thì mất lòng tin, là gì?', answers: ["lời hứa", "loi hua"], tier: 'kho' },
+  { id: 'su-im-lang', question: 'Phá vỡ nó chỉ bằng cách gọi tên nó, là gì?', answers: ["sự im lặng", "im lặng", "su im lang", "im lang"], tier: 'kho' },
+  { id: 'cai-bong', question: 'Đi theo bạn suốt ngày nắng, không nắm được, đêm tối thì biến mất, là gì?', answers: ["cái bóng", "bóng", "cai bong", "bong"], tier: 'kho' },
+  { id: 'suy-nghi', question: 'Không ai thấy được, không ai chạm được, mà điều khiển mọi hành động của bạn, là gì?', answers: ["suy nghĩ", "ý nghĩ", "suy nghi", "y nghi"], tier: 'kho' },
+  { id: 'thoi-gian', question: 'Không chờ đợi ai, mất đi không lấy lại được, ai cũng có mà không ai giữ được, là gì?', answers: ["thời gian", "thoi gian"], tier: 'kho' },
+  { id: 'tuong-lai', question: 'Chưa ai từng nhìn thấy, ai cũng hướng về, đến nơi thì nó đã thành hiện tại, là gì?', answers: ["tương lai", "tuong lai"], tier: 'kho' },
+  { id: 'bot-bien', question: 'Đầy lỗ mà vẫn giữ được nước, càng bóp càng xẹp, là gì?', answers: ["bọt biển", "miếng bọt biển", "bot bien", "mieng bot bien"], tier: 'kho' },
+  { id: 'giac-mo', question: 'Đến khi bạn ngủ, biến mất khi bạn tỉnh, có thật trong đầu mà không thật ngoài đời, là gì?', answers: ["giấc mơ", "mơ", "giac mo", "mo"], tier: 'kho' },
+  { id: 'ky-uc', question: 'Giữ lại những gì đã qua, càng lâu càng mờ, mất nó là mất một phần chính mình, là gì?', answers: ["ký ức", "trí nhớ", "ky uc", "tri nho"], tier: 'kho' },
+  { id: 'hoi-tho', question: 'Vào ra không ngừng, dừng lại là sự sống dừng theo, là gì?', answers: ["hơi thở", "hoi tho"], tier: 'kho' },
+  { id: 'dau-chan', question: 'Bạn đi đến đâu nó ở lại đó, mà không hề bước theo bạn, là gì?', answers: ["dấu chân", "dau chan"], tier: 'kho' },
+  { id: 'qua-khu', question: 'Đã qua rồi không quay lại được, chỉ còn trong ký ức, là gì?', answers: ["quá khứ", "qua khu"], tier: 'kho' },
+  { id: 'loi-noi', question: 'Thốt ra rồi không thu lại được, nhẹ như gió mà có thể làm đau người, là gì?', answers: ["lời nói", "loi noi"], tier: 'kho' },
+  { id: 'chan-troi', question: 'Càng đi về phía nó, nó càng lùi xa, không bao giờ chạm tới, là gì?', answers: ["chân trời", "đường chân trời", "chan troi", "duong chan troi"], tier: 'kho' },
+  { id: 'giai-dieu', question: 'Không nhìn thấy, không cầm được, mà ở lại trong đầu cả ngày, là gì?', answers: ["giai điệu", "điệu nhạc", "giai dieu", "dieu nhac"], tier: 'kho' },
+  { id: 'thoi-quen', question: 'Lặp lại mỗi ngày thành nếp, bỏ thì khó, giữ thì dễ, là gì?', answers: ["thói quen", "thoi quen"], tier: 'kho' },
+  { id: 'su-that', question: 'Càng che giấu càng lộ, nói ra có khi đau mà giải thoát, là gì?', answers: ["sự thật", "su that"], tier: 'kho' },
+  { id: 'co-hoi', question: 'Đến không báo trước, qua rồi khó gặp lại, nắm được thì đổi đời, là gì?', answers: ["cơ hội", "co hoi"], tier: 'kho' },
+  { id: 'tuoi', question: 'Càng sống lâu càng tăng, không ai mua được, ai hỏi cũng phải trả lời bằng con số, là gì?', answers: ["tuổi", "tuổi tác", "số tuổi", "tuoi", "tuoi tac", "so tuoi"], tier: 'kho' },];

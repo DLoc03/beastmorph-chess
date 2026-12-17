@@ -128,7 +128,7 @@ describe('thanh bá chủ (GĐ3)', () => {
     expect(document.getElementById('legendPanel')!.hidden).toBe(false);
     expect(slot('t-rex').classList.contains('avail')).toBe(true); // giá 20, đủ
     expect(slot('rong').classList.contains('lack')).toBe(true); // giá 25
-    expect(slot('rong').textContent).toContain('thiếu 5');
+    expect(slot('rong').textContent).toContain('thiếu 8');
     expect(slot('rua-co-dai').classList.contains('used')).toBe(true);
     expect(slot('rua-co-dai').textContent).toContain('đã dùng');
     expect(document.getElementById('snumM')!.textContent).toBe('20/30');
@@ -147,7 +147,7 @@ describe('thanh bá chủ (GĐ3)', () => {
     expect(rex.classList.contains('onboard')).toBe(true);
     expect(rex.textContent).toContain('⏳ 7'); // T-Rex tồn tại 7 lượt từ v0.11.1
     expect(rex.textContent).not.toContain('ăn còn'); // maxCaptures đã xóa ở v0.2
-    expect(slot('rong').textContent).toContain('đang có thần thú');
+    expect(slot('rong').textContent).toContain('đang có thần thoại');
     expect(slot('rong').disabled).toBe(true);
   });
 });
@@ -167,7 +167,7 @@ describe('luồng triệu hồi qua click (GĐ3)', () => {
     const s = game.getState();
     const rong = s.pieces.find((p) => p.slug === 'rong');
     expect(rong).toMatchObject({ kind: 'legend', c: 1, r: 9 });
-    expect(s.spirit.m).toBe(30 - 25);
+    expect(s.spirit.m).toBe(30 - 28);
     expect(s.turn).toBe('o');
     expect(tokAt(view, 9, 1).dataset.piece).toBe('rong');
     expect(document.getElementById('movelog')!.textContent).toContain(
@@ -211,7 +211,7 @@ describe('thanh kỹ năng + hiến tế + đổi (GĐ3)', () => {
     expect(s.pieces.some((p) => p.slug === 'rong')).toBe(true);
     // …nhưng v0.3 (mục D): các ô đất trúng lửa TIẾP TỤC CHÁY 2 ply và hiện
     // lớp lửa .fireov trên bàn (v0.2 khẳng định burning rỗng + không .fireov).
-    expect(s.burning).toHaveLength(8);
+    expect(s.burning).toHaveLength(9);
     expect(s.burning.every((b) => b.turnsLeft === 2)).toBe(true);
     expect(view.element.querySelector('.fireov')).not.toBeNull();
     // v0.10.6: bỏ emoji 🔥 — lửa âm ỉ vẽ trên canvas .firefx phủ bàn,
@@ -260,7 +260,7 @@ describe('thanh kỹ năng + hiến tế + đổi (GĐ3)', () => {
     expect(s.pieces.some((p) => p.slug === 'soi')).toBe(true); // chỉ ở dải ngang → sống
     expect(s.pieces.some((p) => p.slug === 'bao')).toBe(true); // ngoài cả hai dải → sống
     expect(s.burning.length).toBeGreaterThan(0);
-    expect(s.burning.every((b) => b.c === 4)).toBe(true); // v0.11.1: cháy trục trung tâm
+    expect(new Set(s.burning.map((b) => b.c))).toEqual(new Set([3, 4, 5])); // v0.13.0 toàn bề ngang
     expect(document.getElementById('movelog')!.textContent).toContain('đường thẳng dọc');
   });
 

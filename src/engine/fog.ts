@@ -51,7 +51,7 @@ export function fogOwnerAgainst(state: GameState, viewer: Side): Side | null {
 export function filterStateForViewer(state: GameState, viewer: Side): GameState {
   const fogOwner = fogOwnerAgainst(state, viewer);
   const pending = state.pendingRiddle
-    ? { ...state.pendingRiddle, correctIndex: -1 }
+    ? { ...state.pendingRiddle, correctIndex: -1, answers: undefined }
     : state.pendingRiddle;
   if (!fogOwner) {
     return { ...state, pendingRiddle: pending, rngState: 0 };

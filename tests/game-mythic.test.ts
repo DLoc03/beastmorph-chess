@@ -1,5 +1,5 @@
 // ============================================================
-// v0.7.0 — UI chế độ THẦN THOẠI: bàn dựng 11×13 (143 ô), hộp thoại Ván
+// v0.7.0 — UI chế độ THẦN THOẠI: bàn dựng 13×13 (169 ô), hộp thoại Ván
 // mới có radio Thần Thoại và mở được ván than-thoai (24 quân), thanh
 // thần thú khóa CỔ THẦN trước điểm chuyển và mở sau điểm chuyển.
 // ============================================================
@@ -54,16 +54,16 @@ function buildFreshGame(): { board: HTMLElement; view: BoardView; game: GameCont
 const $ = (id: string) => document.getElementById(id);
 
 describe('Thần Thoại — UI (v0.7.0)', () => {
-  it('buildBoard dựng 99 ô ở chế độ thường; setBoardMode(than-thoai) dựng lại 143 ô + class mythic', () => {
+  it('buildBoard dựng 99 ô ở chế độ thường; setBoardMode(than-thoai) dựng lại 169 ô + class mythic', () => {
     const { board, view } = buildFreshGame();
     expect(board.querySelectorAll('.cell')).toHaveLength(99);
     expect(board.classList.contains('mythic')).toBe(false);
     view.setBoardMode('than-thoai');
     expect(view.getBoardMode()).toBe('than-thoai');
-    expect(board.querySelectorAll('.cell')).toHaveLength(143);
+    expect(board.querySelectorAll('.cell')).toHaveLength(169);
     expect(board.classList.contains('mythic')).toBe(true);
     expect(view.cells).toHaveLength(13);
-    expect(view.cells[0]).toHaveLength(11);
+    expect(view.cells[0]).toHaveLength(13);
     // 24 token khai cuộc Thần Thoại trên bàn
     expect(board.querySelectorAll('.tok')).toHaveLength(24);
     // Dựng lại về chế độ thường: 99 ô, 16 token
@@ -84,7 +84,7 @@ describe('Thần Thoại — UI (v0.7.0)', () => {
     const s = game.getState();
     expect(s.mode).toBe('than-thoai');
     expect(s.pieces).toHaveLength(24);
-    expect(board.querySelectorAll('.cell')).toHaveLength(143);
+    expect(board.querySelectorAll('.cell')).toHaveLength(169);
     expect($('modeText')?.textContent).toContain('Thần Thoại');
     expect(($('energyPanel') as HTMLElement).hidden).toBe(false);
   });

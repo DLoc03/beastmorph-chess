@@ -3,7 +3,8 @@
 // nước nay được BỎ QUA LƯỢT (hành động 'pass' ở apply.ts); hai bên cùng bí kéo
 // dài tới PASS_DRAW_LIMIT pass liên tiếp thì hòa ('pass-draw', chốt ở applyPass).
 
-import { denOwnerAt, pieceDef, turnLimitFor } from './rules';
+import { pieceDef, turnLimitFor } from './rules';
+import { denOwnerOf } from './state';
 import { type GameState, type Side, type WinnerInfo } from './state';
 
 function rankSum(state: GameState, side: Side): number {
@@ -19,7 +20,7 @@ export function getWinner(state: GameState): WinnerInfo | null {
   // 1. Quân thường vào hang đối phương thì thắng ngay (bá chủ không vào hang được).
   for (const p of state.pieces) {
     if (p.kind !== 'normal') continue;
-    const den = denOwnerAt(p.c, p.r, state.mode);
+    const den = denOwnerOf(state, p.c, p.r);
     if (den && den !== p.side) return { winner: p.side, reason: 'den' };
   }
 

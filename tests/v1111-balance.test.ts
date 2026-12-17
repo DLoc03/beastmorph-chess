@@ -176,7 +176,7 @@ describe('v0.11.1 — Thương Long / T-Rex / Rùa', () => {
   });
 });
 
-describe('v0.11.1 — Phượng Hoàng / Rồng bay 8 hướng + cháy trục trung tâm', () => {
+describe('v0.11.1/v0.13.0 — Phượng Hoàng / Rồng bay 8 hướng + cháy toàn quy mô', () => {
   it('Phượng bay chéo 3 ô qua sông, ăn quân đáp đích', () => {
     const s = bm([...SPARE(), L('phuong-hoang', 'm', 0, 8, 5), P('bao', 'o', 3, 5)]);
     const targets = movesForPiece(s, find(s, 'phuong-hoang')!).map((p) => `${p.c},${p.r}`);
@@ -187,7 +187,7 @@ describe('v0.11.1 — Phượng Hoàng / Rồng bay 8 hướng + cháy trục tr
     expect(find(s2, 'bao', 'o')).toBeUndefined();
   });
 
-  it('Rồng bay chéo 3 ô; dải thẳng DỌC cháy chỉ cột trung tâm, NGANG chỉ hàng trung tâm', () => {
+  it('Rồng bay chéo 3 ô; dải thẳng cháy TOÀN bề ngang (v0.13.0)', () => {
     const s = bm([...SPARE(), L('rong', 'm', 4, 5, 5)]);
     const targets = movesForPiece(s, find(s, 'rong')!).map((p) => `${p.c},${p.r}`);
     expect(targets).toContain('7,8');
@@ -196,28 +196,23 @@ describe('v0.11.1 — Phượng Hoàng / Rồng bay 8 hướng + cháy trục tr
       type: 'skill', at: { c: 4, r: 5 }, skill: 'phun-lua', mode: 'duong-thang', dir: 'doc',
     });
     expect(doc.burning.length).toBeGreaterThan(0);
-    expect(doc.burning.every((b) => b.c === 4)).toBe(true);
+    expect(new Set(doc.burning.map((b) => b.c))).toEqual(new Set([3, 4, 5]));
     const ngang = applyAction(s, {
       type: 'skill', at: { c: 4, r: 5 }, skill: 'phun-lua', mode: 'duong-thang', dir: 'ngang',
     });
-    expect(ngang.burning.every((b) => b.r === 5)).toBe(true);
-    expect(ngang.burning.map((b) => b.c).sort()).toEqual([0, 3, 5, 8]);
+    expect(new Set(ngang.burning.map((b) => b.r))).toEqual(new Set([4, 5, 6]));
   });
 });
 
-describe('v0.11.1 — Ngưu Lộc rừng 5×5 giá 18', () => {
-  it('giá 18🔮 sống 7; rừng 5×5', () => {
-    expect(legendDef('nguu-loc')).toMatchObject({ cost: 18, lifetime: 7 });
-    const s = bm(SPARE(), { spirit: { m: 18, o: 0 } });
+describe('v0.13.0 — Ngưu Lộc rừng TOÀN BÀN giá 20', () => {
+  it('giá 20🔮 sống 7; rừng phủ mọi ô đất', () => {
+    expect(legendDef('nguu-loc')).toMatchObject({ cost: 20, lifetime: 7 });
+    const s = bm(SPARE(), { spirit: { m: 20, o: 0 } });
     const summon = legalActions(s).find(
-      (a) =>
-        a.type === 'summon' &&
-        a.species === 'nguu-loc' &&
-        a.forestCenter?.c === 4 &&
-        a.forestCenter?.r === 7,
+      (a) => a.type === 'summon' && a.species === 'nguu-loc',
     )!;
     const s2 = applyAction(s, summon);
     expect(s2.spirit.m).toBe(0);
-    expect(s2.legendForests[0]!.cells).toHaveLength(21);
+    expect(s2.legendForests[0]!.cells.length).toBeGreaterThan(70);
   });
 });

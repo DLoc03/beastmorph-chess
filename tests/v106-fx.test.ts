@@ -284,10 +284,10 @@ describe('v0.10.6 — game tính forestBuff + vòm Rùa từ state', () => {
       ),
     );
     expect(tokAt(view, 7, 3).querySelector('.forestbadge')).not.toBeNull();
-    expect(tokAt(view, 6, 2).querySelector('.forestbadge')).toBeNull();
+    expect(tokAt(view, 6, 2).querySelector('.forestbadge')).not.toBeNull(); // v0.13.0: rừng Đỏ toàn bàn → Hổ Đỏ +1
     expect(tokAt(view, 7, 6).querySelector('.forestbadge')).not.toBeNull();
     expect(tokAt(view, 9, 4).querySelector('.forestbadge')).toBeNull();
-    expect(tokAt(view, 10, 0).querySelector('.forestbadge')).toBeNull();
+    expect(tokAt(view, 10, 0).querySelector('.forestbadge')).not.toBeNull(); // v0.13.0: rừng Xanh toàn bàn
     // Thần thú không nhận huy hiệu +1.
     expect(tokAt(view, 8, 6).querySelector('.forestbadge')).toBeNull();
     // Vòm mai đá quanh Rùa Đỏ (4,1) + rừng tạo hiện lớp forestov.

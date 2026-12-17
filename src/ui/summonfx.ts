@@ -61,7 +61,7 @@ export interface SummonFx {
   skip: () => void;
   /** Quay chậm (dev, như reference): TS = 0.35 khi bật. */
   setSlowMo: (on: boolean) => void;
-  /** Tải trước file tiếng gầm (10 thần thú) + file Đế Giang bằng Web Audio. */
+  /** Tải trước file tiếng gầm (10 thần thoại) + file Đế Giang bằng Web Audio. */
   preload: () => Promise<void>;
   isRunning: () => boolean;
 }
@@ -928,7 +928,7 @@ export function createSummonFx(deps: {
       banner.style.opacity = '0';
       banner.classList.remove('chaos');
     }
-    if (bnKicker) bnKicker.textContent = 'TRIỆU HỒI THẦN THÚ';
+    if (bnKicker) bnKicker.textContent = 'TRIỆU HỒI THẦN THOẠI';
     bnName?.removeAttribute('data-text');
     document
       .querySelectorAll('.chaos-veil,.chaos-mist,.chaos-noise,.chaos-glitch,.chaos-skip')

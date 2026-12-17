@@ -36,8 +36,8 @@ import {
   burrowTeleportAction,
   chaosRandomStep,
   deGiangGatePiece,
-  denCell,
-  denOwnerAt,
+  denCellOf,
+  denOwnerOf,
   floodSegmentCells,
   isAbsolutelyProtected,
   isFullMode,
@@ -65,7 +65,7 @@ export const WIN_SCORE = 1_000_000;
 
 /**
  * Điểm cộng "triệu hồi ngay" CHỈ ở nút gốc cho nước summon — phí nhịp (tempo)
- * mà lượng giá tĩnh không thấy: thần thú gọi sớm hành động sớm hơn, gọi muộn
+ * mà lượng giá tĩnh không thấy: thần thoại gọi sớm hành động sớm hơn, gọi muộn
  * giữ nguyên tuổi thọ nên tìm kiếm có xu hướng hoãn. v0.10.8 hàm lượng giá mới
  * đã tự thúc gọi đúng lúc (phí triệu hồi ngay nằm trong tiềm năng 🔮), nên
  * điểm cộng này giảm mạnh và chỉ còn theo giá loài: loài rẻ 0đ (không thúc
@@ -74,6 +74,23 @@ export const WIN_SCORE = 1_000_000;
 function defaultSummonUrgency(species: string): number {
   const cost = legendDef(species)?.cost ?? 0;
   return Math.max(0, (cost - 14) * 2);
+}
+
+/** v0.13.0: đang gần đủ 🔮 cho cổ thần chưa gọi thì phạt gọi loài rẻ tiêu lẻ. */
+function savingAwareUrgency(state: GameState): (species: string) => number {
+  const side = state.turn;
+  const spirit = state.spirit[side];
+  const ancientCosts = ['rong', 'de-giang']
+    .filter((slug) => !state.summonedSpecies[side].includes(slug))
+    .map((slug) => legendDef(slug)?.cost ?? 99);
+  const target = Math.min(...ancientCosts, 99);
+  return (species: string): number => {
+    const cost = legendDef(species)?.cost ?? 0;
+    let v = defaultSummonUrgency(species);
+    if (cost < target && spirit >= target - 8 && spirit < target) v -= 90;
+    if (cost >= target) v += 40;
+    return v;
+  };
 }
 
 /**
@@ -179,9 +196,9 @@ function actionKey(a: Action): string {
     case 'transform':
       return `t${a.form}:${a.from.c},${a.from.r}>${a.to.c},${a.to.r}`;
     case 'summon':
-      return `s${a.species}@${a.at.c},${a.at.r}${a.revive ? `+${a.revive.species}@${a.revive.at.c},${a.revive.at.r}` : ''}${a.forestCenter ? `f${a.forestCenter.c},${a.forestCenter.r}` : ''}${a.wish ? `w${a.wish}${a.wishSpecies ?? ''}${a.wishTarget ? `${a.wishTarget.c},${a.wishTarget.r}` : ''}${a.wishPassenger ? `p${a.wishPassenger.c},${a.wishPassenger.r}` : ''}` : ''}`;
+      return `s${a.species}@${a.at.c},${a.at.r}${a.revive ? `+${a.revive.species}@${a.revive.at.c},${a.revive.at.r}` : ''}${a.forestCenter ? `f${a.forestCenter.c},${a.forestCenter.r}` : ''}${a.wish ? `w${a.wish}${a.wishSpecies ?? ''}${a.wishTarget ? `${a.wishTarget.c},${a.wishTarget.r}` : ''}${a.wishPassenger ? `p${a.wishPassenger.c},${a.wishPassenger.r}` : ''}` : ''}${a.denTarget ? `d${a.denTarget.c},${a.denTarget.r}` : ''}`;
     case 'riddle':
-      return `r${a.choice ?? ''}${a.sacrificeAt ? `x${a.sacrificeAt.c},${a.sacrificeAt.r}` : ''}`;
+      return `r${a.answer ?? ''}${a.sacrificeAt ? `x${a.sacrificeAt.c},${a.sacrificeAt.r}` : ''}`;
     case 'skill':
       return `k${a.skill}@${a.at.c},${a.at.r}${a.target ? `>${a.target.c},${a.target.r}` : ''}${a.branch ?? ''}${a.mode ?? ''}${a.dir ?? ''}${a.passenger ? `p${a.passenger.c},${a.passenger.r}` : ''}${a.entry ? `e${a.entry.c},${a.entry.r}` : ''}`;
     case 'burrow':
@@ -332,12 +349,12 @@ function orderScore(state: GameState, a: Action, at: Map<string, PieceState>): n
     case 'move': {
       const mover = at.get(posKey(a.from.c, a.from.r));
       const target = at.get(posKey(a.to.c, a.to.r));
-      if (mover?.kind === 'normal' && denOwnerAt(a.to.c, a.to.r, state.mode) === foe) {
+      if (mover?.kind === 'normal' && denOwnerOf(state, a.to.c, a.to.r) === foe) {
         return 100_000; // vào hang địch = thắng ngay
       }
       if (target) {
         if (target.kind === 'legend') {
-          // v0.2: thần thú ăn thần thú là nước ăn thường — giá trị theo giá 🔮 của nạn nhân.
+          // v0.2: thần thoại ăn thần thoại là nước ăn thường — giá trị theo giá 🔮 của nạn nhân.
           // (Ăn chuỗi của T-Rex: `to` là ô đáp cuối, nạn nhân ở đó vẫn là quân giá trị nhất thấy được.)
           return (legendDef(target.slug)?.cost ?? 0) * 100 + 1_000;
         }
@@ -349,7 +366,7 @@ function orderScore(state: GameState, a: Action, at: Map<string, PieceState>): n
       const target = at.get(posKey(a.to.c, a.to.r));
       if (target) return (pieceDef(target.slug)?.rank ?? 0) * 100 + 900;
       // Biến hình yên tĩnh: hình càng đắt, tiến càng gần hang địch càng đáng xét.
-      const foeDen = denCell(foe, state.mode);
+      const foeDen = denCellOf(state, foe);
       const advance =
         Math.abs(a.from.c - foeDen.c) + Math.abs(a.from.r - foeDen.r) -
         (Math.abs(a.to.c - foeDen.c) + Math.abs(a.to.r - foeDen.r));
@@ -369,7 +386,7 @@ function orderScore(state: GameState, a: Action, at: Map<string, PieceState>): n
       if (a.wish === 'hoi-sinh' && a.wishSpecies) {
         bonus += 250 + (pieceDef(a.wishSpecies)?.rank ?? 0) * 45;
       } else if (a.wish === 'trao-vi-tri' && a.wishTarget && a.wishPassenger) {
-        const ownDen = denCell(state.turn, state.mode);
+        const ownDen = denCellOf(state, state.turn);
         const pa = at.get(posKey(a.wishTarget.c, a.wishTarget.r));
         const pb = at.get(posKey(a.wishPassenger.c, a.wishPassenger.r));
         const worth = (p: PieceState | undefined): number =>
@@ -382,18 +399,23 @@ function orderScore(state: GameState, a: Action, at: Map<string, PieceState>): n
       } else if (a.wish === 'tai-nguyen') {
         bonus += 150;
       }
-      if (a.species === 'nguu-loc' && a.forestCenter) {
-        const { c, r } = a.forestCenter;
+      if (a.species === 'nguu-loc') {
+        // v0.13.0 rừng toàn bàn: càng nhiều quân nhà + địch kiệt sức càng đáng.
         for (const p of state.pieces) {
-          if (
-            p.kind === 'normal' &&
-            p.side === state.turn &&
-            Math.abs(p.c - c) <= 1 &&
-            Math.abs(p.r - r) <= 1
-          ) {
-            bonus += 40;
-          }
+          if (p.kind === 'normal' && p.side === state.turn) bonus += 18;
         }
+        bonus += state.exhausted.length * 25;
+      }
+      if (a.species === 'tho-dia' && a.denTarget) {
+        // Cứu thế: hang mới càng xa quân địch gần nhất + gần quân nhà càng tốt.
+        let nearestFoe = 99;
+        let allyNear = 0;
+        for (const p of state.pieces) {
+          const d = Math.abs(p.c - a.denTarget.c) + Math.abs(p.r - a.denTarget.r);
+          if (p.kind === 'normal' && p.side !== state.turn) nearestFoe = Math.min(nearestFoe, d);
+          if (p.kind === 'normal' && p.side === state.turn && d <= 3) allyNear += 1;
+        }
+        bonus += Math.min(nearestFoe, 12) * 30 + allyNear * 15;
       }
       return 500 + def.cost * 100 + bonus;
     }
@@ -408,7 +430,7 @@ function orderScore(state: GameState, a: Action, at: Map<string, PieceState>): n
         // v0.11.3 đoạn bờ 3 ô: chấm tổng cả đoạn — ô ngập quân địch
         // cộng theo giá trị, ô ngập quân nhà trừ nặng, đoạn lấn gần
         // hang địch được duyệt trước.
-        const foeDen = denCell(foe, state.mode);
+        const foeDen = denCellOf(state, foe);
         const mover = at.get(posKey(a.at.c, a.at.r));
         const cells = mover
           ? floodSegmentCells(state, mover, a.target, a.dir ?? 'ngang')
@@ -439,12 +461,12 @@ function orderScore(state: GameState, a: Action, at: Map<string, PieceState>): n
       if (a.skill === 'dich-chuyen' && a.passenger && a.target) {
         const passenger = at.get(posKey(a.passenger.c, a.passenger.r));
         const rank = passenger ? (pieceDef(passenger.slug)?.rank ?? 0) : 0;
-        const foeDen = denCell(foe, state.mode);
+        const foeDen = denCellOf(state, foe);
         const dist = Math.abs(a.target.c - foeDen.c) + Math.abs(a.target.r - foeDen.r);
         return 200 + rank * 30 - dist * 5;
       }
       // v0.11.0: hoán đổi của Hồ Ly CHỈ với đồng minh — cứu/di dời quân
-      // nhà mạnh; đổi với thần thú đồng minh giá trị theo giá 🔮 của nó.
+      // nhà mạnh; đổi với thần thoại đồng minh giá trị theo giá 🔮 của nó.
       if (a.skill === 'hoan-doi' && a.target) {
         const target = at.get(posKey(a.target.c, a.target.r));
         if (!target) return 0;
@@ -460,7 +482,7 @@ function orderScore(state: GameState, a: Action, at: Map<string, PieceState>): n
       // đứng chặn thì trừ điểm, đích có quân địch yếu đứng chặn thì cộng
       // (chui sang ăn luôn).
       if (a.skill === 'dao-hang' && a.target && a.entry) {
-        const foeDen = denCell(foe, state.mode);
+        const foeDen = denCellOf(state, foe);
         const distDen =
           Math.abs(a.target.c - foeDen.c) + Math.abs(a.target.r - foeDen.r);
         const span =
@@ -528,7 +550,7 @@ function orderScore(state: GameState, a: Action, at: Map<string, PieceState>): n
       // chui trống ưu tiên theo độ gần hang địch của miệng đích.
       const target = at.get(posKey(a.to.c, a.to.r));
       if (target) return (pieceDef(target.slug)?.rank ?? 0) * 100 + 950;
-      const foeDen = denCell(foe, state.mode);
+      const foeDen = denCellOf(state, foe);
       const dist = Math.abs(a.to.c - foeDen.c) + Math.abs(a.to.r - foeDen.r);
       return 320 - dist * 12;
     }
@@ -610,7 +632,7 @@ function isBurnSuicidal(state: GameState, a: Action): boolean {
       return hitsBurn(a.to.c, a.to.r);
     }
     case 'summon':
-      // Thần thú xuất hiện trên ô cháy cũng bị thiêu — trừ Rồng (v0.11.3
+      // Thần thoại xuất hiện trên ô cháy cũng bị thiêu — trừ Rồng (v0.11.3
       // miễn nhiễm lửa cháy nền) và Kỳ Lân/Djinn tức thời (v0.12.0: hiệu
       // ứng giải/ước vẫn phát huy rồi tan biến).
       return (
@@ -695,7 +717,7 @@ function pruneWideActions(
   // cho từng cặp (vòng lặp quân × 6000 cặp sẽ vỡ ngân sách nghĩ).
   const digScore = (() => {
     const foe = otherSide(state.turn);
-    const foeDen = denCell(foe, state.mode);
+    const foeDen = denCellOf(state, foe);
     const entryScore = new Map<string, number>();
     const targetScore = new Map<string, number>();
     const scoreCell = (c: number, r: number): void => {
@@ -770,7 +792,7 @@ function isTactical(state: GameState, a: Action, at: Map<string, PieceState>): b
       const mover = at.get(posKey(a.from.c, a.from.r));
       if (
         mover?.kind === 'normal' &&
-        denOwnerAt(a.to.c, a.to.r, state.mode) === otherSide(state.turn)
+        denOwnerOf(state, a.to.c, a.to.r) === otherSide(state.turn)
       ) {
         return true; // vào hang địch
       }
@@ -843,7 +865,7 @@ function checkDeadline(ctx: SearchCtx): void {
  * Sinh nước CHIẾN THUẬT rẻ cho quiescence — không gọi legalActions đầy đủ
  * (ở thế giàu ⚡/🔮 legalActions sinh hàng trăm nước biến hình/triệu hồi,
  * đắt hơn cả phần còn lại của nút yên tĩnh). Chỉ gồm: ăn quân bằng nước đi
- * thường/thần thú, vào hang địch, chui hang ăn quân chặn, phun lửa Rồng và
+ * thường/thần thoại, vào hang địch, chui hang ăn quân chặn, phun lửa Rồng và
  * phân giải Hỗn Mang bắt buộc. Biến hình ăn quân bị bỏ qua ở tầng yên tĩnh
  * (tìm kiếm chính vẫn xét ở độ sâu ≥ 1) — đánh đổi có chủ đích lấy tốc độ.
  */
@@ -871,7 +893,7 @@ function tacticalActions(state: GameState, at: Map<string, PieceState>): Action[
       const target = at.get(posKey(to.c, to.r));
       if (
         (target && target.side === foe) ||
-        denOwnerAt(to.c, to.r, state.mode) === foe
+        denOwnerOf(state, to.c, to.r) === foe
       ) {
         out.push({ type: 'move', from: { c: p.c, r: p.r }, to });
       }
@@ -995,11 +1017,10 @@ function riddleNodeValue(
     }
     return best === -Infinity ? ctx.evalFn(state, state.turn) : best;
   }
-  const correctChoice = Math.max(0, Math.min(2, pending.correctIndex));
-  const wrongChoice = (correctChoice + 1) % 3;
-  const vc = childValue(applyAction(state, { type: 'riddle', choice: correctChoice }));
-  const vw = childValue(applyAction(state, { type: 'riddle', choice: wrongChoice }));
-  return 0.5 * vc + 0.5 * vw;
+  const pCorrect = pending.tier === 'de' ? 0.75 : pending.tier === 'kho' ? 0.3 : 0.5;
+  const vc = childValue(applyAction(state, { type: 'riddle', answer: pending.answers?.[0] ?? 'đúng' }));
+  const vw = childValue(applyAction(state, { type: 'riddle', answer: '' }));
+  return pCorrect * vc + (1 - pCorrect) * vw;
 }
 
 /** Negamax + alpha-beta + PVS + bảng transposition. Trả điểm cho phe đang tới lượt. */
@@ -1280,13 +1301,13 @@ export function chooseBotTurn(
   if (state.pendingRiddle && state.pendingRiddle.answerSide === state.turn) {
     const pending = state.pendingRiddle;
     if (pending.phase === 'answer') {
-      const accuracy = level.riddleAccuracy ?? 0.5;
-      const correct = Math.max(0, Math.min(2, pending.correctIndex));
-      const choice =
-        rng() < accuracy ? correct : (correct + 1 + Math.floor(rng() * 2)) % 3;
+      const baseAccuracy = level.riddleAccuracy ?? 0.5;
+      const tierFactor = pending.tier === 'de' ? 1.15 : pending.tier === 'kho' ? 0.55 : 0.85;
+      const accuracy = Math.min(0.95, baseAccuracy * tierFactor);
+      const answer = rng() < accuracy ? (pending.answers?.[0] ?? '') : '';
       return {
         converts: 0,
-        action: { type: 'riddle', choice },
+        action: { type: 'riddle', answer },
         value: 0,
         depth: 0,
         nodes: 0,
@@ -1337,7 +1358,7 @@ export function chooseBotTurn(
         ? urgencyOpt
         : typeof urgencyOpt === 'number'
           ? () => urgencyOpt
-          : defaultSummonUrgency,
+          : savingAwareUrgency(state),
     chaosExpectation: opts.chaosExpectation ?? true,
     qDepth: opts.quiescence ?? level.quiescence ?? 0,
     tt: new Map(),

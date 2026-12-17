@@ -370,7 +370,7 @@ describe('v0.6.1 — Rồng khóa chéo ba lựa chọn lửa', () => {
     });
     expect(s2.pieces.some((p) => p.slug === 'ho')).toBe(false); // kề → thiêu
     expect(pieceAt(s2, 4, 0)).not.toBeUndefined(); // xa → đốt xung quanh không với tới (khác đường thẳng)
-    expect(s2.burning).toHaveLength(8);
+    expect(s2.burning).toHaveLength(9); // v0.13.0 cả 3×3
   });
 });
 

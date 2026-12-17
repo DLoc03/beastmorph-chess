@@ -153,22 +153,23 @@ const LEGEND_SIZES: Record<string, number> = {
   'thuong-long': 2.2,
   'ma-mut-bang': 2.2,
   // v0.8.0: dáng cao hẹp (front/back khác bề rộng) — hệ số lớn hơn mặt
-  // bằng để quân trên bàn không trông nhỏ hơn hẳn các thần thú khác.
+  // bằng để quân trên bàn không trông nhỏ hơn hẳn các thần thoại khác.
   'nguu-loc': 2.7,
   'chim-lac-viet': 2.6,
   // v0.9.0: Hồ Ly chín đuôi xòe rộng, Địa Long cuộn tròn thấp rộng —
   // hệ số cân theo ảnh bàn thật (hình trọn vẹn, khoảng thở đáy ~20px).
   'ho-ly': 2.6,
   'dia-long': 2.5,
-  // v0.10.0: Đế Giang — thân không mặt cỡ lớn hơn thần thú thường.
+  // v0.10.0: Đế Giang — thân không mặt cỡ lớn hơn thần thoại thường.
   'de-giang': 3.0,
-  // v0.12.0: 6 thần thú mới — cỡ cân theo dáng ảnh (trọn hình, thở ~20px).
+  // v0.12.0: 6 thần thoại mới — cỡ cân theo dáng ảnh (trọn hình, thở ~20px).
   'ky-lan': 2.5,
   'nhan-su': 2.5,
   djinn: 2.7,
   'than-suong': 2.7,
   'nguyet-lao': 2.4,
   pesta: 2.6,
+  'tho-dia': 2.5, // v0.13.0 Thổ Địa dáng người cao hẹp
 };
 
 /** Cỡ riêng theo mặt ảnh khi hình front/back chênh nhau rõ (Đế Giang front nhỏ hơn back). */
@@ -330,6 +331,9 @@ export interface BoardView {
     plagueZones?: readonly { c: number; r: number; side: Side; radius: number; turnsLeft: number }[];
     /** v0.12.0: đường chỉ đỏ nối hai quân bị buộc (chỉ khi cả hai đầu nhìn thấy được). */
     fateLinks?: readonly { side: Side; a: { c: number; r: number }; b: { c: number; r: number } }[];
+    /** v0.13.0: hang hiện tại mỗi phe (Thổ Địa dời hang) + ô hang gốc đã bỏ. */
+    dens?: readonly { c: number; r: number; side: Side; moved: boolean }[];
+    oldDens?: readonly { c: number; r: number }[];
   }) => void;
   /**
    * v0.10.7: hoạt ảnh THỰC THI khả năng Đế Giang trên canvas hỗn mang
@@ -480,7 +484,7 @@ export interface BoardView {
   setGameHooks: (hooks: BoardGameHooks | null) => void;
   /**
    * v0.7.0: đổi HỒ SƠ BÀN theo chế độ luật — dựng lại toàn bộ lưới ô theo
-   * bản đồ của chế độ (Beastmorph/Cổ điển: 9×11; Thần Thoại: 11×13) và gắn
+   * bản đồ của chế độ (Beastmorph/Cổ điển: 9×11; Thần Thoại: 13×13) và gắn
    * class 'mythic' lên #board để CSS đổi số cột/cỡ ô. Cùng chế độ thì bỏ qua.
    */
   setBoardMode: (mode: UiMode) => void;
@@ -525,13 +529,13 @@ export interface BoardGameHooks {
   onCellAction?: (c: number, r: number) => boolean;
   /**
    * v0.2 (toast lý do): quân của phe tới lượt được chọn nhưng KHÔNG có nước đi nào
-   * (kiệt sức / đóng băng / trói / thần thú bất động…) — game.ts suy lý do và báo toast.
+   * (kiệt sức / đóng băng / trói / thần thoại bất động…) — game.ts suy lý do và báo toast.
    */
   onPieceBlocked?: (c: number, r: number, slug: string, side: Side) => void;
   /**
    * v0.2 (toast lý do): đang có quân được chọn mà người chơi bấm vào quân ĐỊCH ở ô
    * KHÔNG ăn được — game.ts kiểm tra các lý do cụ thể (hào quang Huyền Vũ, bảo hộ Phượng,
-   * thần thú miễn nhiễm, sông cản biến hình…) và báo toast nếu có.
+   * thần thoại miễn nhiễm, sông cản biến hình…) và báo toast nếu có.
    */
   onTargetRejected?: (from: { c: number; r: number }, c: number, r: number) => void;
   /** v0.2: bấm vào quân nhưng không chọn được (chưa tới lượt / máy đang nghĩ…). */
@@ -750,8 +754,8 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       plagueInfected?: boolean;
     }[],
   ): void {
-    // E2 (v0.5): chụp lại các THẦN THÚ đang sống trên DOM TRƯỚC khi xóa —
-    // sau khi dựng lại, thần thú nào biến mất (hết hạn / bị tiêu diệt) sẽ để
+    // E2 (v0.5): chụp lại các THẦN THOẠI đang sống trên DOM TRƯỚC khi xóa —
+    // sau khi dựng lại, thần thoại nào biến mất (hết hạn / bị tiêu diệt) sẽ để
     // lại một "bóng ma" tan biến ngay tại ô cũ. Class riêng 'legend-vanish',
     // KHÔNG phải '.tok' (không ảnh hưởng chọn quân/đếm token).
     const prevLegends: { key: string; r: number; c: number; src: string; size: number }[] = [];
@@ -948,9 +952,9 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       }
       cell.appendChild(tok);
     }
-    // E2 (v0.5): thần thú có ở lần sync trước nhưng KHÔNG còn trong danh sách
+    // E2 (v0.5): thần thoại có ở lần sync trước nhưng KHÔNG còn trong danh sách
     // mới → hiện bóng ma tan biến (~0,6s, CSS .legend-vanish lo chuyển động)
-    // tại ô cũ rồi tự gỡ. Thần thú chỉ DI CHUYỂN vẫn có key trong danh sách
+    // tại ô cũ rồi tự gỡ. Thần thoại chỉ DI CHUYỂN vẫn có key trong danh sách
     // mới nên không tạo bóng ma.
     if (prevLegends.length > 0) {
       const alive = new Set(
@@ -2160,9 +2164,11 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
     plagueZones?: readonly { c: number; r: number; side: Side; radius: number; turnsLeft: number }[];
     /** v0.12.0: đường chỉ đỏ nối hai quân bị buộc (chỉ khi cả hai đầu nhìn thấy được). */
     fateLinks?: readonly { side: Side; a: { c: number; r: number }; b: { c: number; r: number } }[];
+    dens?: readonly { c: number; r: number; side: Side; moved: boolean }[];
+    oldDens?: readonly { c: number; r: number }[];
   }): void {
     board
-      .querySelectorAll('.fireov,.floodov,.auraov,.forestov,.burrowov,.turtledome,.chaosguard,.freezeov,.freezewall,.plagueov,.fateline')
+      .querySelectorAll('.fireov,.floodov,.auraov,.forestov,.burrowov,.turtledome,.chaosguard,.freezeov,.freezewall,.plagueov,.fateline,.denov,.olddenov')
       .forEach((el) => el.remove());
     // v0.10.6: phát hiện ô RỪNG TẠO mới xuất hiện so với lần sync trước
     // (lần sync đầu / sau reset thì prevForestKeys null → không mọc).
@@ -2208,7 +2214,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
         const ov = document.createElement('div');
         ov.className = `burrowov ${pair.side} ${m.cls}`;
         ov.title =
-          'Miệng hang của Địa Long — quân thường/quân biến hình đi vào đây sẽ ĐỨNG CHỜ một lượt (bị ăn được khi chờ), lượt sau của chủ quân mới chọn chui sang miệng kia hoặc đi thường; cả hai phe đều chui được hai chiều, miệng đích bị quân cấp cao hơn/thần thú/bảo vệ tuyệt đối/quân nhà chặn hoặc bị nước dâng phủ thì không chui qua được';
+          'Miệng hang của Địa Long — quân thường/quân biến hình đi vào đây sẽ ĐỨNG CHỜ một lượt (bị ăn được khi chờ), lượt sau của chủ quân mới chọn chui sang miệng kia hoặc đi thường; cả hai phe đều chui được hai chiều, miệng đích bị quân cấp cao hơn/thần thoại/bảo vệ tuyệt đối/quân nhà chặn hoặc bị nước dâng phủ thì không chui qua được';
         const hole = document.createElement('i');
         ov.appendChild(hole);
         const lbl = document.createElement('span');
@@ -2241,7 +2247,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       const cell = cells[f.r]?.[f.c];
       if (!cell) continue;
       const ov = document.createElement('div');
-      ov.className = `forestov ${f.side}`;
+      ov.className = `forestov ${f.side}${forestList.length > 40 ? ' whole' : ''}`;
       const grow = forestGrowAt.get(forestKeyOf(f));
       if (grow) {
         const elapsed = forestNow - grow.t0;
@@ -2253,14 +2259,35 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
         }
       }
       ov.title =
-        'Rừng của Ngưu Lộc — đồng minh của chủ rừng đứng đây được +1 cấp, quân biến hình không vào/ăn được; lửa Rồng đốt mất rừng này';
+        'Rừng Ngưu Lộc phủ toàn bàn — toàn quân thường đồng minh của chủ rừng +1 cấp, không biến hình được khi rừng còn; lửa Rồng đốt ô rừng thành lỗ hổng';
       const i = document.createElement('i');
       i.style.backgroundImage = 'url(assets/terrain/rung_n.png)';
       ov.appendChild(i);
-      const lbl = document.createElement('span');
-      lbl.className = 'forestlbl';
-      lbl.textContent = 'RỪNG';
-      ov.appendChild(lbl);
+      if (forestList.length <= 40) {
+        const lbl = document.createElement('span');
+        lbl.className = 'forestlbl';
+        lbl.textContent = 'RỪNG';
+        ov.appendChild(lbl);
+      }
+      cell.appendChild(ov);
+    }
+    // v0.13.0: hang đã dời (Thổ Địa) — vẽ hang mới + che hang gốc thành đất thường.
+    for (const od of effects.oldDens ?? []) {
+      const cell = cells[od.r]?.[od.c];
+      if (!cell) continue;
+      const ov = document.createElement('div');
+      ov.className = 'olddenov';
+      ov.title = 'Hang cũ — Thổ Địa đã dời hang, ô này thành đất thường';
+      cell.appendChild(ov);
+    }
+    for (const dn of effects.dens ?? []) {
+      if (!dn.moved) continue;
+      const cell = cells[dn.r]?.[dn.c];
+      if (!cell) continue;
+      const ov = document.createElement('div');
+      ov.className = `denov ${dn.side}`;
+      ov.title = 'Hang mới do Thổ Địa dời tới — quân thường địch vào đây là thắng';
+      ov.innerHTML = `<img class="ter" alt="" src="assets/terrain/hang_${dn.side}.png" style="--tw:1.1;--ab:0.46"><span class="denlbl">HANG</span>`;
       cell.appendChild(ov);
     }
     for (const a of effects.aura ?? []) {
@@ -2322,7 +2349,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
           const ov = document.createElement('div');
           ov.className = `freezeov ${z.side}`;
           ov.title =
-            'Vùng băng của Ma Mút Băng — quân trong vùng (cả hai phe, trừ thần thú bay và Đế Giang) không đi được, quân thường -1 cấp';
+            'Vùng băng của Ma Mút Băng — quân trong vùng (cả hai phe, trừ thần thoại bay và Đế Giang) không đi được, quân thường -1 cấp';
           cell.appendChild(ov);
           if (Math.max(Math.abs(dc), Math.abs(dr)) === z.radius) {
             const wall = document.createElement('div');
@@ -2351,7 +2378,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
           const ov = document.createElement('div');
           ov.className = `plagueov ${z.side}${dc === 0 && dr === 0 ? ' host' : ''}`;
           ov.title =
-            'Vùng nhiễm Pesta — quân thường trong vùng chết ngay cả hai phe, trừ vật chủ tới khi đếm về 0 và bảo vệ tuyệt đối có từ trước khi nhiễm; thần thú miễn độc';
+            'Vùng nhiễm Pesta — quân thường trong vùng chết ngay cả hai phe, trừ vật chủ tới khi đếm về 0 và bảo vệ tuyệt đối có từ trước khi nhiễm; thần thoại miễn độc';
           if (dc === 0 && dr === 0) {
             const lbl = document.createElement('span');
             lbl.className = 'plaguelbl';
@@ -2911,7 +2938,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
   window.addEventListener('pointercancel', () => endDrag());
 
   // ===== Nhấn giữ xem thông tin (v0.2.2 — CHỈ mobile ≤820px) =====
-  // Giữ ngón ~450ms trên MỘT QUÂN BẤT KỲ (quân mình / địch / thần thú) → mở
+  // Giữ ngón ~450ms trên MỘT QUÂN BẤT KỲ (quân mình / địch / thần thoại) → mở
   // drawer thông tin của quân đó. Hủy khi: nhả tay sớm, ngón di chuyển quá
   // ngưỡng nhỏ (bắt đầu kéo/lướt), hoặc pointercancel. Khi đã kích hoạt:
   // hủy ứng viên kéo (cử chỉ này là xem thông tin thuần, ngón di chuyển tiếp
@@ -3385,7 +3412,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
       if (!hooks) clearSel();
     },
 
-    // v0.7.0: đổi hồ sơ bàn (Thần Thoại 11×13 ↔ dùng chung 9×11).
+    // v0.7.0: đổi hồ sơ bàn (Thần Thoại 13×13 ↔ dùng chung 9×11).
     setBoardMode(next) {
       if (next === boardMode) return;
       boardMode = next;

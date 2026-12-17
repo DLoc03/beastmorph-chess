@@ -11,7 +11,6 @@ import {
   RAT_SLUG,
   TRANSFORM_SAME_ENV_REQUIRED,
   TRANSFORM_TIERS,
-  denOwnerAt,
   forestRankBonus,
   inBounds,
   isFullMode,
@@ -19,13 +18,14 @@ import {
   legendDetailNumber,
   pieceDef,
   riverBranchAt,
-  terrainAt,
   transformTierWithLegacy,
   trapOwnerAt,
   turnLimitFor,
 } from './rules';
 import {
+  denOwnerOf,
   isAnyForest,
+  terrainAtState,
   isNaturalForest,
   otherSide,
   pieceAt,
@@ -46,7 +46,7 @@ import {
 /** Ô (c, r) có đang là NƯỚC thật không (sông chưa đóng băng, hoặc ô nước dâng). Ô băng tính như đất. */
 export function isWaterCell(state: GameState, c: number, r: number): boolean {
   if (isFloodedCell(state, c, r)) return true;
-  if (terrainAt(c, r, state.mode) !== 'song') return false;
+  if (terrainAtState(state, c, r) !== 'song') return false;
   const branch = riverBranchAt(c, r, state.mode);
   return !(branch !== null && state.frozen[branch]);
 }
@@ -58,7 +58,7 @@ export function isFloodedCell(state: GameState, c: number, r: number): boolean {
 
 /**
  * Hào quang Rùa cổ đại (v0.3 — THIẾT KẾ LẠI): quân ĐỒNG MINH này (thường +
- * thần thú, TRỪ chính con Rùa) có đang đứng trong 8 ô quanh một Rùa cổ đại
+ * thần thoại, TRỪ chính con Rùa) có đang đứng trong 8 ô quanh một Rùa cổ đại
  * phe mình không. Từ v0.3 hào quang là BẢO VỆ TUYỆT ĐỐI — xem
  * isAbsolutelyProtected. Tính theo vị trí hiện tại: rời vùng hoặc Rùa rời
  * bàn là mất bảo vệ ngay.
@@ -88,7 +88,7 @@ export function isPhoenixGuarded(state: GameState, piece: PieceState): boolean {
 /**
  * CHUẨN BẢO VỆ TUYỆT ĐỐI (v0.3): quân được bảo vệ bởi hào quang Rùa phe mình
  * HOẶC bảo hộ Phượng thì KHÔNG THỂ BỊ TIÊU DIỆT bởi bất cứ thứ gì — ăn trực
- * tiếp (thường + thần thú), lửa Rồng (kể cả ô cháy kéo dài), đóng băng sông
+ * tiếp (thường + thần thoại), lửa Rồng (kể cả ô cháy kéo dài), đóng băng sông
  * Ma Mút, vùng diệt + dâng nước Thương Long, tan băng, nước rút, ô cháy —
  * và miễn nhiễm cả aura đóng băng giữ chân của Ma Mút. Mọi điểm xét tiêu
  * diệt trong engine đều phải đi qua hàm này (hoặc bản trên-draft ở apply.ts).
@@ -97,7 +97,7 @@ export function isAbsolutelyProtected(state: GameState, piece: PieceState): bool
   return isPhoenixGuarded(state, piece) || isProtectedByAura(state, piece);
 }
 
-/** Thần thú miễn đóng băng vùng của Ma Mút (v0.11.1): biết bay + Đế Giang. */
+/** Thần thoại miễn đóng băng vùng của Ma Mút (v0.11.1): biết bay + Đế Giang. */
 const FREEZE_IMMUNE_LEGENDS = new Set([
   'chim-lac-viet',
   'phuong-hoang',
@@ -108,7 +108,7 @@ const FREEZE_IMMUNE_LEGENDS = new Set([
 /**
  * VÙNG BĂNG của Ma Mút Băng (v0.11.1 thiết kế lại): quân này có đang
  * trong bán kính băng (freezeRadius, 1→4) của một Ma Mút nào không —
- * CẢ HAI PHE, trừ chính con Ma Mút đó, thần thú bay (Chim Lạc/Phượng/
+ * CẢ HAI PHE, trừ chính con Ma Mút đó, thần thoại bay (Chim Lạc/Phượng/
  * Rồng) và Đế Giang. Quân bị đóng băng không di chuyển/dùng kỹ năng
  * được (isImmobilized) và quân thường -1 cấp hiệu dụng (effectiveRank).
  * Bảo vệ tuyệt đối vẫn miễn nhiễm (luật lõi). Theo vị trí hiện tại:
@@ -147,24 +147,18 @@ export function mammothAlive(state: GameState): boolean {
  */
 export function hasNguuLocBonus(state: GameState, piece: PieceState): boolean {
   if (piece.kind !== 'normal') return false;
-  const key = posKey(piece.c, piece.r);
-  // v0.11.2: ô rừng tạo bị nước bành trướng ngập thì mất +1 trong lúc ngập.
-  const inOwnForest =
-    !isFloodedCell(state, piece.c, piece.r) &&
-    (state.legendForests ?? []).some(
-      (f) => f.side === piece.side && f.cells.includes(key),
-    );
-  if (inOwnForest) return true;
-  return stateIndex(state).auraSources['nguu-loc'].some(
-    (p) =>
-      p.side === piece.side &&
-      Math.max(Math.abs(p.c - piece.c), Math.abs(p.r - piece.r)) <= 1,
-  );
+  // v0.13.0 rừng TOÀN BÀN: mọi quân thường đồng minh +1 khi rừng của phe còn.
+  return (state.legendForests ?? []).some((f) => f.side === piece.side && f.cells.length > 0);
+}
+
+/** v0.13.0: rừng Ngưu Lộc đang phủ bàn — không phe nào biến hình mới được. */
+export function transformBlockedByForest(state: GameState): boolean {
+  return (state.legendForests ?? []).some((f) => f.cells.length > 0);
 }
 
 /**
  * Quân này có đang NHIỄM BỆNH Pesta không (v0.12.0; v0.12.3 độc chỉ
- * tác dụng quân thường — thần thú không nhiễm, không giảm cấp): là
+ * tác dụng quân thường — thần thoại không nhiễm, không giảm cấp): là
  * vật chủ, hoặc đang đứng trong vùng nhiễm mà còn sống. Pesta không
  * nhiễm; quân bảo vệ tuyệt đối có từ trước miễn nhiễm nên không tính
  * (vật chủ được bảo hộ SAU khi nhiễm vẫn nhiễm). Bệnh hết khi vật chủ
@@ -221,12 +215,7 @@ export function effectiveRank(state: GameState, piece: PieceState): number {
     bonus = Math.max(bonus, forestRankBonus(state.mode));
   }
   if (hasNguuLocBonus(state, piece)) {
-    const adjacentNguuLoc = stateIndex(state).auraSources['nguu-loc'].some(
-      (p) =>
-        p.side === piece.side &&
-        Math.max(Math.abs(p.c - piece.c), Math.abs(p.r - piece.r)) <= 1,
-    );
-    if (!forestFrozen || adjacentNguuLoc) {
+    if (!forestFrozen) {
       bonus = Math.max(bonus, legendDetailNumber('nguu-loc', 'forest', 'rankBonus') ?? 1);
     }
   }
@@ -251,7 +240,7 @@ export function canCapture(state: GameState, attacker: PieceState, defender: Pie
     // thường cấp ≥ captureException.minRankToBeCapturedByNormal ăn được
     // (xét cấp GỐC của loài tấn công — Chó/Báo/Hổ/Sư tử/Voi; cấp 1–3
     // không ăn được nó). Quân biến hình vẫn không ăn được nó
-    // (transformLand chặn mọi thần thú). Bá chủ ăn nhau ở legends.ts.
+    // (transformLand chặn mọi thần thoại). Bá chủ ăn nhau ở legends.ts.
     if (attacker.kind !== 'normal' || defender.slug !== 'ho-ly') return false;
     const minRank =
       legendDetailNumber('ho-ly', 'captureException', 'minRankToBeCapturedByNormal') ?? 4;
@@ -287,7 +276,7 @@ export function movesForPiece(state: GameState, piece: PieceState): Pos[] {
   };
   // Ô có phải ô cấm vào vì địa hình (hang của mình) không — v0.2 đã bỏ núi.
   const isForbiddenTerrain = (c: number, r: number): boolean => {
-    if (terrainAt(c, r, state.mode) === 'hang' && denOwnerAt(c, r, state.mode) === piece.side) return true;
+    if (terrainAtState(state, c, r) === 'hang' && denOwnerOf(state, c, r) === piece.side) return true;
     return false;
   };
 
@@ -354,7 +343,7 @@ export function isImmobilized(state: GameState, piece: PieceState): boolean {
 // transform.tiers (v0.5 thêm Vua 'vua', Tượng tướng 'tuong-tuong', Sĩ 'si',
 // Hương Xa 'huong-xa', Alfil 'alfil'; Kim 'kim' rút khỏi tiers nhưng luật đi
 // vẫn sinh qua LEGACY_TRANSFORM_TIERS cho ván đang dở).
-// Ràng buộc chung: bỏ qua cấp (ăn mọi quân thường địch); KHÔNG ăn thần thú
+// Ràng buộc chung: bỏ qua cấp (ăn mọi quân thường địch); KHÔNG ăn thần thoại
 // (transform.canCaptureLegends = false); KHÔNG vào hang (cả hai hang đều cấm);
 // hào quang Rùa + bảo hộ Phượng chặn ăn như luật thường.
 // RÀO CẢN MÔI TRƯỜNG (v0.2, bug A2): ô đích phải CÙNG môi trường (nước/đất) với
@@ -366,7 +355,7 @@ export function isImmobilized(state: GameState, piece: PieceState): boolean {
 // thường) KHÔNG đáp vào và KHÔNG trượt qua ô BẪY CỦA ĐỐI PHƯƠNG — đường
 // trượt dừng ngay trước ô bẫy. Bẫy phe mình không ảnh hưởng. Pha ĂN của Pháo
 // (nhảy qua ngòi) KHÔNG đổi. Quân bước/nhảy (Vua, Sĩ, Mã, Đam, Tốt, Alfil…)
-// và quân thường/thần thú không chịu A1.
+// và quân thường/thần thoại không chịu A1.
 // ============================================================
 
 type LandKind = 'empty' | 'capture';
@@ -392,7 +381,7 @@ function transformLand(
   r: number,
 ): LandKind | null {
   if (!inBounds(c, r, state.mode)) return null;
-  if (terrainAt(c, r, state.mode) === 'hang') return null; // cả hai hang đều không vào được bằng biến hình
+  if (terrainAtState(state, c, r) === 'hang') return null; // cả hai hang đều không vào được bằng biến hình
   // v0.7.0 (PLAN-v070 mục E1) + v0.8.0 (Ngưu Lộc): quân biến hình KHÔNG di
   // chuyển vào ô RỪNG (tự nhiên lẫn rừng tạo) và KHÔNG ăn được quân đang
   // đứng trong rừng — một check duy nhất ở ô đích xử lý cả hai.
@@ -405,7 +394,7 @@ function transformLand(
   if (occ.side === piece.side) return null;
   // v0.11.0 (Nguyen chốt cân bằng Hồ Ly): quân biến hình ăn được Hồ Ly
   // Chín Đuôi (mọi hình, đáp xuống ô nó — đuôi thế mạng vẫn kích hoạt
-  // như luật cũ); thần thú khác vẫn không ăn được bằng biến hình.
+  // như luật cũ); thần thoại khác vẫn không ăn được bằng biến hình.
   if (occ.kind !== 'normal' && occ.slug !== 'ho-ly') return null;
   if (isAbsolutelyProtected(state, occ)) return null; // bảo vệ tuyệt đối chặn cả ăn bằng biến hình
   return 'capture';
@@ -419,7 +408,7 @@ function sliderPassable(
   c: number,
   r: number,
 ): boolean {
-  if (terrainAt(c, r, state.mode) === 'hang') return false;
+  if (terrainAtState(state, c, r) === 'hang') return false;
   if (isAnyForest(state, c, r) && !isWaterCell(state, c, r)) return false; // v0.7.0+v0.8.0 (+v0.11.2 rừng ngập coi như mất)
   if (envBlocked(state, piece, form, c, r)) return false;
   return true;
@@ -658,7 +647,7 @@ function lanceTargets(state: GameState, piece: PieceState): Pos[] {
  * Alfil (Voi cổ / Shatranj — v0.5, TẠM THÊM): NHẢY đúng 2 ô chéo — ô giữa
  * KHÔNG quan trọng (nhảy qua, không bị chặn điểm như Tượng tướng). Ô đích
  * vẫn phải thỏa luật biến hình chung qua transformLand (cùng môi trường —
- * không đáp xuống sông, không ăn thần thú…).
+ * không đáp xuống sông, không ăn thần thoại…).
  */
 function alfilTargets(state: GameState, piece: PieceState): Pos[] {
   const out: Pos[] = [];
@@ -743,7 +732,7 @@ function isTerminal(state: GameState): boolean {
     if (p.kind === 'normal') {
       if (p.side === 'm') hasM = true;
       else hasO = true;
-      const den = denOwnerAt(p.c, p.r, state.mode);
+      const den = denOwnerOf(state, p.c, p.r);
       if (den && den !== p.side) return true; // đã có quân vào hang địch
     }
   }
@@ -795,7 +784,7 @@ export function legalActions(state: GameState): Action[] {
   const riddle = state.pendingRiddle;
   if (riddle && riddle.answerSide === state.turn) {
     if (riddle.phase === 'answer') {
-      return [-1, 0, 1, 2].map((choice) => ({ type: 'riddle' as const, choice }));
+      return [{ type: 'riddle' as const, answer: '' }]; // v0.13.0 nhập tay — client gửi text thật
     }
     const candidates = state.pieces.filter(
       (p) => p.side === state.turn && !isAbsolutelyProtected(state, p),
@@ -824,14 +813,14 @@ export function legalActions(state: GameState): Action[] {
       if (burrow) out.push(burrow);
     }
     if (p.kind === 'legend') {
-      // Thần thú: hành động 'move' sinh ở legends.ts (T-Rex kèm chuỗi ăn trong `path`).
+      // Thần thoại: hành động 'move' sinh ở legends.ts (T-Rex kèm chuỗi ăn trong `path`).
       out.push(...legendMoveActions(state, p));
       continue;
     }
     for (const to of movesForPiece(state, p)) {
       out.push({ type: 'move', from: { c: p.c, r: p.r }, to });
     }
-    if (isFullMode(state.mode) && p.kind === 'normal') {
+    if (isFullMode(state.mode) && p.kind === 'normal' && !transformBlockedByForest(state)) {
       for (const [form, tier] of TRANSFORM_TIER_ENTRIES) {
         if (state.energy[state.turn] < tier.cost) continue;
         for (const to of transformMovesForPiece(state, p, form)) {

@@ -111,7 +111,7 @@ export function ancientLegendSlugs(): string[] {
 }
 
 /**
- * v0.11.4: loài thần thú TẠM NGƯNG khỏi roster (legendCommon.disabled) —
+ * v0.11.4: loài thần thoại TẠM NGƯNG khỏi roster (legendCommon.disabled) —
  * ẩn khỏi thanh triệu hồi và cẩm nang; engine cũng chặn triệu hồi.
  * Thương Long tạm bỏ chờ thảo luận thiết kế lại.
  */

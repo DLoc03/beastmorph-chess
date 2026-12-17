@@ -139,7 +139,7 @@ describe('drawer thông tin thần thú (v0.2)', () => {
     expect(drawer.querySelector('h2')?.textContent).toBe('Rồng');
     expect(drawer.querySelector('.meta')?.textContent).toContain('Hệ Lửa');
     const stats = [...drawer.querySelectorAll('.stat b')].map((b) => b.textContent);
-    expect(stats.some((t) => t?.includes('25'))).toBe(true); // Giá 🔮 25
+    expect(stats.some((t) => t?.includes('28'))).toBe(true); // Giá 🔮 25
     expect(stats).toContain('5'); // Tồn tại 5 lượt (v0.2)
     expect(stats).toContain('Lửa'); // Hệ chỉ còn là nhãn
     expect(drawer.textContent).toContain('Cách đi & kỹ năng');

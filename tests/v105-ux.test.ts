@@ -175,20 +175,20 @@ describe('v0.10.5 — thông báo khả năng chủ động của thần thú', 
     expect(eventOf(turtle, 'turtle-push').lines.join(' ')).toContain('Hổ Đỏ');
 
     const deerState = bm([P('voi', 'm', 0, 10), P('voi', 'o', 0, 0)], {
-      spirit: { m: 18, o: 0 },
+      spirit: { m: 20, o: 0 },
     });
     const deer = applyAction(
       deerState,
       summon(
         deerState,
         'nguu-loc',
-        (a) => a.at.c === 1 && a.at.r === 9 && a.forestCenter?.c === 8 && a.forestCenter?.r === 0,
+        (a) => a.at.c === 1 && a.at.r === 9,
       ),
     );
-    expect(deer.spirit.m).toBe(0); // giá 18🔮 từ v0.11.1
+    expect(deer.spirit.m).toBe(0); // giá 20🔮 từ v0.13.0
     const forest = eventOf(deer, 'forest-create');
     expect(forest.title).toContain('TẠO RỪNG');
-    expect(forest.lines.join(' ')).toContain('tâm (8,0)');
+    expect(forest.lines.join(' ')).toContain('TOÀN BÀN');
     expect(forest.highlights.length).toBeGreaterThan(1);
 
     const phoenixState = bm([P('voi', 'm', 0, 10), P('voi', 'o', 0, 0)], {
@@ -350,7 +350,7 @@ describe('v0.10.5 — cẩm nang đại tu', () => {
       'Tổng quan cơ chế',
       'Quân thường & địa hình',
       'Biến hình',
-      'Thần thú',
+      'Thần thoại',
       'Hai thanh ⚡🔮',
       'Chế độ chơi',
     ]);
@@ -359,16 +359,16 @@ describe('v0.10.5 — cẩm nang đại tu', () => {
     expect(overview.textContent).toContain('MỤC TIÊU — THẮNG, THUA, HÒA');
     expect(overview.textContent).toContain('Chuột cấp 1 ăn được Voi cấp 8');
     expect(overview.textContent).toContain('BIẾN HÌNH LÀ GÌ?');
-    expect(overview.textContent).toContain('THẦN THÚ LÀ GÌ?');
+    expect(overview.textContent).toContain('THẦN THOẠI LÀ GÌ?');
 
     const all = book.element.textContent ?? '';
     expect(all).toContain('Bạn có dám triệu hồi một sinh vật mà đến bạn cũng không thể thao túng chứ?');
     expect(all).not.toMatch(/tung xu|mặt ngửa|mặt úp|Kho trời|Nuốt kẻ mạnh|nuốt chửng|đồng xu/i);
     const deerCard = [...book.element.querySelectorAll('.bk-card')].find(
-      (c) => c.textContent?.includes('Ngưu Lộc') && c.textContent?.includes('TẠO RỪNG'),
+      (c) => c.textContent?.includes('Ngưu Lộc') && c.textContent?.includes('RỪNG TOÀN BÀN'),
     )!;
-    expect(deerCard.textContent).toContain('BẤT KỲ ĐÂU trên bàn');
-    expect(deerCard.textContent).toContain('🔮 18'); // v0.11.1
+    expect(deerCard.textContent).toContain('TOÀN BÀN');
+    expect(deerCard.textContent).toContain('🔮 20'); // v0.13.0
   });
 });
 

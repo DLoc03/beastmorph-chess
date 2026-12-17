@@ -213,6 +213,11 @@ export class RoomCore {
       return;
     }
     if (side !== d.state.turn) throw new Error('Chưa tới lượt của bạn.');
+    // v0.13.0: trả lời câu đố nhập tay — text tự do không nằm trong legalActions.
+    if (action.type === 'riddle' && d.state.pendingRiddle?.phase === 'answer') {
+      this.commit(action, side, applyAction(d.state, action));
+      return;
+    }
     const legal = legalActions(d.state);
     if (!legal.some((a) => actionEquals(a, action))) {
       throw new Error('Nước đi không hợp lệ.');

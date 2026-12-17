@@ -122,14 +122,14 @@ const cfg = rawRules as unknown as EngineConfig;
 /** Chế độ luật của một ván — tham số của state (PLAN-v070 mục A). */
 export type RulesetMode = 'classic' | 'beastmorph' | 'than-thoai';
 
-/** Chế độ ĐẦY ĐỦ (có ⚡/🔮/biến hình/thần thú): Beastmorph và Thần Thoại. */
+/** Chế độ ĐẦY ĐỦ (có ⚡/🔮/biến hình/thần thoại): Beastmorph và Thần Thoại. */
 export function isFullMode(mode: RulesetMode): boolean {
   return mode === 'beastmorph' || mode === 'than-thoai';
 }
 
 /**
  * Hồ sơ hình học bàn của một chế độ: Cổ điển/Beastmorph dùng bàn 9×11 dùng
- * chung ở khối `board`; Thần Thoại dùng bàn 11×13 ở khối `modes.than-thoai`
+ * chung ở khối `board`; Thần Thoại dùng bàn 13×13 ở khối `modes.than-thoai`
  * (PLAN-v070 mục B/D). Mọi hàm hình học của engine đọc qua hồ sơ này.
  */
 export interface BoardProfile {
@@ -227,7 +227,7 @@ export function turnLimitFor(mode?: RulesetMode): number {
 }
 
 /**
- * Tối đa thần thú trên bàn của MỘT phe tại thời điểm hiện tại của ván:
+ * Tối đa thần thoại trên bàn của MỘT phe tại thời điểm hiện tại của ván:
  * Thần Thoại đọc theo cờ điểm chuyển (trước: 1, sau: 2 — PLAN-v070 mục G);
  * các chế độ khác dùng summon.maxLegendsOnBoardPerSide dùng chung.
  */
@@ -428,7 +428,7 @@ export const ENEMY_TRAP_ROOT_TURNS = cfg.legendCommon.enemyTrapRootsTurns;
 export const FLYER_LEGENDS: readonly string[] = cfg.legendCommon.flyers;
 
 /**
- * v0.11.4: loài thần thú TẠM NGƯNG khỏi roster (legendCommon.disabled) —
+ * v0.11.4: loài thần thoại TẠM NGƯNG khỏi roster (legendCommon.disabled) —
  * không triệu hồi được nữa nhưng code/asset giữ nguyên chờ thiết kế lại.
  * Thương Long bị Nguyen tạm bỏ 2026-12-16 vì khả năng thực hiện chưa
  * đúng; ván đang dở có nó trên bàn vẫn chơi tiếp tới khi rời bàn.

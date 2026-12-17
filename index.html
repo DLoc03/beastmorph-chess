@@ -25,7 +25,7 @@
   <button id="newGameBtn" class="iconbtn wide primary" type="button" title="Mở màn hình ván mới"><i data-lucide="swords"></i><span>Ván mới</span></button>
 </header>
 
-<!-- Hàng HUD (v0.2.1): desktop ≥1024px bảng ⚡/🔮 và thanh thần thú CÙNG MỘT HÀNG;
+<!-- Hàng HUD (v0.2.1): desktop ≥1024px bảng ⚡/🔮 và thanh thần thoại CÙNG MỘT HÀNG;
      mobile xếp dọc như v0.2 -->
 <div id="hudRow">
 <!-- Thanh năng lượng ⚡ + linh khí 🔮 2 phe (chế độ Beastmorph) -->
@@ -36,9 +36,9 @@
 <div class="erow m" data-resource="spirit-m"><span class="elab">🔮 Xanh</span><div class="sbar"><i id="sfillM"></i></div><span class="enum" id="snumM">0/30</span></div>
 </div>
 
-<!-- Thanh thần thú NGANG (v0.2): 6 ô của phe đang tới lượt, vuốt ngang trên mobile -->
+<!-- Thanh thần thoại NGANG (v0.2): 6 ô của phe đang tới lượt, vuốt ngang trên mobile -->
 <div id="legendPanel" hidden>
-<div class="lgt" id="legendTitle">THẦN THÚ — LƯỢT XANH</div>
+<div class="lgt" id="legendTitle">THẦN THOẠI — LƯỢT XANH</div>
 <div id="legendSlots"></div>
 </div>
 </div>
@@ -59,7 +59,7 @@
 
 <!-- Khu chính (v0.2.1): desktop ≥1024px thành 3 vùng — cột trái (tác vụ + gợi ý
      biến hình + nhật ký) | bàn cờ | drawer (fixed như cũ). Mobile: gợi ý ngay
-     dưới thanh thần thú, bàn, rồi tác vụ + nhật ký ở dưới bàn như v0.2. -->
+     dưới thanh thần thoại, bàn, rồi tác vụ + nhật ký ở dưới bàn như v0.2. -->
 <div id="mainRow">
 <aside id="leftCol">
 <!-- Thanh thao tác (dưới bàn ở mobile, cột trái ở desktop) -->
@@ -78,11 +78,11 @@
 <div class="tfh-title">GỢI Ý BIẾN HÌNH — LƯỢT <span id="tfHintSide">XANH</span></div>
 <div id="tfHintList"></div>
 </div>
-<!-- Panel đếm ngược thần thú trên bàn (v0.3): cả 2 phe, màu theo phe, badge ⏳.
+<!-- Panel đếm ngược thần thoại trên bàn (v0.3): cả 2 phe, màu theo phe, badge ⏳.
      Desktop: trong cột trái (dưới gợi ý, trên nhật ký). Mobile: hàng cuộn ngang
-     ngay dưới thanh thần thú (thứ tự do CSS order điều khiển). -->
+     ngay dưới thanh thần thoại (thứ tự do CSS order điều khiển). -->
 <div id="legendTracker" hidden>
-<div class="lgt-title">THẦN THÚ TRÊN BÀN</div>
+<div class="lgt-title">THẦN THOẠI TRÊN BÀN</div>
 <div id="legendTrackerList"></div>
 </div>
 <div id="logpanel"><button id="logToggle" aria-expanded="true">Nhật ký nước đi</button><ol id="movelog"></ol></div>
@@ -123,7 +123,7 @@
   <button id="chaosClose" type="button" aria-label="Đóng thông báo Đế Giang">×</button>
   <div class="chaos-foot">Ô được tô sáng trên bàn là quân/ô vừa bị ảnh hưởng. Thẻ tự đóng sau vài giây — bấm ra ngoài hoặc × để đóng ngay.</div>
 </section>
-<div id="sbanner" aria-live="polite"><div class="k">TRIỆU HỒI THẦN THÚ</div><div class="n" id="sbName"></div><div class="d" id="sbInfo"></div></div>
+<div id="sbanner" aria-live="polite"><div class="k">TRIỆU HỒI THẦN THOẠI</div><div class="n" id="sbName"></div><div class="d" id="sbInfo"></div></div>
 <div id="banner" hidden><div class="bk">KẾT THÚC VÁN</div><div class="bn" id="bannerTitle"></div><div class="bd" id="bannerReason"></div><button id="bannerNew">Ván mới</button></div>
 
 <div id="tfmenu" hidden></div>
@@ -143,7 +143,7 @@
 <!-- Màn hình mở đầu / Ván mới: overlay toàn trang, hiện ngay khi mở game -->
 <div id="ngdlg"><div class="ngbox startbox">
 <div class="logo">BEAST<span>MORPH</span></div>
-<p class="tagline">Cờ Thú Biến Hình — triệu hồi thần thú, biến hình quân cờ, phá vỡ luật cũ.</p>
+<p class="tagline">Cờ Thú Biến Hình — triệu hồi thần thoại, biến hình quân cờ, phá vỡ luật cũ.</p>
 <div class="modecards" role="radiogroup" aria-label="Đối thủ">
   <label class="modecard">
     <input type="radio" name="ng-opp" value="bot" checked>
@@ -171,9 +171,9 @@
 <label><input type="radio" name="ng-level" value="cao-thu"> Cao thủ</label>
 </fieldset>
 <fieldset><legend>Luật chơi</legend>
-<label><input type="radio" name="ng-mode" value="beastmorph" checked> Beastmorph <span>(biến hình + thần thú)</span></label>
+<label><input type="radio" name="ng-mode" value="beastmorph" checked> Beastmorph <span>(biến hình + thần thoại)</span></label>
 <label><input type="radio" name="ng-mode" value="classic"> Cổ điển <span>(chỉ Cờ Thú gốc)</span></label>
-<label><input type="radio" name="ng-mode" value="than-thoai"> Thần Thoại <span>(bàn 11×13 · 12 quân/phe · điểm chuyển mở Cổ Thần)</span></label>
+<label><input type="radio" name="ng-mode" value="than-thoai"> Thần Thoại <span>(bàn 13×13 · 12 quân/phe · điểm chuyển mở Cổ Thần)</span></label>
 </fieldset>
 <fieldset id="ngOnlineFs" hidden><legend>Chơi online</legend>
 <div class="onl-row">
@@ -203,8 +203,8 @@
     <li>Đi quân như cờ thú: cấp cao ăn cấp thấp, Chuột ăn được Voi; vào hang địch là thắng.</li>
     <li>Mỗi nước đi +1⚡ (ăn quân cộng ⚡ theo cấp) — đủ ⚡ thì BIẾN HÌNH quân thành 1 trong 12 hình: Tốt vua, Tốt tướng, Sĩ, Alfil, Đam, Vua, Tượng tướng, Mã, Hương Xa, Tượng, Xe, Pháo.</li>
     <li>Lửa Rồng để lại Ô CHÁY 2 lượt — quân bước vào ô cháy bị tiêu diệt ngay (ô đích cháy hiện cảnh báo đỏ, phải bấm 2 lần). Rùa cổ đại bảo vệ TUYỆT ĐỐI đồng minh quanh nó. Bí nước thì lượt tự bỏ qua.</li>
-    <li><b>Thần Thoại:</b> thắng bằng vào hang địch HOẶC diệt sạch quân thường của địch. Khi thần thú đầu tiên rời bàn (ĐIỂM CHUYỂN): linh khí thụ động ×2 cho cả hai phe, mở khóa Cổ Thần (Rồng, Đế Giang (Hỗn Độn)), mỗi phe được 2 thần thú trên bàn. Quân thường đứng trong RỪNG tự nhiên được +1 cấp; quân biến hình không vào được rừng và không ăn được quân đang đứng trong rừng.</li>
-    <li>Ăn quân cấp ≥5 và hiến tế tích 🔮 — đủ 🔮 thì TRIỆU HỒI thần thú tại Tế Đàn.</li>
+    <li><b>Thần Thoại:</b> thắng bằng vào hang địch HOẶC diệt sạch quân thường của địch. Khi thần thoại đầu tiên rời bàn (ĐIỂM CHUYỂN): linh khí thụ động ×2 cho cả hai phe, mở khóa Cổ Thần (Rồng, Đế Giang (Hỗn Độn)), mỗi phe được 2 thần thoại trên bàn. Quân thường đứng trong RỪNG tự nhiên được +1 cấp; quân biến hình không vào được rừng và không ăn được quân đang đứng trong rừng.</li>
+    <li>Ăn quân cấp ≥5 và hiến tế tích 🔮 — đủ 🔮 thì TRIỆU HỒI thần thoại tại Tế Đàn.</li>
     <li>Đi quân bằng bấm–bấm hoặc kéo–thả. Xem thông tin quân: bấm vào quân rồi bấm nút ⓘ "Thông tin" ngoài bàn cờ — trên điện thoại chạm quân để đi, NHẤN GIỮ quân hoặc bấm nút "Thông tin" để xem.</li>
   </ul>
 </div>

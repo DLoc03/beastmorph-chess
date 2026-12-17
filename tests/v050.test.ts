@@ -210,7 +210,7 @@ describe('B1 → v0.6.1 — Rồng: đường thẳng chọn hướng + khóa ch
     expect(pieceAt(s2, 6, 3)).not.toBeUndefined();
     expect(s2.pieces.some((p) => p.slug === 'bao')).toBe(true);
     // Đường thẳng không để ô cháy (đốt xung quanh mới có)
-    expect(s2.burning.every((b) => b.c === 3)).toBe(true); // v0.11.1 trục trung tâm
+    expect(new Set(s2.burning.map((b) => b.c))).toEqual(new Set([2, 3, 4])); // v0.13.0 toàn bề ngang
   });
 
   it('khóa chéo: dùng 1 lần (bất kỳ chế độ nào) là hết lửa — không còn lần 2 như v0.5', () => {

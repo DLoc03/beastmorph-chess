@@ -4,7 +4,7 @@
 // Phong cách HUD theo UI_SPEC §5: viền mảnh màu theo phe (cyan Xanh / đỏ Đỏ),
 // nền rgba(4,14,22,.75), font Montserrat. Style nằm ở cuối board.css (.drawer...).
 // Nội dung: quân thường → mô tả loài + ăn được + biến hình;
-//           thần thú  → hệ (nhãn) + giá + tồn tại + cách đi/kỹ năng theo luật v0.2
+//           thần thoại  → hệ (nhãn) + giá + tồn tại + cách đi/kỹ năng theo luật v0.2
 //           (v0.2 đã bỏ Uy lực và vòng khắc chế hệ).
 // Số liệu luôn đọc từ config/rules.json (qua rules.ts); phần chữ ở pieceInfo.ts.
 // ============================================================
@@ -77,7 +77,7 @@ function legendBody(slug: string, side: Side): string {
   return `
     <img class="drawer-art" alt="${def.name}" src="${pieceImage(slug, side, true)}">
     <h2>${def.name}</h2>
-    <div class="meta">Thần thú · Hệ ${elementName(def.element)} · ${sideName(side)}</div>
+    <div class="meta">Thần thoại · Hệ ${elementName(def.element)} · ${sideName(side)}</div>
     <div class="stats">
       <div class="stat"><b>🔮 ${def.cost}</b><span>Giá linh khí</span></div>
       <div class="stat"><b>${def.lifetime}</b><span>Lượt tồn tại</span></div>

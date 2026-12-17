@@ -65,7 +65,7 @@ function overviewPane(): string {
     <div class="bk-sec-t">MỤC TIÊU — THẮNG, THUA, HÒA</div>
     <p class="bk-note">Beastmorph là Cờ Thú mở rộng: hai phe <b>Xanh</b> và <b>Đỏ</b> đưa quân qua bàn,
     ăn quân địch và tìm đường vào <b>hang đối phương</b>. Quân thường vào được hang địch là thắng ngay.
-    Một phe hết sạch quân thường cũng thua ngay, kể cả đang còn thần thú trên bàn; nếu cả hai cùng hết quân thường thì hòa.</p>
+    Một phe hết sạch quân thường cũng thua ngay, kể cả đang còn thần thoại trên bàn; nếu cả hai cùng hết quân thường thì hòa.</p>
     <p class="bk-note">Giới hạn ${turnLimit} lượt mỗi phe ở Cổ điển/Beastmorph và ${mythicLimit} lượt mỗi phe ở Thần Thoại.
     Hết giới hạn, phe còn tổng cấp quân thường cao hơn thắng, bằng nhau thì hòa.
     Nếu phe tới lượt không còn hành động hợp lệ, game tự bỏ qua lượt; ${passLimit} lượt bỏ qua liên tiếp thì ván hòa.</p>
@@ -73,7 +73,7 @@ function overviewPane(): string {
   <div class="bk-sec">
     <div class="bk-sec-t">MỘT LƯỢT ĐI DIỄN RA THẾ NÀO?</div>
     <p class="bk-note">Xanh đi trước. Trong lượt của mình, bạn thực hiện <b>một hành động tốn lượt</b>:
-    đi/ăn quân, biến hình, triệu hồi thần thú, dùng kỹ năng thần thú hoặc hiến tế quân trên tế đàn.
+    đi/ăn quân, biến hình, triệu hồi thần thoại, dùng kỹ năng thần thoại hoặc hiến tế quân trên tế đàn.
     Riêng đổi ${sp.gain.convertEnergyToSpirit.energy}⚡ → ${sp.gain.convertEnergyToSpirit.spirit}🔮 là thao tác miễn phí, không tốn lượt.
     Bấm một quân của mình để xem các ô sáng là nước hợp lệ; kỹ năng nhiều bước luôn có chỉ dẫn “Bước x/y” ngay trên màn hình.</p>
   </div>
@@ -81,7 +81,7 @@ function overviewPane(): string {
     <div class="bk-sec-t">BÀN CỜ &amp; ĐỊA HÌNH</div>
     <p class="bk-note">Bàn Cổ điển/Beastmorph có ${rules.board.cols}×${rules.board.rows} ô, hai nhánh sông ở giữa,
     hang và bẫy ở đáy mỗi phe, tế đàn ở hai góc nhà. <b>Sông</b> chặn hầu hết quân; Chuột bơi được,
-    Sư tử/Hổ nhảy qua sông. <b>Bẫy địch</b> làm quân thường đứng trên đó bị tính cấp 0 và trói thần thú địch 1 lượt.
+    Sư tử/Hổ nhảy qua sông. <b>Bẫy địch</b> làm quân thường đứng trên đó bị tính cấp 0 và trói thần thoại địch 1 lượt.
     <b>Tế đàn</b> là nơi triệu hồi/hiến tế. Thần Thoại dùng bàn lớn hơn và có <b>rừng tự nhiên</b> cộng cấp cho quân thường.</p>
   </div>
   ${rankChain()}
@@ -96,26 +96,26 @@ function overviewPane(): string {
     <div class="bk-sec-t">HAI THANH ⚡🔮 — TÓM TẮT</div>
     <p class="bk-note"><b>⚡ Năng lượng</b> (trần ${e.max}) kiếm bằng đi/ăn quân và dùng để biến hình.
     <b>🔮 Linh khí</b> (trần ${sp.max}) kiếm bằng thu nhập đầu lượt, ăn quân cấp cao, hiến tế, phản ứng khi đối thủ triệu hồi
-    hoặc đổi ⚡; dùng để triệu hồi thần thú. Chi tiết từng nguồn nằm ở tab Hai thanh ⚡🔮. Chế độ Cổ điển không có hai thanh này.</p>
+    hoặc đổi ⚡; dùng để triệu hồi thần thoại. Chi tiết từng nguồn nằm ở tab Hai thanh ⚡🔮. Chế độ Cổ điển không có hai thanh này.</p>
   </div>
   <div class="bk-sec">
     <div class="bk-sec-t">BIẾN HÌNH LÀ GÌ?</div>
     <p class="bk-note">Khi đủ ⚡, một quân thường có thể đi <b>một nước theo cách đi của quân cờ khác</b>
     (Tốt, Mã, Xe, Pháo…; giá ${minTf}–${maxTf}⚡). Nước biến hình bỏ qua cấp khi ăn quân thường,
-    nhưng không ăn thần thú (trừ Hồ Ly Chín Đuôi — biến hình đáp xuống ô nó thì ăn được, đuôi thế mạng vẫn kích hoạt), không vào hang địch và thường không qua sông. Dùng xong thanh ⚡ về 0
+    nhưng không ăn thần thoại (trừ Hồ Ly Chín Đuôi — biến hình đáp xuống ô nó thì ăn được, đuôi thế mạng vẫn kích hoạt), không vào hang địch và thường không qua sông. Dùng xong thanh ⚡ về 0
     và quân đó kiệt sức ở lượt kế tiếp của chủ.</p>
   </div>
   <div class="bk-sec">
-    <div class="bk-sec-t">THẦN THÚ LÀ GÌ?</div>
-    <p class="bk-note">Thần thú là sinh vật đặc biệt triệu hồi bằng 🔮, mỗi loài chỉ gọi một lần cho mỗi người trong một ván
+    <div class="bk-sec-t">THẦN THOẠI LÀ GÌ?</div>
+    <p class="bk-note">Thần thoại là sinh vật đặc biệt triệu hồi bằng 🔮, mỗi loài chỉ gọi một lần cho mỗi người trong một ván
     và chỉ sống một số lượt nhất định. Chúng không phân cấp như quân thường; sức mạnh nằm ở di chuyển/kỹ năng riêng,
-    có thể giúp hoặc vô tình hại cả phe mình. Thường mỗi phe chỉ có tối đa ${rules.summon.maxLegendsOnBoardPerSide} thần thú trên bàn.
-    Mỗi khi thần thú thực thi khả năng, game hiện thông báo hậu quả và ghi nhật ký cho cả hai người chơi.</p>
+    có thể giúp hoặc vô tình hại cả phe mình. Thường mỗi phe chỉ có tối đa ${rules.summon.maxLegendsOnBoardPerSide} thần thoại trên bàn.
+    Mỗi khi thần thoại thực thi khả năng, game hiện thông báo hậu quả và ghi nhật ký cho cả hai người chơi.</p>
   </div>
   <div class="bk-sec">
     <div class="bk-sec-t">CÁC CHẾ ĐỘ CHƠI</div>
-    <p class="bk-note"><b>Cổ điển:</b> Cờ Thú gốc, không biến hình/thần thú. <b>Beastmorph:</b> thêm hai thanh ⚡🔮,
-    biến hình và thần thú. <b>Thần Thoại:</b> bàn 11×13, 12 quân/phe, rừng tự nhiên và ĐIỂM CHUYỂN khi thần thú đầu tiên rời bàn.
+    <p class="bk-note"><b>Cổ điển:</b> Cờ Thú gốc, không biến hình/thần thoại. <b>Beastmorph:</b> thêm hai thanh ⚡🔮,
+    biến hình và thần thoại. <b>Thần Thoại:</b> bàn 13×13, 12 quân/phe, rừng tự nhiên và ĐIỂM CHUYỂN khi thần thoại đầu tiên rời bàn.
     Có thể chơi 2 người cùng máy, đấu máy hoặc tạo phòng online bằng mã/link mời.</p>
   </div>`;
 }
@@ -138,14 +138,14 @@ function normalPane(): string {
     <div class="bk-sec">
       <div class="bk-sec-t">ĐỊA HÌNH TRÊN BÀN</div>
       <p class="bk-note"><b>Hang:</b> ô đáy giữa mỗi phe. Quân thường không vào hang nhà; vào hang địch là thắng.
-      Thần thú không vào hang.</p>
+      Thần thoại không vào hang.</p>
       <p class="bk-note"><b>Bẫy:</b> ba ô quanh hang. Quân thường địch đứng trên bẫy của bạn bị tính cấp 0;
-      bẫy của chính mình không làm yếu quân mình. Thần thú địch bước vào bẫy bị trói 1 lượt.</p>
+      bẫy của chính mình không làm yếu quân mình. Thần thoại địch bước vào bẫy bị trói 1 lượt.</p>
       <p class="bk-note"><b>Sông:</b> hai nhánh nước ở giữa bàn. Hầu hết quân thường không xuống sông;
       Chuột bơi và đi trong nước, Sư tử/Hổ nhảy qua sông nhưng bị Chuột trên đường nhảy chặn.
       Chuột dưới nước và quân trên bờ không ăn được nhau. Ma Mút Băng xuất hiện đóng băng cả hai nhánh thành cầu băng đi qua được.</p>
       <p class="bk-note"><b>Tế đàn:</b> ô triệu hồi mặc định của mỗi phe và nơi quân thường đứng lên để hiến tế lấy 🔮.
-      Một số thần thú có ô xuất hiện riêng, ghi ở tab Thần thú.</p>
+      Một số thần thoại có ô xuất hiện riêng, ghi ở tab Thần thoại.</p>
       <p class="bk-note"><b>Rừng:</b> rừng tự nhiên ở Thần Thoại cộng +1 cấp hiệu dụng cho quân thường đứng trong đó.
       Rừng do Ngưu Lộc tạo cũng cộng +1 cho đồng minh của chủ rừng. Quân biến hình không vào rừng và không ăn quân trong rừng;
       bẫy địch thắng rừng nên quân trên ô vừa bẫy địch vừa rừng không nhận +1. Khi Ma Mút Băng sống, mọi ô rừng đóng băng mất +1 (bonus đứng kề Ngưu Lộc vẫn còn).</p>
@@ -211,15 +211,15 @@ function legendPane(): string {
     .join('');
   const notes = LEGEND_NOTES.map((n) => `<p class="bk-note">${n}</p>`).join('');
   return `<div class="bk-sec">
-      <div class="bk-sec-t">LUẬT CHUNG THẦN THÚ</div>
+      <div class="bk-sec-t">LUẬT CHUNG THẦN THOẠI</div>
       <p class="bk-note">Triệu hồi tốn 🔮 và trọn một lượt. Mỗi loài chỉ gọi <b>một lần cho mỗi người</b> trong một ván;
-      thường mỗi phe tối đa ${rules.summon.maxLegendsOnBoardPerSide} thần thú trên bàn, Thần Thoại sau điểm chuyển tối đa 2.
-      Thần thú sống số lượt ghi trên thẻ, đếm ngược cuối mỗi lượt của chủ rồi tự rời bàn khi hết hạn.</p>
-      <p class="bk-note">Thần thú <b>không phân cấp</b>; trong phạm vi tấn công, chúng ăn được quân thường và ăn lẫn nhau,
+      thường mỗi phe tối đa ${rules.summon.maxLegendsOnBoardPerSide} thần thoại trên bàn, Thần Thoại sau điểm chuyển tối đa 2.
+      Thần thoại sống số lượt ghi trên thẻ, đếm ngược cuối mỗi lượt của chủ rồi tự rời bàn khi hết hạn.</p>
+      <p class="bk-note">Thần thoại <b>không phân cấp</b>; trong phạm vi tấn công, chúng ăn được quân thường và ăn lẫn nhau,
       trừ các ngoại lệ ghi riêng từng loài. Năng lực diện rộng có thể hại cả quân mình.
       <b>Bảo vệ tuyệt đối</b> từ hào quang Huyền Vũ hoặc bảo hộ Phượng chặn mọi cách tiêu diệt, kể cả hiệu ứng diện rộng và ô cháy/nước dâng;
       bảo vệ mất ngay khi nguồn bảo vệ rời bàn hoặc quân rời phạm vi.</p>
-      <p class="bk-note">Khi một thần thú thực thi khả năng, game hiện thẻ hậu quả, highlight quân/ô liên quan và ghi nhật ký
+      <p class="bk-note">Khi một thần thoại thực thi khả năng, game hiện thẻ hậu quả, highlight quân/ô liên quan và ghi nhật ký
       để cả hai người chơi đều biết chuyện gì vừa xảy ra.</p>
     </div>
     <div class="bk-grid">${cards}</div>${notes}`;
@@ -249,7 +249,7 @@ function resourcesPane(): string {
     <p class="bk-note"><b>Biến hình ra sao?</b> Khi đủ ⚡, bấm chọn một quân thường của mình, bấm nút
     <b>Biến hình</b> ở thanh tác vụ, chọn một hình trong danh sách (giá từ ${minCost}⚡ tới ${maxCost}⚡ — xem tab Biến hình),
     rồi bấm một ô đích sáng vàng kim trên bàn. Quân sẽ đi đúng một nước theo cách đi của hình đó:
-    bỏ qua cấp khi ăn quân thường, nhưng không ăn được thần thú (trừ Hồ Ly Chín Đuôi khi đáp xuống ô nó) và không vào hang địch.
+    bỏ qua cấp khi ăn quân thường, nhưng không ăn được thần thoại (trừ Hồ Ly Chín Đuôi khi đáp xuống ô nó) và không vào hang địch.
     Sông là rào cản biến hình — ô đích phải cùng môi trường đất/nước, trừ Pháo bay qua được sông.</p>
     <p class="bk-note"><b>Giá phải trả:</b> dùng biến hình xong, toàn bộ thanh ⚡ của phe bạn về 0
     (không chỉ trừ đúng giá hình đã chọn) và quân vừa biến hình bị <b>kiệt sức</b>:
@@ -258,24 +258,24 @@ function resourcesPane(): string {
     đừng đốt cả thanh ⚡ cho một nước đi không đổi cục diện.</p>
   </div>
   <div class="bk-sec">
-    <div class="bk-sec-t">🔮 LINH KHÍ — DÙNG ĐỂ TRIỆU HỒI THẦN THÚ (TRẦN ${sp.max}🔮)</div>
+    <div class="bk-sec-t">🔮 LINH KHÍ — DÙNG ĐỂ TRIỆU HỒI THẦN THOẠI (TRẦN ${sp.max}🔮)</div>
     <p class="bk-note"><b>Kiếm 🔮 bằng cách nào?</b> Đầu mỗi lượt của mình: +${sp.gain.passivePerOwnTurn_CONFIRM}🔮 thụ động.
     Ăn quân thường cấp ≥${sp.gain.captureRankAtLeast}: +${sp.gain.captureBonus}🔮.
-    Đối thủ vừa triệu hồi thần thú: bạn được +${sp.gain.opponentSummonReaction}🔮 phản ứng.
+    Đối thủ vừa triệu hồi thần thoại: bạn được +${sp.gain.opponentSummonReaction}🔮 phản ứng.
     Đưa quân thường của mình lên <b>Tế Đàn</b> của mình rồi bấm <b>Hiến tế</b>: nhận 🔮 bằng cấp của quân bị hiến
     (hiến Voi cấp 8 nhận 8🔮) — tốn trọn lượt và mất quân đó. Ngoài ra, nút
     <b>Đổi ${sp.gain.convertEnergyToSpirit.energy}⚡ → ${sp.gain.convertEnergyToSpirit.spirit}🔮</b> là thao tác miễn phí,
     không tốn lượt, bấm nhiều lần được miễn là còn ⚡ và thanh 🔮 chưa đầy ${sp.max}.</p>
-    <p class="bk-note"><b>Triệu hồi ra sao?</b> Bấm thẻ thần thú ở thanh thần thú phía trên bàn khi đủ 🔮,
+    <p class="bk-note"><b>Triệu hồi ra sao?</b> Bấm thẻ thần thoại ở thanh thần thoại phía trên bàn khi đủ 🔮,
     rồi bấm ô sáng vàng để chọn nơi nó xuất hiện — thường là Tế Đàn trống của mình
-    (một số loài có ô xuất hiện riêng, xem tab Thần thú). Triệu hồi trừ đúng giá ghi trên thẻ
+    (một số loài có ô xuất hiện riêng, xem tab Thần thoại). Triệu hồi trừ đúng giá ghi trên thẻ
     và tốn trọn lượt. Mỗi loài chỉ triệu hồi được một lần cho mỗi người trong một ván;
-    thường mỗi phe chỉ có tối đa ${rules.summon.maxLegendsOnBoardPerSide} thần thú trên bàn cùng lúc.
-    Thần thú sống số lượt ghi trên thẻ/cẩm nang, đếm ngược ở cuối mỗi lượt của chủ rồi tự rời bàn khi hết hạn.</p>
+    thường mỗi phe chỉ có tối đa ${rules.summon.maxLegendsOnBoardPerSide} thần thoại trên bàn cùng lúc.
+    Thần thoại sống số lượt ghi trên thẻ/cẩm nang, đếm ngược ở cuối mỗi lượt của chủ rồi tự rời bàn khi hết hạn.</p>
     <p class="bk-note"><b>Ở Thần Thoại:</b> trước ĐIỂM CHUYỂN, tầng Cổ Thần bị khóa.
-    Khi thần thú đầu tiên của ván rời bàn, điểm chuyển kích hoạt cho cả hai phe:
+    Khi thần thoại đầu tiên của ván rời bàn, điểm chuyển kích hoạt cho cả hai phe:
     thu nhập 🔮 thụ động đầu lượt nhân ×${multiplier}, mở khóa Cổ Thần và mỗi phe được tối đa
-    ${maxAfter} thần thú trên bàn cùng lúc. Các nguồn 🔮 chủ động (ăn quân, hiến tế, đổi ⚡, phản ứng)
+    ${maxAfter} thần thoại trên bàn cùng lúc. Các nguồn 🔮 chủ động (ăn quân, hiến tế, đổi ⚡, phản ứng)
     không nhân đôi.</p>
   </div>`;
 }
@@ -294,15 +294,15 @@ function modesPane(): string {
   return `<div class="bk-sec">
     <div class="bk-sec-t">CỔ ĐIỂN</div>
     <p class="bk-note">Cờ Thú gốc trên bàn ${rules.board.cols}×${rules.board.rows}, 8 quân mỗi phe.
-    Không có ⚡, 🔮, biến hình hay thần thú; thắng bằng vào hang địch hoặc diệt sạch quân thường của đối phương.</p>
+    Không có ⚡, 🔮, biến hình hay thần thoại; thắng bằng vào hang địch hoặc diệt sạch quân thường của đối phương.</p>
   </div>
   <div class="bk-sec">
     <div class="bk-sec-t">BEASTMORPH</div>
     <p class="bk-note">Cùng bàn và đội hình Cổ điển, nhưng thêm hai thanh ⚡🔮, biến hình, hiến tế/đổi năng lượng
-    và triệu hồi thần thú. Đây là chế độ chính để học toàn bộ cơ chế trong cẩm nang.</p>
+    và triệu hồi thần thoại. Đây là chế độ chính để học toàn bộ cơ chế trong cẩm nang.</p>
   </div>
   <div class="bk-sec">
-    <div class="bk-sec-t">THẦN THOẠI — BÀN CỜ LỚN 11×13, 12 QUÂN MỖI PHE</div>
+    <div class="bk-sec-t">THẦN THOẠI — BÀN CỜ LỚN 13×13, 12 QUÂN MỖI PHE</div>
     <p class="bk-note">Đội hình nhân đôi nhóm yếu: Chuột ×2, Mèo ×2, Sói ×2, Chó ×2; nhóm mạnh
     (Báo, Hổ, Sư tử, Voi) mỗi loài 1 quân. Chuỗi cấp độ 1–8 giữ nguyên như Cờ Thú gốc.
     Xanh vẫn đi trước; giới hạn ${turnLimit} lượt mỗi phe, hết giới hạn thì so tổng cấp như thường lệ.</p>
@@ -312,7 +312,7 @@ function modesPane(): string {
     <p class="bk-note">Hai cụm rừng 2×2 nằm đối xứng ở vùng trung lập. Quân thường đứng trong rừng được
     <b>+1 cấp hiệu dụng</b> khi ăn và khi bị ăn (Chuột trong rừng vẫn ăn được Voi theo luật riêng).
     Quân BIẾN HÌNH không di chuyển vào ô rừng và không ăn được quân đang đứng trong rừng —
-    rừng là nơi trú ẩn trước các hình dạng biến hình. Thần thú không bị rừng ảnh hưởng.
+    rừng là nơi trú ẩn trước các hình dạng biến hình. Thần thoại không bị rừng ảnh hưởng.
     Rừng tự nhiên là địa hình: lửa Rồng không đốt được. Khác với rừng do <b>Ngưu Lộc</b> tạo
     (có ở cả Beastmorph lẫn Thần Thoại) — rừng tạo chỉ cộng +1 cho đồng minh của chủ rừng,
     tồn tại theo mạng của Ngưu Lộc và bị lửa Rồng đốt mất từng ô.</p>
@@ -320,22 +320,22 @@ function modesPane(): string {
   <div class="bk-sec">
     <div class="bk-sec-t">HAI ĐƯỜNG THẮNG</div>
     <p class="bk-note">1) Vào hang địch như thường lệ. 2) <b>DIỆT SẠCH QUÂN THƯỜNG</b>: phe nào mất
-    toàn bộ quân thường là thua NGAY, kể cả đang có thần thú trên bàn — hãy luôn giữ lại
+    toàn bộ quân thường là thua NGAY, kể cả đang có thần thoại trên bàn — hãy luôn giữ lại
     ít nhất một quân thường!</p>
   </div>
   <div class="bk-sec">
-    <div class="bk-sec-t">ĐIỂM CHUYỂN — KHI THẦN THÚ ĐẦU TIÊN RỜI BÀN</div>
-    <p class="bk-note">Trước điểm chuyển: mỗi phe tối đa 1 thần thú trên bàn và tầng CỔ THẦN
-    (${ancients}) bị khóa. Ngay khi thần thú đầu tiên của ván rời bàn — bị hạ, hết hạn hay
+    <div class="bk-sec-t">ĐIỂM CHUYỂN — KHI THẦN THOẠI ĐẦU TIÊN RỜI BÀN</div>
+    <p class="bk-note">Trước điểm chuyển: mỗi phe tối đa 1 thần thoại trên bàn và tầng CỔ THẦN
+    (${ancients}) bị khóa. Ngay khi thần thoại đầu tiên của ván rời bàn — bị hạ, hết hạn hay
     bất kỳ cách nào — bước ngoặt kích hoạt cho CẢ HAI PHE: linh khí thụ động mỗi lượt ×2,
-    mở khóa Cổ Thần, và mỗi phe được có 2 thần thú trên bàn cùng lúc. Phe triệu hồi thần thú
+    mở khóa Cổ Thần, và mỗi phe được có 2 thần thoại trên bàn cùng lúc. Phe triệu hồi thần thoại
     đầu tiên là phe mở cổng cho cả hai — hãy cân nhắc thời điểm mở ván!</p>
   </div>
   <div class="bk-sec">
     <div class="bk-sec-t">CHƠI ONLINE</div>
     <p class="bk-note">Chủ phòng chọn chế độ (Cổ điển, Beastmorph hoặc Thần Thoại) rồi tạo phòng để nhận mã/link mời;
     chủ phòng cầm Xanh, khách cầm Đỏ và thấy rõ chế độ của phòng. Bàn luôn hiển thị từ phía của bạn, quân nhà ở dưới —
-    phòng Thần Thoại dùng bàn 11×13, điểm chuyển và Cổ Thần hoạt động như chơi cùng máy.
+    phòng Thần Thoại dùng bàn 13×13, điểm chuyển và Cổ Thần hoạt động như chơi cùng máy.
     Nếu mất kết nối, mở lại cùng phòng trên cùng trình duyệt để trở về đúng ghế;
     thông báo kỹ năng cũ không phát lại khi kết nối lại.
     Trong phòng có nút đầu hàng và mời đánh lại sau khi ván kết thúc (đánh lại giữ nguyên chế độ phòng).</p>
@@ -360,7 +360,7 @@ export function createBook(): BookModal {
         <button type="button" class="book-tab on" data-tab="overview">Tổng quan cơ chế</button>
         <button type="button" class="book-tab" data-tab="normal">Quân thường &amp; địa hình</button>
         <button type="button" class="book-tab" data-tab="transform">Biến hình</button>
-        <button type="button" class="book-tab" data-tab="legend">Thần thú</button>
+        <button type="button" class="book-tab" data-tab="legend">Thần thoại</button>
         <button type="button" class="book-tab" data-tab="resources">Hai thanh ⚡🔮</button>
         <button type="button" class="book-tab" data-tab="than-thoai">Chế độ chơi</button>
       </div>

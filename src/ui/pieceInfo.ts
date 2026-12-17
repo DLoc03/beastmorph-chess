@@ -19,12 +19,12 @@ export const DESCRIPTIONS: Record<string, string> = {
     'Chuột là loài gặm nhấm nhỏ, sinh sản nhanh và thích nghi với gần như mọi môi trường sống. Răng cửa của chuột mọc dài liên tục nên chúng phải gặm nhấm thường xuyên để mài răng.',
 };
 
-/** Tóm tắt cách đi + kỹ năng của 6 thần thú theo luật v0.2 — mỗi con 2–4 gạch đầu dòng. */
+/** Tóm tắt cách đi + kỹ năng của 6 thần thoại theo luật v0.2 — mỗi con 2–4 gạch đầu dòng. */
 export const LEGEND_SKILLS: Record<string, string[]> = {
   rong: [
     'Bay tối đa 3 ô cả thẳng lẫn chéo (8 hướng, v0.11.1), bay qua mọi vật cản; chỉ đáp xuống ô đất (không đáp sông, không vào hang), ăn quân bằng đáp xuống đích.',
-    'Phun lửa (CHỈ 1 LẦN cho mỗi lần triệu hồi — chọn 1 trong 3 lựa chọn, dùng lựa chọn nào thì các lựa chọn còn lại bị KHÓA): ĐỐT XUNG QUANH — thiêu diệt NGAY mọi quân trong 8 ô xung quanh; ĐƯỜNG THẲNG DỌC — MỘT dải rộng 3 cột chạy SUỐT 11 hàng (11×3), Rồng ở tâm dải; ĐƯỜNG THẲNG NGANG — MỘT dải rộng 3 hàng chạy SUỐT 9 cột (3×9), Rồng ở tâm dải. Cả ba lựa chọn đều diệt quân thường lẫn thần thú của CẢ HAI PHE (trừ chính Rồng và trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Huyền Vũ của phe nó).',
-    'Ô CHÁY KÉO DÀI: Đốt xung quanh để ô cháy mọi ô đất trúng lửa; đòn Đường thẳng để ô cháy ở TRỤC TRUNG TÂM của dải (hàng/cột của Rồng, v0.11.1), hai biên chỉ thiêu quân không cháy kéo dài. Ô cháy tiếp tục cháy 2 lượt, quân BƯỚC VÀO bị tiêu diệt ngay (trừ bảo vệ tuyệt đối). RỒNG MIỄN NHIỄM lửa cháy nền (v0.11.3): vào và đứng trên ô cháy — của chính nó hay Rồng địch — đều an toàn.',
+    'Phun lửa (CHỈ 1 LẦN cho mỗi lần triệu hồi — chọn 1 trong 3 lựa chọn, dùng lựa chọn nào thì các lựa chọn còn lại bị KHÓA): ĐỐT XUNG QUANH — thiêu diệt NGAY mọi quân trong 8 ô xung quanh; ĐƯỜNG THẲNG DỌC — MỘT dải rộng 3 cột chạy SUỐT 11 hàng (11×3), Rồng ở tâm dải; ĐƯỜNG THẲNG NGANG — MỘT dải rộng 3 hàng chạy SUỐT 9 cột (3×9), Rồng ở tâm dải. Cả ba lựa chọn đều diệt quân thường lẫn thần thoại của CẢ HAI PHE (trừ chính Rồng và trừ quân được BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng hoặc hào quang Huyền Vũ của phe nó).',
+    'Ô CHÁY KÉO DÀI (v0.13.0): ô cháy bằng đúng quy mô tấn công — Đốt xung quanh cháy cả 3×3, đòn Đường thẳng cháy toàn bề ngang của dải. Ô cháy tiếp tục cháy 2 lượt, quân BƯỚC VÀO bị tiêu diệt ngay (trừ bảo vệ tuyệt đối). RỒNG MIỄN NHIỄM lửa cháy nền (v0.11.3): vào và đứng trên ô cháy — của chính nó hay Rồng địch — đều an toàn.',
     'Lửa phun trúng nhánh sông đang đóng băng sẽ phá băng cả nhánh.',
   ],
   'phuong-hoang': [
@@ -40,40 +40,40 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
     'Không di chuyển — thuần phòng thủ.',
     'Xuất hiện ở tế đàn mình hoặc ô trống kề hang mình.',
     'ĐẨY LÙI DÂY CHUYỀN khi xuất hiện: CHỈ đẩy quân ĐỊCH trong 8 ô xung quanh ra xa Huyền Vũ 1 ô (quân mình đứng yên và chặn chuỗi đẩy); ô đích không hợp lệ (ngoài bàn, sông với quân không biết bơi, hang) thì quân đó đứng yên và chuỗi phía sau dừng.',
-    'HÀO QUANG BẢO VỆ TUYỆT ĐỐI (v0.3): mọi quân ĐỒNG MINH (thường + thần thú, trừ chính Huyền Vũ) đứng trong bán kính 2 ô quanh Huyền Vũ (vùng 5×5, v0.11.1) thì KHÔNG THỂ BỊ TIÊU DIỆT bởi bất cứ thứ gì — ăn trực tiếp, lửa Rồng và ô cháy, đóng băng sông Ma Mút, tan băng — và không bị vùng băng của Ma Mút giữ chân. Rời vùng hoặc Huyền Vũ rời bàn là mất bảo vệ ngay.',
+    'HÀO QUANG BẢO VỆ TUYỆT ĐỐI (v0.3): mọi quân ĐỒNG MINH (thường + thần thoại, trừ chính Huyền Vũ) đứng trong bán kính 2 ô quanh Huyền Vũ (vùng 5×5, v0.11.1) thì KHÔNG THỂ BỊ TIÊU DIỆT bởi bất cứ thứ gì — ăn trực tiếp, lửa Rồng và ô cháy, đóng băng sông Ma Mút, tan băng — và không bị vùng băng của Ma Mút giữ chân. Rời vùng hoặc Huyền Vũ rời bàn là mất bảo vệ ngay.',
   ],
   // v0.11.4: Thương Long TẠM NGƯNG khỏi roster — mục này giữ cho drawer
   // ván đang dở có nó trên bàn; cẩm nang/thanh triệu hồi không hiện nữa.
   'thuong-long': [
-    'TẠM NGƯNG (v0.11.4): Thương Long đang được rút khỏi danh sách thần thú để thảo luận thiết kế lại — không triệu hồi được nữa.',
+    'TẠM NGƯNG (v0.11.4): Thương Long đang được rút khỏi danh sách thần thoại để thảo luận thiết kế lại — không triệu hồi được nữa.',
     'Xuất hiện ở ô giữa (hàng 5) của một nhánh sông chưa đóng băng.',
     'BƠI XUYÊN LÃNH HẢI (v0.11.3): tới bất kỳ ô nước nào liên thông với vùng nước của nó trong một lượt (sông + nước bành trướng nối nhau); không lên bờ, không bơi xuyên qua quân, không đáp ô hang ngập.',
-    'ĐỚP MỒI: mỗi lượt ăn tối đa 1 quân địch như một phần của nước đi — đáp xuống ô nước có quân địch, hoặc từ ô nước đứng cuối ĐỚP quân địch trên ô ĐẤT tiếp giáp (8 hướng) với ô nước đó. BẢO VỆ TUYỆT ĐỐI chặn như mọi thần thú.',
-    'KÉO MỒI XUỐNG NƯỚC (v0.11.3): thay lượt di chuyển/đớp, kéo một quân địch thường (kể cả biến hình, không thần thú) đứng kề vùng nước của nó xuống nước chết đuối; bảo vệ tuyệt đối miễn, quân trong hang không kéo được.',
-    'VÙNG DIỆT: mọi quân KHÁC (quân thường lẫn thần thú, cả hai phe, không ngoại lệ trừ BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng / hào quang Huyền Vũ) đứng trên bất kỳ ô nào thuộc VÙNG NƯỚC của nó (nhánh sông nó đang ở + nước đã bành trướng) đều bị tiêu diệt — kiểm tra ngay khi nó xuất hiện và sau mọi hành động.',
+    'ĐỚP MỒI: mỗi lượt ăn tối đa 1 quân địch như một phần của nước đi — đáp xuống ô nước có quân địch, hoặc từ ô nước đứng cuối ĐỚP quân địch trên ô ĐẤT tiếp giáp (8 hướng) với ô nước đó. BẢO VỆ TUYỆT ĐỐI chặn như mọi thần thoại.',
+    'KÉO MỒI XUỐNG NƯỚC (v0.11.3): thay lượt di chuyển/đớp, kéo một quân địch thường (kể cả biến hình, không thần thoại) đứng kề vùng nước của nó xuống nước chết đuối; bảo vệ tuyệt đối miễn, quân trong hang không kéo được.',
+    'VÙNG DIỆT: mọi quân KHÁC (quân thường lẫn thần thoại, cả hai phe, không ngoại lệ trừ BẢO VỆ TUYỆT ĐỐI — bảo hộ Phượng / hào quang Huyền Vũ) đứng trên bất kỳ ô nào thuộc VÙNG NƯỚC của nó (nhánh sông nó đang ở + nước đã bành trướng) đều bị tiêu diệt — kiểm tra ngay khi nó xuất hiện và sau mọi hành động.',
     'THỦY TRIỀU DÂNG ĐOẠN BỜ (v0.11.3): mỗi lượt dâng nước một ĐOẠN BỜ 3 Ô — chọn ô trung tâm kề vùng nước và hướng đoạn ngang/dọc, cả đoạn thành nước thuộc vùng diệt, lấn về bất kỳ phía nào kể cả sân đối thủ; tốn lượt, không giới hạn số lần. CHỈ Ô BẪY bất khả xâm phạm (ô bẫy trong đoạn giữ nguyên, ô còn lại vẫn ngập) — rừng tạo, rừng nguyên thủy, tế đàn, hang bị ngập mất tác dụng trong lúc ngập (rừng nguyên thủy trở về khi nước rút); quân trên ô vừa dâng chết đuối cả hai phe trừ bảo vệ tuyệt đối. Nước tồn tại khi nó còn trên bàn, rời bàn rút hết; dập tắt ô cháy bị ngập.',
     'KHẮC TINH: Ma Mút Băng xuất hiện thì mọi Thương Long trên bàn (cả hai phe) bị tiêu diệt ngay và vùng nước bành trướng biến mất theo (trừ bảo vệ tuyệt đối). Khi Ma Mút đang sống, hai nhánh sông đóng băng nên Thương Long không triệu hồi được.',
   ],
   'ma-mut-bang': [
     'Trượt thẳng (ngang/dọc) tối đa 2 ô; đi được trên băng; không xuống nước, không vào hang. Giá 15🔮, sống 6 lượt.',
     'KỶ BĂNG HÀ (v0.11.1): khi xuất hiện đóng băng CẢ HAI nhánh sông thành cầu băng đi qua được (quân trên sông đứng trên băng, không bị tiêu diệt) và đóng băng rừng — rừng tự nhiên lẫn rừng tạo mất +1 cấp trong lúc nó sống (bonus đứng kề Ngưu Lộc vẫn còn). Ma Mút rời bàn thì sông tan băng (quân không biết bơi trên băng bị loại trừ bảo vệ tuyệt đối), rừng lấy lại +1.',
-    'VÙNG BĂNG LAN TỎA: bán kính bắt đầu 1, mỗi lượt Ma Mút DI CHUYỂN tăng +1, trần 4; đứng yên không tăng. Quân trong vùng — CẢ HAI PHE, trừ chính Ma Mút, thần thú bay (Chim Lạc Việt/Phượng Hoàng/Rồng) và Đế Giang — không di chuyển/dùng kỹ năng được; quân thường giảm 1 cấp hiệu dụng (huy hiệu -1). Thần thú không bay trong vùng cũng bị đóng băng nhưng không trừ cấp. Bảo vệ tuyệt đối miễn nhiễm. Ra khỏi vùng hoặc Ma Mút rời bàn thì tan băng, hồi cấp.',
+    'VÙNG BĂNG LAN TỎA: bán kính bắt đầu 1, mỗi lượt Ma Mút DI CHUYỂN tăng +1, trần 4; đứng yên không tăng. Quân trong vùng — CẢ HAI PHE, trừ chính Ma Mút, thần thoại bay (Chim Lạc Việt/Phượng Hoàng/Rồng) và Đế Giang — không di chuyển/dùng kỹ năng được; quân thường giảm 1 cấp hiệu dụng (huy hiệu -1). Thần thoại không bay trong vùng cũng bị đóng băng nhưng không trừ cấp. Bảo vệ tuyệt đối miễn nhiễm. Ra khỏi vùng hoặc Ma Mút rời bàn thì tan băng, hồi cấp.',
   ],
   'nguu-loc': [
-    'Không di chuyển — thần thú của rừng và vùng đất nhà.',
-    'TẠO RỪNG (một lần duy nhất, ngay khi triệu hồi): chọn tâm rừng ở BẤT KỲ ĐÂU trên bàn, không giới hạn khoảng cách quanh Ngưu Lộc, một khu rừng 5×5 mọc lên (v0.11.1, giá 18🔮); ô chồng sông hoặc hang không thành rừng, phủ lên ô bẫy được. Rừng tồn tại theo mạng của Ngưu Lộc — nó bị hạ hoặc hết hạn thì rừng tan.',
-    'Đồng minh đứng trong rừng của Ngưu Lộc HOẶC đứng kề (8 ô) nó được +1 cấp hiệu dụng — không cộng dồn (tối đa +1, kể cả khi đứng trong rừng tự nhiên ở Thần Thoại). Quân biến hình không ăn được quân trong rừng và không đi vào được rừng.',
-    'BẪY THẮNG RỪNG: quân đứng ô vừa là bẫy địch vừa là rừng thì +1 bị vô hiệu. Lửa Rồng đốt mất từng ô rừng của Ngưu Lộc trong vùng lửa — rừng tự nhiên là địa hình nên không cháy, chỉ rừng tạo mới cháy.',
+    'Không di chuyển — thần thoại của rừng và vùng đất nhà. Giá 20🔮.',
+    'RỪNG TOÀN BÀN (một lần, ngay khi triệu hồi): rừng phủ mọi ô đất trên bàn — ô sông và hang không thành rừng, ô bẫy phủ được nhưng bẫy địch thắng rừng. Rừng tồn tại theo mạng của Ngưu Lộc, nó rời bàn thì rừng tan.',
+    'Toàn quân thường đồng minh +1 cấp hiệu dụng (không cộng dồn rừng tự nhiên). Mọi quân biến hình hai phe MẤT BIẾN HÌNH ngay, không hoàn năng lượng; rừng còn thì không phe nào biến hình mới được — sân chơi trở về bản năng hoang dã. Năng lượng vẫn tích và đổi sang linh khí được.',
+    'Phá thế: Kỳ Lân hóa giải toàn bộ rừng; lửa Rồng đốt ô rừng thành lỗ hổng tới khi Ngưu Lộc rời bàn; Ma Mút đóng băng làm rừng mất +1; hoặc hạ chính Ngưu Lộc.',
   ],
   'chim-lac-viet': [
     'Bay tối đa 3 ô theo mọi hướng (kể cả chéo), bay qua sông và mọi vật cản, đáp được xuống ô sông; KHÔNG ăn quân — chỉ đáp ô trống, không vào hang.',
-    'DỊCH CHUYỂN (kỹ năng, tốn lượt): đưa MỘT quân đồng minh thường — kể cả đang kiệt sức sau biến hình, không chở thần thú — tới ô trống bất kỳ, trừ hang, bẫy và ô địch đang đứng. Ô đích phải cùng môi trường với quân được chở (đất→đất, nước→nước); không thả quân đang kiệt sức vào ô rừng, quân thường thả vào rừng được và nhận +1 như thường.',
-    'Dùng kỹ năng xong Chim Lạc Việt BIẾN MẤT NGAY. Chưa dùng thì sống 4 lượt rồi hết hạn biến mất. Ở Thần Thoại, nếu nó là thần thú đầu tiên rời bàn thì điểm chuyển vẫn kích hoạt như mọi thần thú khác.',
+    'DỊCH CHUYỂN (kỹ năng, tốn lượt): đưa MỘT quân đồng minh thường — kể cả đang kiệt sức sau biến hình, không chở thần thoại — tới ô trống bất kỳ, trừ hang, bẫy và ô địch đang đứng. Ô đích phải cùng môi trường với quân được chở (đất→đất, nước→nước); không thả quân đang kiệt sức vào ô rừng, quân thường thả vào rừng được và nhận +1 như thường.',
+    'Dùng kỹ năng xong Chim Lạc Việt BIẾN MẤT NGAY. Chưa dùng thì sống 4 lượt rồi hết hạn biến mất. Ở Thần Thoại, nếu nó là thần thoại đầu tiên rời bàn thì điểm chuyển vẫn kích hoạt như mọi thần thoại khác.',
   ],
   'ho-ly': [
     'Di chuyển: thẳng/ngang tối đa 2 ô, chéo 1 ô, ĐƯỢC ĐI XUYÊN quân khác ở ô giữa; chỉ đáp ô đất, không xuống sông, không vào hang. Không có cấp — ăn được bất kỳ quân nào trong tầm.',
-    'NGOẠI LỆ ĂN QUÂN: Hồ Ly là thần thú DUY NHẤT bị quân thường ăn được — chỉ quân cấp ≥4 (Chó/Báo/Hổ/Sư tử/Voi); cấp 1–3 không ăn được nó. Quân BIẾN HÌNH mọi hình cũng ăn được nó khi đáp xuống ô nó (v0.11.0). Thần thú khác ăn nó bằng cách đáp lên ô như thường. Đuôi thế mạng vẫn kích hoạt trước mọi đòn ăn này.',
-    'HOÁN ĐỔI (kỹ năng, tốn lượt, không giới hạn số lần): đổi vị trí với một quân ĐỒNG MINH trên toàn bàn — kể cả thần thú khác cùng phe, KHÔNG đổi được quân địch (v0.11.0) — miễn là cùng môi trường (đất↔đất) và quân đích không đứng trong hang. Hoán đổi tác động được cả đồng minh đang BẢO VỆ TUYỆT ĐỐI (đổi chỗ không phải tác động ngoại lực). Thế chỗ cứu đồng minh bị vây, đưa quân chủ lực nhà tới vị trí của Hồ Ly, hoặc rút Hồ Ly về chỗ an toàn đều được.',
+    'NGOẠI LỆ ĂN QUÂN: Hồ Ly là thần thoại DUY NHẤT bị quân thường ăn được — chỉ quân cấp ≥4 (Chó/Báo/Hổ/Sư tử/Voi); cấp 1–3 không ăn được nó. Quân BIẾN HÌNH mọi hình cũng ăn được nó khi đáp xuống ô nó (v0.11.0). Thần thoại khác ăn nó bằng cách đáp lên ô như thường. Đuôi thế mạng vẫn kích hoạt trước mọi đòn ăn này.',
+    'HOÁN ĐỔI (kỹ năng, tốn lượt, không giới hạn số lần): đổi vị trí với một quân ĐỒNG MINH trên toàn bàn — kể cả thần thoại khác cùng phe, KHÔNG đổi được quân địch (v0.11.0) — miễn là cùng môi trường (đất↔đất) và quân đích không đứng trong hang. Hoán đổi tác động được cả đồng minh đang BẢO VỆ TUYỆT ĐỐI (đổi chỗ không phải tác động ngoại lực). Thế chỗ cứu đồng minh bị vây, đưa quân chủ lực nhà tới vị trí của Hồ Ly, hoặc rút Hồ Ly về chỗ an toàn đều được.',
     'ĐUÔI THẾ MẠNG (bị động): khi sắp bị tiêu diệt — bị ăn trực tiếp hay trúng hiệu ứng diện như lửa Rồng — Hồ Ly tự cắt 1 đuôi thoát sang ô trống kề, tối đa 3 lần mỗi lần triệu hồi; kẻ tấn công đáp xuống ô cũ của nó và không ăn được gì. Không còn ô trống kề hợp lệ hoặc hết đuôi thì nó chết như thường. Số đuôi còn lại hiện trên quân và thanh đếm ngược.',
   ],
   'de-giang': [
@@ -81,43 +81,48 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
     'Bạn có dám triệu hồi một sinh vật mà đến bạn cũng không thể thao túng chứ?',
   ],
   'dia-long': [
-    'Giá 21🔮, sống 7 lượt. Di chuyển: tối đa 3 ô thẳng hoặc chéo (8 hướng), XUYÊN qua mọi quân cờ, ăn quân bằng đáp xuống ô đích như thần thú thường. Không băng qua ô sông/nước dâng (sông bất khả xâm phạm), không vào hang chính; các ô trung gian trên đường đi cũng phải là đất.',
+    'Giá 21🔮, sống 7 lượt. Di chuyển: tối đa 3 ô thẳng hoặc chéo (8 hướng), XUYÊN qua mọi quân cờ, ăn quân bằng đáp xuống ô đích như thần thoại thường. Không băng qua ô sông/nước dâng (sông bất khả xâm phạm), không vào hang chính; các ô trung gian trên đường đi cũng phải là đất.',
     'ĐÀO HANG (kỹ năng, tốn lượt của Địa Long): mỗi lượt nó ĐƯỢC CHỌN đào cặp hang mới hoặc giữ cặp cũ để làm việc khác. Người chơi chọn CẢ miệng vào LẪN miệng đích — mỗi miệng ở BẤT KỲ ô đất nào trên bàn, trừ ô bẫy, hang chính, sông/nước dâng và ô Địa Long đang đứng (v0.11.0). Đào cặp mới thì cặp cũ sập; Địa Long chết hoặc hết hạn thì hang sập theo — quân đang chờ ở nguyên ô và mất trạng thái chờ.',
-    'LUẬT CHUI HANG: quân thường và quân biến hình (kể cả đang kiệt sức) đi vào một miệng hang thì ĐỨNG CHỜ tại miệng đó, lượt kết thúc và quân chờ BỊ ĂN ĐƯỢC như thường. Lượt sau của chủ quân, quân chờ ĐƯỢC CHỌN chui sang miệng kia (hết lượt quân đó) hoặc đi bình thường từ miệng vào. Hai chiều đối xứng — miệng đích cũng là miệng vào cho chiều ngược. CẢ HAI PHE đều chui được, địch chui nhờ được — đường hầm là hạ tầng hai lưỡi! Thần thú không chui lọt — kể cả chính Địa Long qua hang của mình (v0.11.0); chỉ quân thường/biến hình hai phe.',
-    'CHẶN MIỆNG ĐÍCH: quân địch đứng tại miệng đích cấp hiệu dụng CAO HƠN quân chờ thì không chui qua được; bằng hoặc thấp hơn thì chui sang và ĂN luôn quân chặn (so cấp hiệu dụng tại ô đích, rừng +1 tính; quân chờ vào hang bằng biến hình dùng cấp gốc của loài). Thần thú đứng chặn, quân địch được bảo vệ tuyệt đối chặn, hoặc quân đồng minh đứng miệng đích đều không chui qua được.',
+    'LUẬT CHUI HANG: quân thường và quân biến hình (kể cả đang kiệt sức) đi vào một miệng hang thì ĐỨNG CHỜ tại miệng đó, lượt kết thúc và quân chờ BỊ ĂN ĐƯỢC như thường. Lượt sau của chủ quân, quân chờ ĐƯỢC CHỌN chui sang miệng kia (hết lượt quân đó) hoặc đi bình thường từ miệng vào. Hai chiều đối xứng — miệng đích cũng là miệng vào cho chiều ngược. CẢ HAI PHE đều chui được, địch chui nhờ được — đường hầm là hạ tầng hai lưỡi! Thần thoại không chui lọt — kể cả chính Địa Long qua hang của mình (v0.11.0); chỉ quân thường/biến hình hai phe.',
+    'CHẶN MIỆNG ĐÍCH: quân địch đứng tại miệng đích cấp hiệu dụng CAO HƠN quân chờ thì không chui qua được; bằng hoặc thấp hơn thì chui sang và ĂN luôn quân chặn (so cấp hiệu dụng tại ô đích, rừng +1 tính; quân chờ vào hang bằng biến hình dùng cấp gốc của loài). Thần thoại đứng chặn, quân địch được bảo vệ tuyệt đối chặn, hoặc quân đồng minh đứng miệng đích đều không chui qua được.',
   ],
-  // v0.12.0: 6 thần thú mới (Nguyen chốt thông số, cân bằng sau trải nghiệm).
+  // v0.12.0: 6 thần thoại mới (Nguyen chốt thông số, cân bằng sau trải nghiệm).
   'ky-lan': [
     'Giá 11🔮 — triệu hồi tại tế đàn nhà, GIẢI TOÀN BỘ hiệu ứng bất lợi địch gây lên phe mình rồi TAN BIẾN NGAY, không ở lại bàn.',
     'Phạm vi giải: dập mọi ô cháy; gỡ trói/kiệt sức/đóng băng quân nhà; miễn vùng băng của Ma Mút địch và SƯƠNG của Thần Sương địch (theo đúng con đó tới khi nó rời bàn); gỡ rừng tạo, làm sập hang và rút nước dâng của địch; gỡ chỉ đỏ địch buộc quân nhà; chữa bệnh địch gieo.',
-    'Không xóa thân thần thú địch, không gỡ bảo hộ Phượng/hào quang Huyền Vũ của địch, không hồi quân đã chết, không tan băng hai nhánh sông (băng sông là cầu dùng chung).',
+    'Không xóa thân thần thoại địch, không gỡ bảo hộ Phượng/hào quang Huyền Vũ của địch, không hồi quân đã chết, không tan băng hai nhánh sông (băng sông là cầu dùng chung).',
   ],
   'nhan-su': [
-    'Giá 19🔮, sống 6 lượt, đi 1 ô mọi hướng (8 hướng), đáp đất, ăn như thần thú thường.',
-    'RA CÂU ĐỐ (kỹ năng, tốn lượt): đố đối thủ một câu đố dân gian Việt Nam với 3 đáp án, không lặp câu trong ván. Đối thủ trả lời trong 30 giây, hết giờ tính sai; trả lời không tốn lượt của họ.',
-    'Đáp ĐÚNG: đối thủ không mất gì, Nhân Sư tan biến ngay. Đáp SAI: đối thủ tự chọn 1 quân của mình (quân thường hoặc thần thú, trừ bảo vệ tuyệt đối) cho Nhân Sư ăn thịt. Nhân Sư lặp lại câu đố ở các lượt sau tới khi đối thủ đáp đúng hoặc nó hết hạn.',
+    'Giá 21🔮, sống 6 lượt, đi 1 ô mọi hướng (8 hướng), đáp đất, ăn như thần thoại thường.',
+    'RA CÂU ĐỐ (kỹ năng, tốn lượt): đố đối thủ một câu trong ngân hàng ~90 câu phân tầng dễ/vừa/khó trừu tượng, không lặp câu trong ván. Đối thủ NHẬP TAY câu trả lời trong 30 giây (so khớp không dấu và cách gọi tương đương), hết giờ tính sai; trả lời không tốn lượt của họ.',
+    'Đáp ĐÚNG: đối thủ không mất gì, Nhân Sư tan biến ngay. Đáp SAI: đối thủ tự chọn 1 quân của mình (quân thường hoặc thần thoại, trừ bảo vệ tuyệt đối) cho Nhân Sư ăn thịt. Nhân Sư lặp lại câu đố ở các lượt sau tới khi đối thủ đáp đúng hoặc nó hết hạn.',
     'Đấu máy: máy đáp đúng theo mức (Dễ ~25%, Vừa ~50%, Khó ~75%, Cao thủ ~90%); máy gọi Nhân Sư thì người chơi trả lời thật trên màn hình.',
   ],
   djinn: [
     'Giá 21🔮 — xuất hiện tại tế đàn nhà, ban ĐÚNG 1 điều ước rồi TAN BIẾN NGAY.',
     'Ước HỒI SINH: chọn loài quân thường đã mất; quân trở lại KHÔNG bảo hộ và KHÔNG được chọn vị trí — tự đặt ở ô đất trống gần hang nhà nhất (tránh hang/sông/nước dâng/ô cháy).',
     'Ước TÀI NGUYÊN: đầy 12⚡ và +8🔮.',
-    'Ước TRÁO VỊ TRÍ: tráo vị trí 2 quân bất kỳ trên bàn (thường/thần thú, cả hai phe) cùng môi trường đất/nước; không tráo quân trong hang, không tráo quân bảo vệ tuyệt đối; đáp ô cháy xét như thường.',
+    'Ước TRÁO VỊ TRÍ: tráo vị trí 2 quân bất kỳ trên bàn (thường/thần thoại, cả hai phe) cùng môi trường đất/nước; không tráo quân trong hang, không tráo quân bảo vệ tuyệt đối; đáp ô cháy xét như thường.',
   ],
   'than-suong': [
-    'Giá 22🔮, sống 4 lượt, trượt tối đa 2 ô 8 hướng (bị quân chặn), đáp đất, ăn như thần thú thường.',
+    'Giá 20🔮, sống 4 lượt, trượt tối đa 2 ô 8 hướng (bị quân chặn), đáp đất, ăn như thần thoại thường.',
     'SƯƠNG MÙ: khi còn trên bàn, đối thủ CHỈ THẤY QUÂN CỦA MÌNH — quân của chủ sương, nước đi và nhật ký phía đối thủ bị che; chủ sương thấy toàn bàn. Mù tuyệt đối kẻ tấn công: quân bị ăn chỉ biến mất khỏi màn hình chủ nó.',
     'CHỈ Kỳ Lân giải được sương (miễn sương cho phe gọi tới khi con Thần Sương đó rời bàn), ngoài hết hạn/bị hạ. Online máy chủ lọc snapshot nên vị trí quân chủ sương không xuống máy đối thủ.',
   ],
   'nguyet-lao': [
-    'Giá 17🔮, sống 6 lượt, đi 1 ô mọi hướng (8 hướng), đáp đất, KHÔNG ăn quân được.',
+    'Giá 15🔮, sống 6 lượt, đi 1 ô mọi hướng (8 hướng), đáp đất, KHÔNG ăn quân được.',
     'BUỘC CHỈ ĐỎ (kỹ năng, tốn lượt, ĐÚNG 1 LẦN duy nhất trong đời — sau khi buộc chỉ di chuyển): nối 1 quân thường nhà + 1 quân thường địch chưa bị buộc, thông báo rõ cả hai quân cho hai người chơi. Quân đang được BẢO VỆ TUYỆT ĐỐI TỪ TRƯỚC thì miễn gắn dây.',
-    'Một trong hai quân bị buộc chết vì bất kỳ lý do gì thì quân còn lại chết theo — bảo hộ đến SAU khi gắn dây không gỡ được dây. Quân nhà bị buộc được TỰ SÁT hai cách kéo quân địch chết cùng: LAO XUỐNG SÔNG chết đuối (kề ô nước; Chuột biết bơi không tự sát bằng nước được) hoặc LAO ĐẦU VÀO THẦN THÚ ĐỊCH kề bên để chết (kể cả Chuột, thần thú địch không hề hấn). Chỉ vẫn tồn tại cả khi Nguyệt Lão rời bàn.',
+    'Một trong hai quân bị buộc chết vì bất kỳ lý do gì thì quân còn lại chết theo — bảo hộ đến SAU khi gắn dây không gỡ được dây. Quân nhà bị buộc được TỰ SÁT hai cách kéo quân địch chết cùng: LAO XUỐNG SÔNG chết đuối (kề ô nước; Chuột biết bơi không tự sát bằng nước được) hoặc LAO ĐẦU VÀO THẦN THOẠI ĐỊCH kề bên để chết (kể cả Chuột, thần thoại địch không hề hấn). Chỉ vẫn tồn tại cả khi Nguyệt Lão rời bàn.',
   ],
   pesta: [
     'Giá 18🔮, sống 6 lượt, trượt tối đa 2 ô 8 hướng (bị quân chặn), đáp đất, KHÔNG ăn quân được.',
-    'GIEO BỆNH (kỹ năng, tốn lượt, ĐÚNG 1 LẦN duy nhất trong đời — sau khi gieo chỉ di chuyển): chọn 1 quân THƯỜNG địch không bảo vệ tuyệt đối, không trong hang, chưa là vật chủ. Độc Pesta CHỈ tác dụng quân thường — thần thú không làm vật chủ được, đứng trong vùng nhiễm cũng không chết, không giảm cấp. Vùng nhiễm là BUFF NGƯỢC của rừng Ngưu Lộc — vùng vuông tâm vật chủ, di chuyển theo vật chủ, bán kính 0 lúc gieo, mỗi lượt của chủ Pesta sau lượt gieo bán kính +1 (tối đa 1, vùng bao quanh 3×3).',
-    'Quân THƯỜNG trong vùng nhiễm chết ngay CẢ HAI PHE, trừ vật chủ (tới khi đếm về 0) và quân được BẢO VỆ TUYỆT ĐỐI TỪ TRƯỚC khi nhiễm; thần thú miễn độc hoàn toàn. Vật chủ chết sau 2 lượt của chủ Pesta — bảo hộ Huyền Vũ/Phượng đến SAU không cứu được quân đã nhiễm. Quân nhiễm cấp hiệu dụng 0 trong lúc nhiễm (huy hiệu cấp 0 trên quân). Vật chủ chết sớm, Kỳ Lân chữa hoặc Pesta rời bàn thì bệnh tan và quân nhiễm hồi cấp.',
+    'GIEO BỆNH (kỹ năng, tốn lượt, ĐÚNG 1 LẦN duy nhất trong đời — sau khi gieo chỉ di chuyển): chọn 1 quân THƯỜNG địch không bảo vệ tuyệt đối, không trong hang, chưa là vật chủ. Độc Pesta CHỈ tác dụng quân thường — thần thoại không làm vật chủ được, đứng trong vùng nhiễm cũng không chết, không giảm cấp. Vùng nhiễm là BUFF NGƯỢC của rừng Ngưu Lộc — vùng vuông tâm vật chủ, di chuyển theo vật chủ, bán kính 0 lúc gieo, mỗi lượt của chủ Pesta sau lượt gieo bán kính +1 (tối đa 1, vùng bao quanh 3×3).',
+    'Quân THƯỜNG trong vùng nhiễm chết ngay CẢ HAI PHE, trừ vật chủ (tới khi đếm về 0) và quân được BẢO VỆ TUYỆT ĐỐI TỪ TRƯỚC khi nhiễm; thần thoại miễn độc hoàn toàn. Vật chủ chết sau 2 lượt của chủ Pesta — bảo hộ Huyền Vũ/Phượng đến SAU không cứu được quân đã nhiễm. Quân nhiễm cấp hiệu dụng 0 trong lúc nhiễm (huy hiệu cấp 0 trên quân). Vật chủ chết sớm, Kỳ Lân chữa hoặc Pesta rời bàn thì bệnh tan và quân nhiễm hồi cấp.',
+  ],
+  'tho-dia': [
+    'Giá 21🔮 — thần đất giữ làng, xuất hiện tại tế đàn nhà, DỜI HANG nhà mình MỘT LẦN rồi TAN BIẾN NGAY.',
+    'Hang mới đặt ở bất kỳ ô đất nào trừ rừng và mặt nước, kể cả sân địch; cấm ô có quân địch; ô có quân nhà thì quân đó coi như đã về hang. Bẫy không đi theo, ô hang cũ thành đất thường. Thông báo rõ cho cả hai người chơi và hang mới được đánh dấu trên bàn.',
+    'Mục đích duy nhất là cứu thế thua trong gang tấc — dời hang khỏi đường tiến của địch hoặc đặt lại điểm thắng thua theo thế trận.',
   ],
 };
 
@@ -176,20 +181,20 @@ export const TRANSFORM_MOVES: Record<string, string> = {
 
 /** Ghi chú chung cho mọi nước biến hình, theo luật v0.2 + v0.5. */
 export const TRANSFORM_NOTES: string[] = [
-  'Nước biến hình bỏ qua cấp: ăn được mọi quân thường địch, nhưng không ăn được thần thú — trừ Hồ Ly Chín Đuôi khi đáp xuống ô nó (v0.11.0, đuôi thế mạng vẫn kích hoạt) — và không được vào hang địch.',
+  'Nước biến hình bỏ qua cấp: ăn được mọi quân thường địch, nhưng không ăn được thần thoại — trừ Hồ Ly Chín Đuôi khi đáp xuống ô nó (v0.11.0, đuôi thế mạng vẫn kích hoạt) — và không được vào hang địch.',
   'Rào cản sông: ô đích phải cùng môi trường (nước/đất) với ô xuất phát, đường trượt của Tượng/Xe/Hương Xa không băng qua ô khác môi trường — NGOẠI LỆ DUY NHẤT là Pháo, bay được qua sông.',
   'BẪY CHẶN QUÂN TRƯỢT (v0.5): các hình trượt không giới hạn (Xe, Tượng vua, Hương Xa, và Pháo khi đi thường) KHÔNG được đáp vào hay trượt qua BẪY CỦA ĐỐI PHƯƠNG — đường trượt dừng ngay trước ô bẫy. Bẫy phe mình không ảnh hưởng; đường ĂN của Pháo (nhảy qua ngòi) không đổi.',
   'Sau khi biến hình, quân bị kiệt sức: lượt kế tiếp của chủ quân, quân đó không được đi (vẫn có thể bị ăn).',
 ];
 
-/** Ghi chú chung cho mọi thần thú, theo luật v0.2 (+ ngoại lệ v0.9.0). */
+/** Ghi chú chung cho mọi thần thoại, theo luật v0.2 (+ ngoại lệ v0.9.0). */
 export const LEGEND_NOTES: string[] = [
-  'Quân thường tuyệt đối không ăn được thần thú — NGOẠI LỆ DUY NHẤT là Hồ Ly Chín Đuôi: quân thường cấp ≥4 ăn được nó, và quân biến hình mọi hình cũng ăn được nó khi đáp xuống ô nó (v0.11.0); nhưng nó có đuôi thế mạng thoát chết tối đa 3 lần.',
-  'Thần thú ăn quân thường bất kể cấp, và ăn lẫn nhau bằng cách đáp lên ô đối thủ. Hệ của thần thú chỉ là nhãn hiển thị — sức mạnh nằm ở năng lực riêng của từng loài.',
-  'Thần thú không vào hang; bước vào bẫy của địch thì bị trói 1 lượt (không đi, không dùng kỹ năng). Lượt tồn tại chỉ trừ vào cuối mỗi lượt của chủ, không trừ khi ăn.',
+  'Quân thường tuyệt đối không ăn được thần thoại — NGOẠI LỆ DUY NHẤT là Hồ Ly Chín Đuôi: quân thường cấp ≥4 ăn được nó, và quân biến hình mọi hình cũng ăn được nó khi đáp xuống ô nó (v0.11.0); nhưng nó có đuôi thế mạng thoát chết tối đa 3 lần.',
+  'Thần thoại ăn quân thường bất kể cấp, và ăn lẫn nhau bằng cách đáp lên ô đối thủ. Hệ của thần thoại chỉ là nhãn hiển thị — sức mạnh nằm ở năng lực riêng của từng loài.',
+  'Thần thoại không vào hang; bước vào bẫy của địch thì bị trói 1 lượt (không đi, không dùng kỹ năng). Lượt tồn tại chỉ trừ vào cuối mỗi lượt của chủ, không trừ khi ăn.',
   'Ngoại lệ ăn quân: Chim Lạc Việt không ăn được quân nào (chỉ bay đáp ô trống); Ngưu Lộc không di chuyển nên cũng không ăn quân.',
   'Bảo vệ tuyệt đối có TỪ TRƯỚC thì miễn nhiễm bệnh Pesta và miễn gắn chỉ đỏ Nguyệt Lão; bảo hộ đến SAU không gỡ được bệnh/dây đã dính (v0.12.0).',
-  'Miệng hang của Địa Long là hạ tầng dùng chung hai chiều: quân thường/biến hình cả hai phe đều chui được (địch chui nhờ), nhưng thần thú thì không — kể cả chính Địa Long. Quân vào miệng hang phải chờ một lượt và bị ăn được khi chờ, nên hãy canh miệng hang phía nhà mình và chặn miệng đích bằng quân cấp cao hơn!',
+  'Miệng hang của Địa Long là hạ tầng dùng chung hai chiều: quân thường/biến hình cả hai phe đều chui được (địch chui nhờ), nhưng thần thoại thì không — kể cả chính Địa Long. Quân vào miệng hang phải chờ một lượt và bị ăn được khi chờ, nên hãy canh miệng hang phía nhà mình và chặn miệng đích bằng quân cấp cao hơn!',
 ];
 
 export interface CaptureEntry {
@@ -234,7 +239,7 @@ export function captureNotes(slug: string): string[] {
   }
   if (def.rank >= 4) {
     notes.push(
-      `Đặc biệt: ${def.name} (cấp ≥4) ăn được Hồ Ly Chín Đuôi — thần thú duy nhất quân thường hạ được; nhưng nó có đuôi thế mạng thoát chết tối đa 3 lần.`,
+      `Đặc biệt: ${def.name} (cấp ≥4) ăn được Hồ Ly Chín Đuôi — thần thoại duy nhất quân thường hạ được; nhưng nó có đuôi thế mạng thoát chết tối đa 3 lần.`,
     );
   }
   if (def.jumpRiver) {

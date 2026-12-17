@@ -2,6 +2,20 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.13.0] — 2026-12-17
+
+**Gói thay máu (Nguyen chốt):** chế độ **Thần Thoại nới bàn 11→13 cột
+(13×13)**, giữ 12 quân/phe, đội hình/địa hình đối xứng quay 180°.
+**Ngưu Lộc** (20🔮) tạo **rừng toàn bàn**: toàn quân thường đồng minh
++1, mọi quân biến hình mất hình và không biến hình mới được khi rừng
+còn. **Nhân Sư** (21🔮) đố **nhập tay** với ngân hàng ~90 câu phân
+tầng dễ/vừa/khó trừu tượng. **Rồng** 28🔮, ô thiêu cháy bằng đúng quy
+mô tấn công. **Thần Sương** 20🔮, **Nguyệt Lão** 15🔮, Huyền Vũ giữ
+nguyên. **Thổ Địa** mới (21🔮): triệu hồi dời hang nhà một lần tới bất
+kỳ ô đất nào trừ rừng/mặt nước rồi tan biến. Từ bản này gọi các loài
+là **thần thoại** thay cho thần thú. Bot học để dành linh khí cho Cổ
+Thần.
+
 ## [0.12.3] — 2026-12-17
 
 **Cân bằng Địa Long + Pesta (Nguyen phán quyết sau chơi thử):**

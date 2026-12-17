@@ -17,7 +17,7 @@ body{background:radial-gradient(ellipse at 50% 40%,#0c1a26 0%,#060b11 60%,#02040
   border:1.5px solid rgba(var(--h),.9);border-radius:6px;box-shadow:0 0 14px rgba(var(--h),.55),inset 0 0 24px rgba(var(--h),.18)}
 /* v0.7.0 — Chế độ Thần Thoại: bàn 11 cột × 13 hàng. Ô tự co theo khung nhìn
    (mẫu số 13.2 hàng / 11.6 cột) để toàn bàn vẫn vừa màn hình như bàn 9×11. */
-#board.mythic{--cell:clamp(26px,min(calc((100vh - 230px)/13.2),calc((100vw - 32px)/11.6)),52px);
+#board.mythic{--cell:clamp(26px,min(calc((100vh - 230px)/13.2),calc((100vw - 32px)/13.6)),52px);
   grid-template-columns:repeat(11,var(--cell))}
 /* độ dày bàn: các khung sáng lặp xuống dưới theo trục Z */
 #board::before,#board::after{content:"";position:absolute;inset:0;border:1px solid rgba(var(--h),.45);border-radius:6px;pointer-events:none}
@@ -127,7 +127,7 @@ button:hover{background:rgba(var(--h),.18)}button:focus-visible{outline:2px soli
 .ter{position:absolute;left:50%;bottom:calc(var(--ab)*100%);width:calc(var(--cell)*var(--tw));height:calc(var(--cell)*var(--tw));margin-left:calc(var(--cell)*var(--tw)*-.5);
   transform-origin:50% 100%;transform:translateZ(1px) rotateX(-34deg);pointer-events:none;object-fit:contain;transition:opacity .25s;opacity:.92}
 .ter.peek{opacity:.15}
-/* Đế thần thú: lớn hơn, thêm vòng vàng kim; tên chữ nhỏ hơn cho vừa đế */
+/* Đế thần thoại: lớn hơn, thêm vòng vàng kim; tên chữ nhỏ hơn cho vừa đế */
 #board .tok.legend{width:90%;height:90%;box-shadow:0 0 0 2px rgba(255,214,120,.9),0 0 14px rgba(255,200,90,.7),0 0 10px rgba(var(--c),.8),inset 0 0 12px rgba(var(--c),.6)!important}
 #board .tok.legend b{font-size:calc(var(--cell)*.13)}
 #board .tok.legend .fig{width:calc(var(--cell)*var(--s));height:calc(var(--cell)*var(--s));margin-left:calc(var(--cell)*var(--s)*-.5)}
@@ -448,7 +448,7 @@ body{min-height:100vh;overflow-x:hidden;display:flex;flex-direction:column}
   background:rgba(4,14,22,.92);border:1px solid rgba(255,120,120,.95);color:#ffb3b3;
   font-size:11px;line-height:16px;text-align:center;pointer-events:none}
 
-/* ===== v0.2 ĐỢT 2: Montserrat, thanh trên gọn, thần thú ngang, màn mở đầu, cẩm nang,
+/* ===== v0.2 ĐỢT 2: Montserrat, thanh trên gọn, thần thoại ngang, màn mở đầu, cẩm nang,
    toast lý do, thông báo + huy hiệu biến hình, kéo–thả, mobile đầy đủ =====
    Toàn bộ là CSS của tầng UI (file này) — KHÔNG sửa spectral-piece.css/js;
    font trên token bị spectral đặt thì ghi đè tại đây bằng độ ưu tiên cao hơn. */
@@ -484,7 +484,7 @@ header{position:static}
 .iconbtn.primary{background:rgba(95,227,255,.25);border-color:#bff6ff;font-weight:800}
 #sndBtn[aria-pressed="false"]{opacity:.6}
 
-/* ——— Luồng trang: năng lượng + thần thú nằm trong luồng, nhật ký xuống cuối ——— */
+/* ——— Luồng trang: năng lượng + thần thoại nằm trong luồng, nhật ký xuống cuối ——— */
 #energyPanel{order:1;position:static;left:auto;bottom:auto;align-self:flex-start;margin:10px 0 0 16px}
 #legendPanel{order:2;position:static;right:auto;top:auto;width:auto;max-width:calc(100vw - 32px);
   margin:10px 16px 0;padding:8px 12px;align-self:flex-start}
@@ -790,7 +790,7 @@ header{position:static}
 }
 @media(prefers-reduced-motion:reduce){#toast,#tfbanner{transition:none}}
 
-/* ===== v0.2.1: hàng HUD chung (⚡/🔮 + thần thú), cột trái desktop, dải gợi ý
+/* ===== v0.2.1: hàng HUD chung (⚡/🔮 + thần thoại), cột trái desktop, dải gợi ý
    biến hình, bố cục 3 vùng ≥1024px =====
    #hudRow bọc #energyPanel + #legendPanel; #mainRow bọc #leftCol (display:
    contents — các khối con tham gia trực tiếp vào bố cục của #mainRow) + #stage.
@@ -816,7 +816,7 @@ header{position:static}
 
 /* ——— Desktop ≥1024px: HUD một hàng + 3 vùng (cột trái | bàn | drawer) ——— */
 @media(min-width:1024px){
-  /* Mục 8: ⚡/🔮 bên trái + thanh thần thú cùng hàng, ô thần thú thu nhỏ */
+  /* Mục 8: ⚡/🔮 bên trái + thanh thần thoại cùng hàng, ô thần thoại thu nhỏ */
   #hudRow{flex-direction:row;gap:14px;align-items:flex-start;padding:10px 16px 0}
   #hudRow #energyPanel{margin:0;flex:none;align-self:flex-start}
   #hudRow #legendPanel{margin:0;flex:1;min-width:0;max-width:none;align-self:stretch;padding:6px 10px}
@@ -945,7 +945,7 @@ header{position:static}
   animation:bmGuardPulse 1.4s ease-in-out infinite alternate;
 }
 @keyframes bmGuardPulse{from{transform:scale(1)}to{transform:scale(1.12)}}
-/* ——— Panel ĐẾM NGƯỢC THẦN THÚ TRÊN BÀN (mục F) ——— */
+/* ——— Panel ĐẾM NGƯỢC THẦN THOẠI TRÊN BÀN (mục F) ——— */
 #legendTracker{
   width:100%;margin:2px 0 4px;padding:8px 10px;border-radius:10px;
   border:1px solid rgba(120,200,255,.35);background:rgba(8,20,38,.55);
@@ -968,7 +968,7 @@ header{position:static}
 .lgtrk-item.m{background:rgba(95,227,255,.10);border-color:rgba(95,227,255,.55)}
 .lgtrk-item.o{background:rgba(255,120,160,.10);border-color:rgba(255,120,160,.55)}
 .lgtrk-item:hover{filter:brightness(1.25)}
-/* E1 (v0.5): ping đếm ngược — badge pulse vừa khi thần thú còn ≤2 lượt,
+/* E1 (v0.5): ping đếm ngược — badge pulse vừa khi thần thoại còn ≤2 lượt,
    lượt cuối (crit) pulse nhanh + nền đỏ rõ hơn. Reduced-motion: đứng yên. */
 /* v0.9.0: huy hiệu đuôi thế mạng của Hồ Ly trong tracker (vàng; cạn đuôi thì xám) */
 .lgtrk-item .badge.tail{background:rgba(255,170,215,.20);color:#ffc4e2;border-color:rgba(255,170,215,.6)}
@@ -977,7 +977,7 @@ header{position:static}
 .lgtrk-item .badge.crit{animation:lgtrk-pulse .85s ease-in-out infinite;background:rgba(255,84,84,.28);color:#ffb1b1;border-color:rgba(255,84,84,.75)}
 @keyframes lgtrk-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.16)}}
 @media (prefers-reduced-motion: reduce){.lgtrk-item .badge.warn,.lgtrk-item .badge.crit{animation:none}}
-/* E2 (v0.5): bóng ma TAN BIẾN của thần thú vừa rời bàn (hết hạn / bị tiêu
+/* E2 (v0.5): bóng ma TAN BIẾN của thần thoại vừa rời bàn (hết hạn / bị tiêu
    diệt) — mờ dần + thu nhỏ + sáng bung trong ~0,65s rồi tự gỡ (board.ts).
    Không nhận click. Reduced-motion: board.ts không tạo bóng ma, CSS giấu nốt. */
 #board .legend-vanish{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);pointer-events:none;z-index:7;animation:legendvanish .65s ease-out forwards}
@@ -985,7 +985,7 @@ header{position:static}
 #board .legend-vanish .fig img{width:100%;height:100%;object-fit:contain;display:block}
 @keyframes legendvanish{0%{opacity:1;transform:translateX(-50%) scale(1);filter:brightness(1.5)}100%{opacity:0;transform:translateX(-50%) scale(.55);filter:brightness(2.4) blur(3px)}}
 @media (prefers-reduced-motion: reduce){#board .legend-vanish{display:none}}
-/* Mobile: tracker = hàng cuộn ngang NGAY DƯỚI thanh thần thú (order 2),
+/* Mobile: tracker = hàng cuộn ngang NGAY DƯỚI thanh thần thoại (order 2),
    dải gợi ý biến hình xuống order 3, bàn cờ order 4. */
 @media (max-width:1023px){
   #legendTracker{order:2;margin:10px 16px 0;align-self:flex-start;max-width:calc(100vw - 32px)}
@@ -1069,7 +1069,7 @@ header{position:static}
   #mainRow{transition:padding-right .28s ease}
   body.drawer-open #mainRow{padding-right:372px}
   body.drawer-open{--cell:clamp(26px,min(calc((100vh - 230px)/9.2),calc((100vw - 724px)/9.6)),64px)}
-  body.drawer-open #board.mythic{--cell:clamp(22px,min(calc((100vh - 230px)/13.2),calc((100vw - 724px)/11.6)),52px)}
+  body.drawer-open #board.mythic{--cell:clamp(22px,min(calc((100vh - 230px)/13.2),calc((100vw - 724px)/13.6)),52px)}
 }
 /* Màn hẹp ≤1023px: drawer là bottom sheet chặn chiều cao + cuộn trong,
    không phủ toàn màn; phần bàn phía trên vẫn bấm đi quân được. */
@@ -1091,7 +1091,7 @@ header{position:static}
 /* ——— GIÁNG LÂM HỖN MANG (bản Nguyen duyệt trên demo 2026-12-14, v0.10.3):
    cổ thần hỗn mang, không phải lễ triệu hồi — đen khói, tím thẫm, đỏ máu
    trầm; glitch xé hình, viền sắc lệch, nhấp nháy lệch nhịp. Đế Giang là kẻ
-   lạc loài tối tăm giữa dàn thần thú. Lớp phủ position:fixed toàn màn. ——— */
+   lạc loài tối tăm giữa dàn thần thoại. Lớp phủ position:fixed toàn màn. ——— */
 body.chaos-on{background:
   radial-gradient(ellipse at 50% 58%,rgba(59,29,90,.28),rgba(0,0,0,0) 62%),
   radial-gradient(ellipse at 50% 40%,rgba(92,15,22,.22),rgba(2,0,6,.9) 78%),
@@ -1202,7 +1202,7 @@ body.chaos-on #board{border-color:rgba(150,45,60,.8);
   #mainRow{transition:none}
 }
 
-/* ===== v0.10.6: hiệu ứng thần thú (Phượng / Rừng / Rồng / Rùa) =====
+/* ===== v0.10.6: hiệu ứng thần thoại (Phượng / Rừng / Rồng / Rùa) =====
    Phân biệt rõ ba loại bảo vệ/cộng cấp trên token:
    - Phượng: quầng lửa vàng/cam + 3 khiên lông vũ XOAY quỹ đạo ellipse.
    - Rừng: huy hiệu '+1' xanh lá phát sáng + quầng xanh (không icon thú).
@@ -1571,3 +1571,12 @@ body.chaos-on #board{border-color:rgba(150,45,60,.8);
 #chaosLine.fading{opacity:0;transform:translateX(-50%) translateY(-10px)}
 @keyframes chaosLineGlitch{0%,88%{filter:none}90%{filter:hue-rotate(40deg) saturate(1.6)}94%{transform:translateX(calc(-50% + 2px))}98%{transform:translateX(calc(-50% - 2px))}100%{filter:none}}
 @media(prefers-reduced-motion:reduce){#chaosLine{transition:opacity .12s ease}#chaosLine.show{animation:none}}
+
+/* v0.13.0: rừng toàn bàn phủ nhẹ không che quân; hang dời Thổ Địa */
+#board .cell .forestov.whole i{opacity:.32}
+#board .cell .forestov.whole{box-shadow:none}
+#board .cell .olddenov{position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:6px;background:rgba(10,18,24,.88)}
+#board .cell .denov{position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:6px}
+#board .cell .denov.m{box-shadow:inset 0 0 0 2px rgba(95,227,255,.8),inset 0 0 16px rgba(95,227,255,.45)}
+#board .cell .denov.o{box-shadow:inset 0 0 0 2px rgba(255,120,160,.8),inset 0 0 16px rgba(255,120,160,.45)}
+#board .cell .denov .denlbl{position:absolute;left:3px;top:2px;font-size:clamp(6px,calc(var(--cell)*.12),8px);letter-spacing:.08em;font-weight:700;color:rgba(255,225,150,.97);text-shadow:0 0 4px rgba(60,30,0,.95)}

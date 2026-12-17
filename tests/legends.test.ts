@@ -111,7 +111,7 @@ describe('cấu hình thần thú v0.2 (rules.json)', () => {
     expect(legendDef('thuong-long')).toMatchObject({ cost: 16, lifetime: 8 });
     expect(legendDef('phuong-hoang')).toMatchObject({ cost: 18, lifetime: 5 });
     expect(legendDef('t-rex')).toMatchObject({ cost: 20, lifetime: 7 });
-    expect(legendDef('rong')).toMatchObject({ cost: 25, lifetime: 5 });
+    expect(legendDef('rong')).toMatchObject({ cost: 28, lifetime: 5 });
   });
 
   it('đã bỏ Uy lực (power) và ăn tối đa (maxCaptures) khỏi định nghĩa thần thú', () => {
@@ -425,7 +425,7 @@ describe('D1 — Rồng', () => {
     expect(s2.lostPieces.m).toContain('meo');
     // v0.3 (mục D): các ô ĐẤT trúng lửa TIẾP TỤC CHÁY 2 ply — 8 ô quanh (4,5)
     // đều là đất nên cả 8 ô cháy với turnsLeft = 2 (v0.2 khẳng định burning rỗng).
-    expect(s2.burning).toHaveLength(8);
+    expect(s2.burning).toHaveLength(9); // v0.13.0: cháy cả 3×3
     expect(s2.burning.every((b) => b.turnsLeft === 2)).toBe(true);
     expect(s2.burning.some((b) => b.c === 4 && b.r === 4)).toBe(true);
   });
@@ -524,8 +524,7 @@ describe('D1b — Phun lửa đường thẳng chọn hướng (v0.6.1)', () => 
     expect(s2.pieces.some((p) => p.slug === 'soi')).toBe(true); // ngoài dải
     expect(s2.pieces.some((p) => p.slug === 'bao')).toBe(true); // ngoài dải
     // v0.11.1: ô cháy chỉ ở cột trung tâm c=4 (trừ ô Rồng + hang)
-    expect(s2.burning.every((b) => b.c === 4)).toBe(true);
-    expect(s2.burning).toHaveLength(8);
+    expect(new Set(s2.burning.map((b) => b.c))).toEqual(new Set([3, 4, 5])); // v0.13.0 toàn bề ngang
     // Đã dùng lần phun DUY NHẤT — skillsUsed = 1 (khóa chéo kiểm riêng ở D1)
     expect(piece(s2, 4, 5).skillsUsed?.['phun-lua']).toBe(1);
   });
@@ -564,8 +563,7 @@ describe('D1b — Phun lửa đường thẳng chọn hướng (v0.6.1)', () => 
     expect(s2.pieces.some((p) => p.slug === 'soi')).toBe(true);
     expect(s2.pieces.some((p) => p.slug === 'bao')).toBe(true);
     // v0.11.1: ô cháy chỉ ở hàng trung tâm r=5, ô đất (trừ sông + ô Rồng)
-    expect(s2.burning.every((b) => b.r === 5)).toBe(true);
-    expect(s2.burning.map((b) => b.c).sort()).toEqual([0, 3, 5, 8]);
+    expect(new Set(s2.burning.map((b) => b.r))).toEqual(new Set([4, 5, 6])); // v0.13.0 toàn bề ngang
     expect(piece(s2, 4, 5).skillsUsed?.['phun-lua']).toBe(1);
   });
 

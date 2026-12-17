@@ -7,7 +7,7 @@ export interface BotLevelDef {
   name: string;
   /** Trần độ sâu tìm kiếm ở Beastmorph/Cổ điển. */
   depth: number;
-  /** Trần độ sâu tìm kiếm ở Thần Thoại (bàn 11×13, nhánh nước rộng hơn). */
+  /** Trần độ sâu tìm kiếm ở Thần Thoại (bàn 13×13, nhánh nước rộng hơn). */
   mythicDepth?: number;
   /** Xác suất đi ngẫu nhiên thuần một nước hợp lệ bất kỳ. */
   randomness: number;

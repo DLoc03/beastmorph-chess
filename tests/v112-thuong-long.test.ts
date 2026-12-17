@@ -137,23 +137,23 @@ describe('v0.11.2 — Thương Long bành trướng vùng nước dần', () => 
   });
 
   it('rừng nguyên thủy ngập thì biến mất (+1 mất), nước rút thì trở về', () => {
-    // Thần Thoại: rừng tự nhiên (3,5) kề sông trái (cột 1-2, hàng 5-7).
+    // Thần Thoại: rừng tự nhiên (4,5) kề sông trái (cột 1-2, hàng 5-7).
     const base = createInitialState('than-thoai');
-    expect(isNaturalForest(base, 3, 5)).toBe(true);
+    expect(isNaturalForest(base, 4, 5)).toBe(true);
     const tl = L('thuong-long', 'm', 2, 6);
-    const bao = P('bao', 'm', 3, 5);
+    const bao = P('bao', 'm', 4, 5);
     const s: GameState = {
       ...base,
-      pieces: [P('voi', 'm', 0, 12), P('voi', 'o', 10, 0), tl, bao],
+      pieces: [P('voi', 'm', 0, 12), P('voi', 'o', 12, 0), tl, bao],
       turn: 'm',
     };
     expect(effectiveRank(s, bao)).toBe(6); // Báo 5 + rừng 1
-    // Dâng ô rừng (3,5): Báo nhà chết đuối (hai lưỡi), rừng biến mất
-    const s2 = applyAction(s, floodAction(s, 3, 5));
-    expect(isWaterCell(s2, 3, 5)).toBe(true);
+    // Dâng ô rừng (4,5): Báo nhà chết đuối (hai lưỡi), rừng biến mất
+    const s2 = applyAction(s, floodAction(s, 3, 5)); // đoạn ngang tâm (3,5) ngập tới rừng (4,5)
+    expect(isWaterCell(s2, 4, 5)).toBe(true);
     expect(find(s2, 'bao', 'm')).toBeUndefined();
     // Quân đứng trên ô rừng ngập không còn +1
-    const bao2 = P('bao', 'o', 3, 5);
+    const bao2 = P('bao', 'o', 4, 5);
     const s3: GameState = { ...s2, pieces: [...s2.pieces, bao2] };
     expect(effectiveRank(s3, bao2)).toBe(5);
     // Thương Long hết hạn → nước rút → rừng nguyên thủy trở về (+1 lại)
@@ -165,8 +165,8 @@ describe('v0.11.2 — Thương Long bành trướng vùng nước dần', () => 
     };
     const s5 = applyAction(s4, { type: 'move', from: { c: 0, r: 12 }, to: { c: 0, r: 11 } });
     expect(find(s5, 'thuong-long')).toBeUndefined();
-    expect(isWaterCell(s5, 3, 5)).toBe(false);
-    const bao3 = P('bao', 'o', 3, 5);
+    expect(isWaterCell(s5, 4, 5)).toBe(false);
+    const bao3 = P('bao', 'o', 4, 5);
     const s6: GameState = { ...s5, pieces: [...s5.pieces, bao3] };
     expect(effectiveRank(s6, bao3)).toBe(6);
   });

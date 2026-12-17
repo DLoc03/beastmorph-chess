@@ -67,21 +67,21 @@ const skill = (s: GameState, name: string, pred: (a: Action) => boolean = () => 
 describe('v0.12.0 — roster 6 thần thú mới', () => {
   it('giá/tồn tại đúng thông số Nguyen chốt', () => {
     expect(legendDef('ky-lan')).toMatchObject({ cost: 11 });
-    expect(legendDef('nhan-su')).toMatchObject({ cost: 19, lifetime: 6 });
+    expect(legendDef('nhan-su')).toMatchObject({ cost: 21, lifetime: 6 });
     expect(legendDef('djinn')).toMatchObject({ cost: 21 });
-    expect(legendDef('than-suong')).toMatchObject({ cost: 22, lifetime: 4 });
-    expect(legendDef('nguyet-lao')).toMatchObject({ cost: 17, lifetime: 6 });
+    expect(legendDef('than-suong')).toMatchObject({ cost: 20, lifetime: 4 });
+    expect(legendDef('nguyet-lao')).toMatchObject({ cost: 15, lifetime: 6 });
     expect(legendDef('pesta')).toMatchObject({ cost: 18, lifetime: 6 });
   });
 
-  it('kho câu đố ≥30 câu dân gian, mỗi câu 3 đáp án, id không trùng', () => {
-    expect(RIDDLES.length).toBeGreaterThanOrEqual(30);
+  it('kho câu đố ~90 câu nhập tay phân tầng 20/40/40, id không trùng', () => {
+    expect(RIDDLES.length).toBeGreaterThanOrEqual(85);
     expect(new Set(RIDDLES.map((r) => r.id)).size).toBe(RIDDLES.length);
-    for (const r of RIDDLES) {
-      expect(r.options).toHaveLength(3);
-      expect(r.correct).toBeGreaterThanOrEqual(0);
-      expect(r.correct).toBeLessThan(3);
-    }
+    const byTier = (t: string) => RIDDLES.filter((r) => r.tier === t).length;
+    expect(byTier('de')).toBeGreaterThanOrEqual(15);
+    expect(byTier('vua')).toBeGreaterThanOrEqual(30);
+    expect(byTier('kho')).toBeGreaterThanOrEqual(30);
+    for (const r of RIDDLES) expect(r.answers.length).toBeGreaterThan(0);
   });
 });
 
@@ -152,8 +152,8 @@ describe('Nhân Sư — ra câu đố', () => {
 
   it('đáp đúng: Nhân Sư tan biến, người đáp đi lượt thường', () => {
     const posed = applyAction(base(), skill(base(), 'ra-cau-do'));
-    const correct = posed.pendingRiddle!.correctIndex;
-    const next = applyAction(posed, { type: 'riddle', choice: correct });
+    const correct = posed.pendingRiddle!.answers![0]!;
+    const next = applyAction(posed, { type: 'riddle', answer: correct });
     expect(find(next, 'nhan-su', 'm')).toBeUndefined();
     expect(next.pendingRiddle).toBeNull();
     expect(next.turn).toBe('o');
@@ -162,7 +162,7 @@ describe('Nhân Sư — ra câu đố', () => {
   it('đáp sai/hết giờ: tự chọn quân bị ăn, Nhân Sư ở lại đố tiếp, câu không lặp', () => {
     let s = applyAction(base(), skill(base(), 'ra-cau-do'));
     const firstRiddle = s.pendingRiddle!.riddleId;
-    s = applyAction(s, { type: 'riddle', choice: -1 });
+    s = applyAction(s, { type: 'riddle', answer: '' });
     expect(s.pendingRiddle?.phase).toBe('sacrifice');
     const cat = find(s, 'meo', 'o')!;
     s = applyAction(s, { type: 'riddle', sacrificeAt: { c: cat.c, r: cat.r } });
@@ -177,15 +177,15 @@ describe('Nhân Sư — ra câu đố', () => {
 
   it('bot đáp đúng theo xác suất mức (rng tiêm) và hy sinh quân yếu nhất', () => {
     const posed = applyAction(base(), skill(base(), 'ra-cau-do'));
-    const correct = posed.pendingRiddle!.correctIndex;
+    const correct = posed.pendingRiddle!.answers![0]!;
     const planRight = chooseBotTurn(posed, 'cao-thu', { rng: () => 0.1 });
-    expect(planRight?.action).toEqual({ type: 'riddle', choice: correct });
+    expect(planRight?.action).toEqual({ type: 'riddle', answer: correct });
     const planWrong = chooseBotTurn(posed, 'de', { rng: () => 0.99 });
     expect(planWrong?.action.type).toBe('riddle');
     if (planWrong?.action.type === 'riddle') {
-      expect(planWrong.action.choice).not.toBe(correct);
+      expect(planWrong.action.answer).not.toBe(correct);
     }
-    const wrong = applyAction(posed, { type: 'riddle', choice: -1 });
+    const wrong = applyAction(posed, { type: 'riddle', answer: '' });
     const planSac = chooseBotTurn(wrong, 'kho', { rng: () => 0.5 });
     // Chuột cấp 1 yếu hơn Mèo cấp 2.
     expect(planSac?.action).toEqual({

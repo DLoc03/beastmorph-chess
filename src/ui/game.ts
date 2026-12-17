@@ -8,7 +8,7 @@
 // - GĐ4: chế độ Người vs Máy — bot (src/bot, Web Worker) cầm Đỏ ở 3 mức
 //   Dễ/Vừa/Khó; người cầm Xanh đi trước; hoàn tác lùi 1 CẶP nước.
 // - GĐ5: banner thắng glitch + lý do, âm thanh ghi nhớ localStorage.
-// - v0.2 (đợt 2): luật thần thú/biến hình MỚI của đợt 1 — thanh thần thú ngang
+// - v0.2 (đợt 2): luật thần thoại/biến hình MỚI của đợt 1 — thanh thần thoại ngang
 //   (bỏ "ăn còn"), kỹ năng còn Phun lửa / Dâng nước / Đóng băng sông, triệu hồi
 //   Phượng 3 bước kèm hồi sinh, T-Rex ăn chuỗi (MoveAction.path); THÔNG BÁO +
 //   huy hiệu biến hình trên token; TOAST nêu lý do khi nước đi không khả dụng;
@@ -23,13 +23,13 @@ import {
   boardProfile,
   burrowTeleportInfo,
   burrowWaitingFor,
-  createdForestCells,
+  denCell,
+  denCellOf,
   createInitialState,
   deGiangGatePiece,
   djinnReviveCell,
   filterStateForViewer,
   fogOwnerAgainst,
-  forestCenterCells,
   hasNguuLocBonus,
   isAbsolutelyProtected,
   isAuraFrozen,
@@ -168,7 +168,7 @@ const TF_STRIP_LABELS: Record<string, string> = {
   phao: 'Pháo',
 };
 
-/** Nhãn kỹ năng thần thú còn lại ở v0.2 (+ Dịch chuyển v0.8.0; Hoán đổi/Đào hang v0.9.0). */
+/** Nhãn kỹ năng thần thoại còn lại ở v0.2 (+ Dịch chuyển v0.8.0; Hoán đổi/Đào hang v0.9.0). */
 const SKILL_LABELS: Record<string, string> = {
   'phun-lua': 'Phun lửa',
   'dang-nuoc': 'Dâng thủy triều',
@@ -181,7 +181,7 @@ const SKILL_LABELS: Record<string, string> = {
   'buoc-chi-do': 'Buộc chỉ đỏ',
   'gieo-benh': 'Gieo bệnh',
   'lao-xuong-song': 'Lao xuống sông tự sát',
-  'lao-vao-than-thu': 'Lao đầu vào thần thú địch tự sát',
+  'lao-vao-than-thu': 'Lao đầu vào thần thoại địch tự sát',
 };
 
 const BRANCH_LABEL: Record<string, string> = { L: 'Trái', R: 'Phải' };
@@ -316,7 +316,7 @@ export function createGame(view: BoardView): GameController {
   function showEscalationBanner(): void {
     if (!tfbEl || !tfbText) return;
     tfbText.textContent =
-      'ĐIỂM CHUYỂN — Linh khí ×2 · Mở khóa Cổ Thần · 2 thần thú/phe';
+      'ĐIỂM CHUYỂN — Linh khí ×2 · Mở khóa Cổ Thần · 2 thần thoại/phe';
     tfbEl.hidden = false;
     tfbEl.classList.remove('show');
     void (tfbEl as HTMLElement).offsetWidth;
@@ -483,11 +483,11 @@ export function createGame(view: BoardView): GameController {
       (e) => e.kind === 'tail-escape' || e.kind === 'tail-death',
     );
     return {
-      kicker: 'THẦN THÚ VỪA THỰC THI KHẢ NĂNG',
+      kicker: 'THẦN THOẠI VỪA THỰC THI KHẢ NĂNG',
       title:
         events.length === 1
           ? legendEventText(events[0]!, events[0]!.title)
-          : 'CÁC HẬU QUẢ THẦN THÚ VỪA XẢY RA',
+          : 'CÁC HẬU QUẢ THẦN THOẠI VỪA XẢY RA',
       lines:
         events.length === 1
           ? events[0]!.lines.map((line) => legendEventText(events[0]!, line))
@@ -540,7 +540,7 @@ export function createGame(view: BoardView): GameController {
   //    TRƯỚC khi state mới được đồng bộ (quân bị hại tan, quân bị ném bay,
   //    quân hồi sinh hiện lên, thanh tài nguyên đổi).
   // 3) Thẻ hậu quả chi tiết như v0.10.2.
-  // Dữ kiện Đế Giang lấy từ ChaosEvent; sự kiện thần thú kèm theo lấy từ
+  // Dữ kiện Đế Giang lấy từ ChaosEvent; sự kiện thần thoại kèm theo lấy từ
   // LegendEvent mới của cùng hành động.
   type ChaosStageAction = 'next' | 'skip' | 'timeout' | 'cancel';
   let chaosStageGen = 0;
@@ -905,8 +905,8 @@ export function createGame(view: BoardView): GameController {
     return false;
   }
   /**
-   * v0.2.2: mốc thời gian (Date.now) mà các cú click vào thẻ thần thú bị NUỐT —
-   * đặt khi NHẤN GIỮ thẻ thần thú trên mobile vừa mở drawer thông tin, để cú
+   * v0.2.2: mốc thời gian (Date.now) mà các cú click vào thẻ thần thoại bị NUỐT —
+   * đặt khi NHẤN GIỮ thẻ thần thoại trên mobile vừa mở drawer thông tin, để cú
    * click theo sau pointerup không chạy tiếp luồng triệu hồi / toast.
    */
   let legendLpSwallowUntil = 0;
@@ -1145,8 +1145,8 @@ export function createGame(view: BoardView): GameController {
   }
 
   /**
-   * v0.2.2: nhấn giữ (~450ms) trên thẻ thần thú ở mobile → mở drawer thông
-   * tin thần thú đó. Tap thường của thẻ KHÔNG mở drawer (tap = bắt đầu luồng
+   * v0.2.2: nhấn giữ (~450ms) trên thẻ thần thoại ở mobile → mở drawer thông
+   * tin thần thoại đó. Tap thường của thẻ KHÔNG mở drawer (tap = bắt đầu luồng
    * triệu hồi / toast thiếu 🔮 như cũ ở mọi viewport) nên chỉ cần thêm đường
    * nhấn giữ này cho mobile; cú click theo sau khi nhấn giữ bị nuốt qua
    * `legendLpSwallowUntil`. Hủy khi nhả sớm / di chuyển quá ngưỡng / rời thẻ.
@@ -1186,13 +1186,13 @@ export function createGame(view: BoardView): GameController {
     slot.addEventListener('pointerleave', cancel);
   }
 
-  // ——— Thanh thần thú NGANG (v0.2): 6 ô theo phe đang tới lượt ———
+  // ——— Thanh thần thoại NGANG (v0.2): 6 ô theo phe đang tới lượt ———
   function renderLegendBar(): void {
     if (legendPanel) legendPanel.hidden = !isFullMode(state.mode);
     if (!legendSlots || !isFullMode(state.mode)) return;
     const side = state.turn;
     if (legendTitle) {
-      legendTitle.textContent = `THẦN THÚ — LƯỢT ${SIDE_LABEL[side].toUpperCase()}`;
+      legendTitle.textContent = `THẦN THOẠI — LƯỢT ${SIDE_LABEL[side].toUpperCase()}`;
     }
     legendSlots.innerHTML = '';
     // v0.12.0: người xem đang bị sương và chưa tới lượt mình — thanh thần
@@ -1200,11 +1200,11 @@ export function createGame(view: BoardView): GameController {
     if (fogOwnerForViewer() && side !== viewerSide()) {
       const fog = document.createElement('div');
       fog.className = 'lgslot lack';
-      fog.textContent = 'Sương mù che phủ — không thấy thần thú của đối thủ';
+      fog.textContent = 'Sương mù che phủ — không thấy thần thoại của đối thủ';
       legendSlots.appendChild(fog);
       return;
     }
-    // v0.7.0: giới hạn thần thú trên bàn theo thời điểm (Thần Thoại: 1 trước
+    // v0.7.0: giới hạn thần thoại trên bàn theo thời điểm (Thần Thoại: 1 trước
     // điểm chuyển, 2 sau; hai chế độ còn lại luôn 1 — đọc từ engine/config).
     const sideLegendCount = state.pieces.filter(
       (p) => p.kind === 'legend' && p.side === side,
@@ -1265,7 +1265,7 @@ export function createGame(view: BoardView): GameController {
         slot.disabled = true;
       } else if (sideHasLegend) {
         slot.classList.add('lack');
-        st.textContent = 'đang có thần thú';
+        st.textContent = 'đang có thần thoại';
         slot.disabled = true;
       } else if (ancientLocked.has(slug)) {
         // v0.7.0: CỔ THẦN khóa trước điểm chuyển — ô vẫn bấm được để báo lý do.
@@ -1280,7 +1280,7 @@ export function createGame(view: BoardView): GameController {
           refreshInfoBtn();
           showToast(
             `${def.name} là CỔ THẦN — chỉ triệu hồi được sau ĐIỂM CHUYỂN ` +
-              '(khi thần thú đầu tiên rời bàn).',
+              '(khi thần thoại đầu tiên rời bàn).',
           );
         });
       } else if (lack > 0) {
@@ -1584,7 +1584,7 @@ export function createGame(view: BoardView): GameController {
         : info?.reason === 'ally'
           ? `miệng đích (${exit.c},${exit.r}) đang có quân nhà đứng`
           : info?.reason === 'legend'
-            ? `miệng đích (${exit.c},${exit.r}) bị thần thú ${info.blocker ? pieceName(info.blocker.slug) : ''} chặn cứng`
+            ? `miệng đích (${exit.c},${exit.r}) bị thần thoại ${info.blocker ? pieceName(info.blocker.slug) : ''} chặn cứng`
             : info?.reason === 'protected'
               ? `quân chặn ở miệng đích (${exit.c},${exit.r}) được bảo vệ tuyệt đối`
               : info?.reason === 'stronger'
@@ -1600,7 +1600,7 @@ export function createGame(view: BoardView): GameController {
   }
 
   /**
-   * v0.10.5: chỉ dẫn ngay khi chọn một thần thú — bước đầu tiên của kỹ năng
+   * v0.10.5: chỉ dẫn ngay khi chọn một thần thoại — bước đầu tiên của kỹ năng
    * chủ động, hoặc cách vận hành nếu kỹ năng là bị động/di chuyển.
    */
   function legendSelectionGuide(
@@ -1622,7 +1622,7 @@ export function createGame(view: BoardView): GameController {
           total: 1,
           title: `Vùng băng bán kính ${p.freezeRadius ?? 1} — bấm ô sáng để di chuyển/bắt quân, vùng băng lan thêm`,
           detail:
-            'Cả hai nhánh sông đã đóng băng thành cầu băng, rừng mất +1 cấp. Quân trong vùng băng (cả hai phe, trừ thần thú bay và Đế Giang) không đi được, quân thường -1 cấp. Mỗi lượt Ma Mút di chuyển vùng băng +1 bán kính (trần 4); đứng yên không tăng.',
+            'Cả hai nhánh sông đã đóng băng thành cầu băng, rừng mất +1 cấp. Quân trong vùng băng (cả hai phe, trừ thần thoại bay và Đế Giang) không đi được, quân thường -1 cấp. Mỗi lượt Ma Mút di chuyển vùng băng +1 bán kính (trần 4); đứng yên không tăng.',
         };
       case 'thuong-long':
         return skillNames.has('dang-nuoc')
@@ -1723,7 +1723,7 @@ export function createGame(view: BoardView): GameController {
           total: 1,
           title: 'Bấm Ra câu đố để đố đối thủ, hoặc bấm ô sáng để di chuyển 1 ô',
           detail:
-            'Câu đố dân gian 3 đáp án, đối thủ trả lời trong 30 giây (không tốn lượt của họ). Đúng: Nhân Sư tan biến. Sai: đối thủ tự chọn 1 quân của mình cho Nhân Sư ăn thịt.',
+            'Câu đố phân tầng dễ/vừa/khó, đối thủ NHẬP TAY trả lời trong 30 giây (không tốn lượt của họ). Đúng: Nhân Sư tan biến. Sai: đối thủ tự chọn 1 quân của mình cho Nhân Sư ăn thịt.',
         };
       case 'than-suong':
         return {
@@ -1745,7 +1745,7 @@ export function createGame(view: BoardView): GameController {
               ? 'Đã buộc chỉ đỏ (chỉ 1 lần duy nhất) — bấm ô sáng để di chuyển 1 ô'
               : 'Bấm Buộc chỉ đỏ để nối 1 quân nhà với 1 quân địch (chỉ 1 lần duy nhất)',
           detail: linked
-            ? 'Một trong hai quân bị buộc chết thì quân còn lại chết theo, kể cả bảo hộ đến sau. Quân nhà bị buộc được tự sát lao xuống sông hoặc lao đầu vào thần thú địch kề bên.'
+            ? 'Một trong hai quân bị buộc chết thì quân còn lại chết theo, kể cả bảo hộ đến sau. Quân nhà bị buộc được tự sát lao xuống sông hoặc lao đầu vào thần thoại địch kề bên.'
             : 'Sau đó chọn quân nhà rồi quân địch (quân thường chưa bị buộc, không bảo vệ tuyệt đối từ trước).',
         };
       }
@@ -1758,7 +1758,7 @@ export function createGame(view: BoardView): GameController {
             ? 'Đã gieo bệnh (chỉ 1 lần duy nhất) — bấm ô sáng để trượt tối đa 2 ô, Pesta không ăn quân được'
             : 'Bấm Gieo bệnh để chọn vật chủ địch (chỉ 1 lần duy nhất), hoặc bấm ô sáng để trượt tối đa 2 ô',
           detail:
-            'Vùng nhiễm lan bán kính +1 mỗi lượt của bạn (tối đa 1, vùng bao quanh 3×3), quân thường trong vùng chết cả hai phe trừ bảo vệ tuyệt đối từ trước, thần thú miễn độc; vật chủ chết sau 2 lượt của bạn.',
+            'Vùng nhiễm lan bán kính +1 mỗi lượt của bạn (tối đa 1, vùng bao quanh 3×3), quân thường trong vùng chết cả hai phe trừ bảo vệ tuyệt đối từ trước, thần thoại miễn độc; vật chủ chết sau 2 lượt của bạn.',
         };
       }
       case 'de-giang':
@@ -2094,7 +2094,7 @@ export function createGame(view: BoardView): GameController {
         total: 3,
         title: `Chọn ô đích cho ${pieceName(p.slug)} biến hình thành ${tier?.name ?? tfForm}`,
         detail:
-          'Chỉ bấm ô sáng vàng; ô đích phải cùng môi trường đất/nước, không vào hang địch và không bắt thần thú — trừ Hồ Ly Chín Đuôi, biến hình đáp xuống ô nó thì ăn được (đuôi thế mạng vẫn kích hoạt). Sau nước này ⚡ về 0 và quân kiệt sức lượt kế.',
+          'Chỉ bấm ô sáng vàng; ô đích phải cùng môi trường đất/nước, không vào hang địch và không bắt thần thoại — trừ Hồ Ly Chín Đuôi, biến hình đáp xuống ô nó thì ăn được (đuôi thế mạng vẫn kích hoạt). Sau nước này ⚡ về 0 và quân kiệt sức lượt kế.',
       });
       const cancel = document.createElement('button');
       cancel.textContent = 'Hủy biến hình';
@@ -2144,7 +2144,7 @@ export function createGame(view: BoardView): GameController {
       skillbar.appendChild(b);
     }
     // v0.12.0/0.12.1: quân nhà bị buộc chỉ đỏ — nút tự sát lao xuống
-    // sông hoặc lao đầu vào thần thú địch kề bên.
+    // sông hoặc lao đầu vào thần thoại địch kề bên.
     const suicideActs = legalActions(state).filter(
       (a): a is SkillAction =>
         a.type === 'skill' &&
@@ -2162,17 +2162,17 @@ export function createGame(view: BoardView): GameController {
         total: 1,
         title: `Quân này bị buộc chỉ đỏ với ${enemy ? pieceName(enemy.slug) : 'quân địch'} — tự sát kéo địch chết cùng?`,
         detail:
-          'Bấm nút để chọn cách tự sát: lao xuống ô nước kề chết đuối, hoặc lao đầu vào thần thú địch kề bên. Quân này chết và kéo quân địch bị buộc chết theo (bảo hộ đến sau không gỡ được dây). Hoặc bấm ô sáng để đi như thường.',
+          'Bấm nút để chọn cách tự sát: lao xuống ô nước kề chết đuối, hoặc lao đầu vào thần thoại địch kề bên. Quân này chết và kéo quân địch bị buộc chết theo (bảo hộ đến sau không gỡ được dây). Hoặc bấm ô sáng để đi như thường.',
       });
       const b = document.createElement('button');
       b.dataset.skill = 'lao-xuong-song';
-      b.textContent = 'Tự sát kéo địch chết cùng (lao xuống sông / lao vào thần thú địch)';
+      b.textContent = 'Tự sát kéo địch chết cùng (lao xuống sông / lao vào thần thoại địch)';
       b.addEventListener('click', () => {
         targetingGuide = {
           step: 1,
           total: 1,
-          title: 'Chọn ô nước kề hoặc thần thú địch kề để tự sát',
-          detail: 'Bấm ô sáng vàng: quân này chết, quân địch bị buộc chết theo. Thần thú địch bị lao vào không hề hấn.',
+          title: 'Chọn ô nước kề hoặc thần thoại địch kề để tự sát',
+          detail: 'Bấm ô sáng vàng: quân này chết, quân địch bị buộc chết theo. Thần thoại địch bị lao vào không hề hấn.',
         };
         startCellTargeting(suicideActs);
       });
@@ -2286,17 +2286,17 @@ export function createGame(view: BoardView): GameController {
   }
 
   /**
-   * v0.3 (mục F) — PANEL ĐẾM NGƯỢC THẦN THÚ TRÊN BÀN: liệt kê thần thú đang
+   * v0.3 (mục F) — PANEL ĐẾM NGƯỢC THẦN THOẠI TRÊN BÀN: liệt kê thần thoại đang
    * sống — ảnh thu nhỏ, viền/nền theo màu phe, tên, badge số lượt còn lại
    * (cập nhật qua renderHud sau mỗi nước đi). v0.5 (mục D): ONLINE chỉ hiện
-   * thần thú của NGƯỜI XEM; OFFLINE hiện cả hai phe như cũ. Chưa có thần
+   * thần thoại của NGƯỜI XEM; OFFLINE hiện cả hai phe như cũ. Chưa có thần
    * thú nào (hoặc mode Cổ điển) → ẩn hẳn panel cho gọn. Bấm một mục = bấm
-   * vào chính thần thú đó trên bàn (chọn quân như thường; xem thông tin
+   * vào chính thần thoại đó trên bàn (chọn quân như thường; xem thông tin
    * qua nút ⓘ — v0.10.1 drawer không tự mở khi bấm quân).
    */
   function renderLegendTracker(): void {
     if (!trackerEl || !trackerList) return;
-    // D (v0.5): ONLINE — panel chỉ hiện thần thú CỦA NGƯỜI XEM (mySide);
+    // D (v0.5): ONLINE — panel chỉ hiện thần thoại CỦA NGƯỜI XEM (mySide);
     // OFFLINE giữ nguyên: hiện cả hai phe như v0.3.
     const legends = displayState().pieces.filter(
       (p) =>
@@ -2342,7 +2342,7 @@ export function createGame(view: BoardView): GameController {
         const tok = view.cells[p.r]?.[p.c]?.querySelector('.tok') as
           | HTMLElement
           | null;
-        tok?.click(); // = bấm vào thần thú trên bàn (chọn quân)
+        tok?.click(); // = bấm vào thần thoại trên bàn (chọn quân)
       });
       trackerList.appendChild(item);
     }
@@ -2442,7 +2442,7 @@ export function createGame(view: BoardView): GameController {
     syncFogBanner();
     const ds = displayState();
     // v0.10.7: hồ sơ bàn luôn khớp mode của state — snapshot online Thần
-    // Thoại (11×13) tự đổi bàn, rematch/reconnect giữ đúng mode phòng.
+    // Thoại (13×13) tự đổi bàn, rematch/reconnect giữ đúng mode phòng.
     view.setBoardMode(state.mode);
     // v0.7.0 — ĐIỂM CHUYỂN (chỉ Thần Thoại): syncBoard là điểm đồng bộ chung
     // của mọi đường hành động (đi/ăn/biến hình/triệu hồi/kỹ năng/hiến tế…)
@@ -2451,8 +2451,8 @@ export function createGame(view: BoardView): GameController {
     if (state.mode === 'than-thoai' && state.escalated && !seenEscalated) {
       seenEscalated = true;
       logLine(
-        '⚡ ĐIỂM CHUYỂN — Thần thú đầu tiên rời bàn: linh khí thụ động ×2, ' +
-          'mở khóa CỔ THẦN, mỗi phe được 2 thần thú trên bàn!',
+        '⚡ ĐIỂM CHUYỂN — Thần thoại đầu tiên rời bàn: linh khí thụ động ×2, ' +
+          'mở khóa CỔ THẦN, mỗi phe được 2 thần thoại trên bàn!',
       );
       renderLog();
       showEscalationBanner();
@@ -2485,18 +2485,9 @@ export function createGame(view: BoardView): GameController {
           forestBuff:
             p.kind === 'normal' &&
             trapOwnerAt(p.c, p.r, state.mode) !== (p.side === 'm' ? 'o' : 'm') &&
-            // v0.11.1: Ma Mút sống → ô rừng mất +1 (kề Ngưu Lộc vẫn +1).
-            (mammothAlive(state)
-              ? state.pieces.some(
-                  (q) =>
-                    q.slug === 'nguu-loc' &&
-                    q.side === p.side &&
-                    Math.max(Math.abs(q.c - p.c), Math.abs(q.r - p.r)) <= 1,
-                )
-              : hasNguuLocBonus(state, p) ||
-                // v0.11.2: rừng nguyên thủy ngập nước thì mất +1.
-                (isNaturalForest(state, p.c, p.r) &&
-                  !isWaterCell(state, p.c, p.r))),
+            !mammothAlive(state) &&
+            (hasNguuLocBonus(state, p) ||
+              (isNaturalForest(state, p.c, p.r) && !isWaterCell(state, p.c, p.r))),
           form,
           // v0.9.0: huy hiệu đuôi thế mạng trên token Hồ Ly.
           tailsLeft: p.slug === 'ho-ly' ? (p.tailsLeft ?? 3) : undefined,
@@ -2516,7 +2507,7 @@ export function createGame(view: BoardView): GameController {
     // đang trên bàn, nhuộm theo phe của Rùa đó.
     const auraCells: { c: number; r: number; side: Side }[] = [];
     const auraSeen = new Set<string>();
-    // v0.8.0: biên bàn theo hồ sơ của chế độ đang chơi (Thần Thoại 11×13) —
+    // v0.8.0: biên bàn theo hồ sơ của chế độ đang chơi (Thần Thoại 13×13) —
     // trước đây còn dùng rules.board 9×11 nên hào quang bị cắt ở Thần Thoại.
     const prof = boardProfile(state.mode);
     for (const t of ds.pieces) {
@@ -2543,6 +2534,16 @@ export function createGame(view: BoardView): GameController {
         }),
       ),
       aura: auraCells,
+      dens: (['m', 'o'] as Side[]).map((side) => {
+        const d = denCellOf(state, side);
+        const orig = denCell(side, state.mode);
+        return { c: d.c, r: d.r, side, moved: d.c !== orig.c || d.r !== orig.r };
+      }),
+      oldDens: (['m', 'o'] as Side[]).flatMap((side) => {
+        const d = denCellOf(state, side);
+        const orig = denCell(side, state.mode);
+        return d.c !== orig.c || d.r !== orig.r ? [orig] : [];
+      }),
       // v0.8.0: lớp RỪNG TẠO của Ngưu Lộc — nhuộm theo phe chủ rừng.
       createdForest: (state.legendForests ?? []).flatMap((f) =>
         f.cells.map((k) => {
@@ -2686,7 +2687,7 @@ export function createGame(view: BoardView): GameController {
         total,
         title: 'Chọn tế đàn cho Kỳ Lân xuất hiện rồi tan biến',
         detail:
-          'Kỳ Lân giải toàn bộ hiệu ứng bất lợi địch gây lên phe mình (ô cháy, đóng băng/sương của đúng thần thú địch, rừng/hang/nước dâng/chỉ đỏ/bệnh của địch) rồi tan biến ngay.' +
+          'Kỳ Lân giải toàn bộ hiệu ứng bất lợi địch gây lên phe mình (ô cháy, đóng băng/sương của đúng thần thoại địch, rừng/hang/nước dâng/chỉ đỏ/bệnh của địch) rồi tan biến ngay.' +
           cost,
       };
     }
@@ -2697,6 +2698,26 @@ export function createGame(view: BoardView): GameController {
         title: 'Chọn tế đàn cho Thần Đèn Djinn xuất hiện',
         detail:
           'Sau đó bạn chọn đúng 1 trong 3 điều ước: hồi sinh quân đã mất, đầy ⚡ +8🔮, hoặc tráo vị trí 2 quân. Ban ước xong Djinn tan biến.' +
+          cost,
+      };
+    }
+    if (species === 'nguu-loc') {
+      return {
+        step,
+        total,
+        title: 'Chọn tế đàn cho Ngưu Lộc xuất hiện — rừng phủ toàn bàn',
+        detail:
+          'Rừng phủ mọi ô đất: toàn quân thường đồng minh +1 cấp, mọi quân biến hình mất hình và không biến hình mới được khi rừng còn. Rừng tan khi Ngưu Lộc rời bàn.' +
+          cost,
+      };
+    }
+    if (species === 'tho-dia') {
+      return {
+        step: 1,
+        total: 2,
+        title: 'Chọn tế đàn cho Thổ Địa xuất hiện',
+        detail:
+          'Sau đó chọn ô hang mới bất kỳ trên đất trừ rừng/mặt nước, kể cả sân địch; cấm ô có quân địch, ô có quân nhà thì quân đó coi như đã về hang. Dời xong Thổ Địa tan biến.' +
           cost,
       };
     }
@@ -2736,8 +2757,8 @@ export function createGame(view: BoardView): GameController {
         return;
       }
     }
-    if (species === 'nguu-loc') {
-      // v0.8.0: Ngưu Lộc 2 bước — chọn ô xuất hiện (tế đàn) rồi chọn TÂM
+    if (species === 'tho-dia') {
+      // v0.13.0: Thổ Địa 2 bước — chọn ô xuất hiện (tế đàn) rồi chọn TÂM
       // RỪNG 3×3 trong bán kính cho phép (rê chuột xem trước khu rừng).
       const spawns = legalActions(state).filter(
         (a): a is SummonAction => a.type === 'summon' && a.species === species,
@@ -2754,16 +2775,10 @@ export function createGame(view: BoardView): GameController {
         if (seen.has(k)) continue;
         seen.add(k);
         cells.push(a.at);
-        map.set(k, () => pickForestSpawn(a.at));
+        map.set(k, () => pickDenSpawn(a.at));
       }
       targeting = { map };
-      targetingGuide = {
-        step: 1,
-        total: 2,
-        title: 'Chọn tế đàn cho Ngưu Lộc xuất hiện',
-        detail:
-          'Bấm một ô tế đàn sáng vàng đang trống của phe mình. Sau đó bạn sẽ chọn tâm rừng 5×5 mà nó tạo ra.',
-      };
+      targetingGuide = summonGuide(species);
       view.highlightCells(cells, true);
       renderSkillbar();
       return;
@@ -2799,50 +2814,29 @@ export function createGame(view: BoardView): GameController {
     startCellTargeting(actions);
   }
 
-  /**
-   * v0.8.0: bước 2 triệu hồi Ngưu Lộc — chọn tâm rừng. Ô sáng vàng là mọi
-   * tâm hợp lệ; rê chuột/focus lên một tâm thì xem trước đúng khu rừng 5×5
-   * sẽ mọc (ô sông/hang tự loại). Bấm tâm = triệu hồi ngay kèm tâm đó.
-   */
-  function pickForestSpawn(spawnAt: Pos): void {
-    const centers = forestCenterCells(state, spawnAt);
-    if (centers.length === 0) {
-      cancelTargeting();
-      return;
-    }
+  /** v0.13.0: bước 2 Thổ Địa — chọn ô hang mới. */
+  function pickDenSpawn(spawnAt: Pos): void {
+    const actions = legalActions(state).filter(
+      (a): a is SummonAction =>
+        a.type === 'summon' && a.species === 'tho-dia' && a.at.c === spawnAt.c && a.at.r === spawnAt.r && !!a.denTarget,
+    );
+    if (actions.length === 0) { cancelTargeting(); return; }
     view.clearHighlights();
-    clearForestPreviewListeners();
     const map = new Map<string, Action | (() => void)>();
-    for (const center of centers) {
-      map.set(posKey(center.c, center.r), {
-        type: 'summon',
-        species: 'nguu-loc',
-        at: spawnAt,
-        forestCenter: center,
-      } satisfies SummonAction);
-      const cellEl = view.cells[center.r]?.[center.c];
-      if (cellEl) {
-        const enter = (): void => {
-          view.previewForestCells(createdForestCells(state, center));
-        };
-        const leave = (): void => view.clearForestPreview();
-        cellEl.addEventListener('mouseenter', enter);
-        cellEl.addEventListener('mouseleave', leave);
-        forestPreviewCleanups.push(() => {
-          cellEl.removeEventListener('mouseenter', enter);
-          cellEl.removeEventListener('mouseleave', leave);
-        });
-      }
+    const cells: Pos[] = [];
+    for (const a of actions) {
+      map.set(posKey(a.denTarget!.c, a.denTarget!.r), a);
+      cells.push(a.denTarget!);
     }
     targeting = { map };
     targetingGuide = {
       step: 2,
       total: 2,
-      title: 'Chọn tâm rừng 5×5 ở bất kỳ đâu trên bàn',
+      title: 'Chọn ô hang mới cho Thổ Địa dời tới',
       detail:
-        'Không giới hạn khoảng cách quanh Ngưu Lộc. Rê chuột lên ô sáng vàng để xem trước khu rừng; bấm tâm để triệu hồi ngay. Chỉ ô đất thành rừng: ô sông/nước và hang không thành rừng, ô bẫy có thể bị rừng phủ nhưng bẫy thắng rừng.',
+        'Bất kỳ ô đất sáng vàng nào trừ rừng và mặt nước, kể cả sân địch. Cấm ô có quân địch; ô có quân nhà thì quân đó coi như đã về hang. Bẫy không đi theo, ô hang cũ thành đất thường. Bấm ô là dời hang ngay và Thổ Địa tan biến.',
     };
-    view.highlightCells(centers, true);
+    view.highlightCells(cells, true);
     renderSkillbar();
   }
 
@@ -2976,7 +2970,7 @@ export function createGame(view: BoardView): GameController {
       total: 4,
       title: 'Chọn quân thứ nhất để tráo vị trí',
       detail:
-        'Bấm quân sáng vàng bất kỳ (thường/thần thú, cả hai phe), trừ quân trong hang và bảo vệ tuyệt đối. Sau đó chọn quân thứ hai cùng môi trường đất/nước.',
+        'Bấm quân sáng vàng bất kỳ (thường/thần thoại, cả hai phe), trừ quân trong hang và bảo vệ tuyệt đối. Sau đó chọn quân thứ hai cùng môi trường đất/nước.',
     };
     view.highlightCells(cells, true);
     renderSkillbar();
@@ -3116,7 +3110,7 @@ export function createGame(view: BoardView): GameController {
       total: 2,
       title: 'Chọn quân thường địch làm vật chủ bệnh',
       detail:
-        'Bấm quân THƯỜNG địch sáng vàng (không bảo vệ tuyệt đối từ trước, không trong hang; thần thú miễn độc). Chỉ gieo được 1 lần duy nhất. Vùng nhiễm lan bán kính +1 mỗi lượt của bạn tới tối đa 1 (3×3); quân thường trong vùng chết cả hai phe; vật chủ chết sau 2 lượt của bạn.',
+        'Bấm quân THƯỜNG địch sáng vàng (không bảo vệ tuyệt đối từ trước, không trong hang; thần thoại miễn độc). Chỉ gieo được 1 lần duy nhất. Vùng nhiễm lan bán kính +1 mỗi lượt của bạn tới tối đa 1 (3×3); quân thường trong vùng chết cả hai phe; vật chủ chết sau 2 lượt của bạn.',
     };
     startCellTargeting(actions);
   }
@@ -3160,7 +3154,7 @@ export function createGame(view: BoardView): GameController {
       total: 3,
       title: 'Chọn quân đồng minh được Chim Lạc Việt chở',
       detail:
-        'Bấm quân sáng vàng: quân thường, quân đang biến hình/kiệt sức đều chở được; không chở thần thú. Sau đó bạn sẽ chọn ô đích.',
+        'Bấm quân sáng vàng: quân thường, quân đang biến hình/kiệt sức đều chở được; không chở thần thoại. Sau đó bạn sẽ chọn ô đích.',
     };
     view.highlightCells(cells, true);
     renderSkillbar();
@@ -3204,7 +3198,7 @@ export function createGame(view: BoardView): GameController {
 
   /**
    * v0.11.0: kỹ năng Hoán đổi của Hồ Ly — ô sáng vàng là quân ĐỒNG MINH
-   * đổi chỗ được trên toàn bàn (kể cả thần thú cùng phe; cùng môi trường,
+   * đổi chỗ được trên toàn bàn (kể cả thần thoại cùng phe; cùng môi trường,
    * trừ quân trong hang; xuyên cả bảo vệ tuyệt đối; không đổi quân địch).
    * Bấm quân đích = đổi chỗ ngay, tốn lượt của Hồ Ly.
    */
@@ -3295,7 +3289,7 @@ export function createGame(view: BoardView): GameController {
       total: 2,
       title: 'Chọn quân địch kéo xuống nước',
       detail:
-        'Bấm quân địch sáng vàng đứng kề vùng nước của Thương Long: nó bị kéo xuống nước chết đuối ngay. Chỉ quân thường/biến hình, không thần thú; bảo vệ tuyệt đối miễn. Kéo mồi hết lượt.',
+        'Bấm quân địch sáng vàng đứng kề vùng nước của Thương Long: nó bị kéo xuống nước chết đuối ngay. Chỉ quân thường/biến hình, không thần thoại; bảo vệ tuyệt đối miễn. Kéo mồi hết lượt.',
     };
     startCellTargeting(actions);
   }
@@ -3493,7 +3487,7 @@ export function createGame(view: BoardView): GameController {
     botThinking = false;
     fx.skip();
     state = createInitialState(mode, Math.floor(Math.random() * 4294967296));
-    view.setBoardMode(mode); // v0.7.0: bàn 11×13 cho Thần Thoại, 9×11 cho hai chế độ còn lại
+    view.setBoardMode(mode); // v0.7.0: bàn 13×13 cho Thần Thoại, 9×11 cho hai chế độ còn lại
     seenEscalated = false;
     history = [];
     logs = [];
@@ -3599,7 +3593,7 @@ export function createGame(view: BoardView): GameController {
   }
 
   /**
-   * v0.10.5: nhật ký + thẻ thông báo + highlight cho MỌI sự kiện thần thú
+   * v0.10.5: nhật ký + thẻ thông báo + highlight cho MỌI sự kiện thần thoại
    * mới của một hành động thật. So id trước/sau nên convert/reconnect/nạp
    * state không phát lại; snapshot online của cả hai ghế đều đi qua đây.
    */
@@ -3702,7 +3696,7 @@ export function createGame(view: BoardView): GameController {
     state = next;
     const who =
       moving.kind === 'legend'
-        ? `Thần thú ${pieceName(moving.slug)}`
+        ? `Thần thoại ${pieceName(moving.slug)}`
         : pieceName(moving.slug);
     // v0.6: Thương Long ĐỚP LÊN BỜ — `to` là ô bờ của nạn nhân, ô nó thực
     // đứng lại là `endAt` (ô nước); nhật ký + hoạt họa đi theo `endAt`.
@@ -3726,7 +3720,7 @@ export function createGame(view: BoardView): GameController {
           ? ` ăn chuỗi ${capturedGone.map((p) => pieceName(p.slug)).join(', ')}`
           : capturedGone[0]
             ? capturedGone[0].kind === 'legend'
-              ? ` hạ thần thú ${pieceName(capturedGone[0].slug)}`
+              ? ` hạ thần thoại ${pieceName(capturedGone[0].slug)}`
               : ` ăn ${pieceName(capturedGone[0].slug)}`
             : '') +
         (waitingNow ? ' — vào hang đứng chờ' : ''),
@@ -3847,8 +3841,10 @@ export function createGame(view: BoardView): GameController {
           (action.revive
             ? ` + hồi sinh ${pieceName(action.revive.species)} tại (${action.revive.at.c},${action.revive.at.r})`
             : '') +
-          (action.forestCenter
-            ? ` + tạo rừng 5×5 tâm (${action.forestCenter.c},${action.forestCenter.r})`
+          (action.species === 'nguu-loc'
+            ? ' + rừng phủ toàn bàn'
+            : action.denTarget
+              ? ` + dời hang tới (${action.denTarget.c},${action.denTarget.r})`
             : '') +
           (action.wish === 'hoi-sinh'
             ? ` + ước hồi sinh ${pieceName(action.wishSpecies ?? '')} gần hang nhà`
@@ -4146,23 +4142,30 @@ export function createGame(view: BoardView): GameController {
       riddleShownKey = key;
       riddleDeadline = Date.now() + 30_000;
       opts.innerHTML = '';
-      pending.options.forEach((opt, i) => {
-        const b = document.createElement('button');
-        b.dataset.riddleChoice = String(i);
-        b.textContent = `${String.fromCharCode(65 + i)}. ${opt}`;
-        b.addEventListener('click', () => {
-          stopRiddleTimer();
-          void doRiddle({ type: 'riddle', choice: i });
-        });
-        opts.appendChild(b);
-      });
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.dataset.riddleAnswer = '1';
+      input.placeholder = 'Nhập câu trả lời của bạn…';
+      input.autocomplete = 'off';
+      const submit = document.createElement('button');
+      submit.dataset.riddleSubmit = '1';
+      submit.textContent = 'Trả lời';
+      const send = (): void => {
+        stopRiddleTimer();
+        void doRiddle({ type: 'riddle', answer: input.value });
+      };
+      submit.addEventListener('click', send);
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+      opts.appendChild(input);
+      opts.appendChild(submit);
+      setTimeout(() => input.focus(), 50);
       stopRiddleTimer();
       riddleTimer = setInterval(() => {
         const left = Math.max(0, Math.ceil((riddleDeadline - Date.now()) / 1000));
         timerEl.textContent = `Bước 1/2 — còn ${left} giây (hết giờ tính sai)`;
         if (left <= 0) {
           stopRiddleTimer();
-          void doRiddle({ type: 'riddle', choice: -1 });
+          void doRiddle({ type: 'riddle', answer: '' });
         }
       }, 250);
     }
@@ -4576,7 +4579,7 @@ export function createGame(view: BoardView): GameController {
         cancelTargeting();
         return false;
       }
-      // v0.3 — cảnh báo ô cháy cho ô XUẤT HIỆN của triệu hồi (thần thú đáp
+      // v0.3 — cảnh báo ô cháy cho ô XUẤT HIỆN của triệu hồi (thần thoại đáp
       // xuống ô cháy cũng bị thiêu): bấm lần 1 chỉ cảnh báo và GIỮ chế độ
       // chọn đích, bấm lần 2 mới triệu hồi. (Ô đặt quân hồi sinh của Phượng
       // không qua cổng này — quân hồi sinh có bảo hộ Phượng, đứng lửa vô sự.)
@@ -4657,7 +4660,7 @@ export function createGame(view: BoardView): GameController {
             `Chỉ quân thường cấp ≥${minRank} mới ăn được Hồ Ly Chín Đuôi — ${pieceName(attacker.slug)} chưa đủ cấp.`,
           );
         } else {
-          showToast(`Quân thường không ăn được thần thú ${tName}.`);
+          showToast(`Quân thường không ăn được thần thoại ${tName}.`);
         }
         return;
       }

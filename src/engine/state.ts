@@ -5,7 +5,9 @@ import {
   FIRST_PLAYER,
   SPIRIT_PASSIVE_PER_TURN,
   boardProfile,
+  denCell,
   isFullMode,
+  terrainAt,
   startPosition,
   type RiverBranch,
   type RulesetMode,
@@ -24,7 +26,7 @@ export const posKey = (c: number, r: number): string => `${c},${r}`;
 /**
  * Chế độ luật: 'classic' = chỉ Cờ Thú gốc (GĐ1); 'beastmorph' = đầy đủ (GĐ2+);
  * 'than-thoai' = Thần Thoại (v0.7.0, PLAN-v070): khung Beastmorph trên bàn
- * 11×13 + rừng tự nhiên + điểm chuyển thần thú. Chế độ là THAM SỐ của state
+ * 13×13 + rừng tự nhiên + điểm chuyển thần thoại. Chế độ là THAM SỐ của state
  * để bản online sau này áp dụng lại được.
  */
 export type GameMode = RulesetMode;
@@ -84,7 +86,7 @@ export interface PieceState {
   /**
    * Chỉ Ma Mút Băng (v0.11.1): bán kính vùng băng hiện tại — bắt đầu 1
    * khi xuất hiện, mỗi lượt nó DI CHUYỂN tăng +1, trần 4; đứng yên
-   * không tăng. Quân trong vùng (trừ chính nó, thần thú bay và Đế
+   * không tăng. Quân trong vùng (trừ chính nó, thần thoại bay và Đế
    * Giang) bị đóng băng: không đi được, quân thường -1 cấp hiệu dụng.
    */
   freezeRadius?: number;
@@ -128,7 +130,7 @@ export interface PendingRebirth {
 }
 
 /**
- * RỪNG DO THẦN THÚ TẠO (v0.8.0 — Ngưu Lộc): các ô rừng hiệu ứng thuộc về
+ * RỪNG DO THẦN THOẠI TẠO (v0.8.0 — Ngưu Lộc): các ô rừng hiệu ứng thuộc về
  * một con Ngưu Lộc cụ thể. Rừng tồn tại THEO MẠNG của nó: nó rời bàn
  * (bị hạ / hết hạn / bất kỳ đường nào) thì rừng tan; lửa Rồng đốt mất
  * từng ô trong vùng lửa. Phân biệt với rừng TỰ NHIÊN (địa hình của bàn
@@ -249,7 +251,7 @@ export type ChaosEvent =
     };
 
 /**
- * v0.10.5 — SỰ KIỆN THẦN THÚ của hành động gần nhất, ngoài sự kiện Hỗn Mang
+ * v0.10.5 — SỰ KIỆN THẦN THOẠI của hành động gần nhất, ngoài sự kiện Hỗn Mang
  * riêng của Đế Giang. Engine ghi sẵn tiêu đề/hậu quả/highlight để cả hai
  * client online hiện cùng một thẻ thông báo + nhật ký; UI so `id` trước/sau
  * nên reconnect/nạp state/convert không phát lại. `{branch}` trong chữ được
@@ -332,7 +334,7 @@ export interface PlagueState {
   seededPly: number;
 }
 
-/** v0.12.0 — Kỳ Lân giải hiệu ứng: phe `side` miễn hiệu ứng của đúng thần thú `legendId`. */
+/** v0.12.0 — Kỳ Lân giải hiệu ứng: phe `side` miễn hiệu ứng của đúng thần thoại `legendId`. */
 export interface DispelState {
   side: Side;
   legendId: string;
@@ -346,9 +348,13 @@ export interface PendingRiddle {
   answerSide: Side;
   riddleId: string;
   question: string;
-  options: readonly string[];
-  /** Chỉ số đáp án đúng — KHÔNG gửi cho người trả lời khi online (fog.ts lọc). */
-  correctIndex: number;
+  /** @deprecated v0.13.0 nhập tay — giữ cho snapshot cũ. */
+  options?: readonly string[];
+  /** @deprecated v0.13.0 nhập tay — giữ cho snapshot cũ. */
+  correctIndex?: number;
+  /** v0.13.0: đáp án đúng + cách gọi tương đương — KHÔNG gửi client (fog.ts lọc). */
+  answers?: readonly string[];
+  tier?: 'de' | 'vua' | 'kho';
   phase: 'answer' | 'sacrifice';
 }
 
@@ -425,10 +431,10 @@ export interface GameState {
   /** @deprecated v0.1 — v0.2 luôn rỗng (bỏ tái sinh); giữ để UI biên dịch. */
   pendingRebirths: readonly PendingRebirth[];
   /**
-   * v0.7.0 (chỉ Thần Thoại) — ĐIỂM CHUYỂN thần thú (PLAN-v070 mục G): true từ
-   * khi thần thú ĐẦU TIÊN của ván rời bàn (bị diệt hoặc hết hạn), không bao
+   * v0.7.0 (chỉ Thần Thoại) — ĐIỂM CHUYỂN thần thoại (PLAN-v070 mục G): true từ
+   * khi thần thoại ĐẦU TIÊN của ván rời bàn (bị diệt hoặc hết hạn), không bao
    * giờ tắt lại. Hệ quả: linh khí thụ động ×2 cả hai phe, cổ thần mở khóa,
-   * giới hạn thần thú mỗi phe 1 → 2. Hai chế độ còn lại luôn false.
+   * giới hạn thần thoại mỗi phe 1 → 2. Hai chế độ còn lại luôn false.
    */
   escalated: boolean;
   /** `ply` của ván ngay sau hành động đã kích hoạt điểm chuyển; null khi chưa kích hoạt. */
@@ -436,7 +442,7 @@ export interface GameState {
   /**
    * v0.7.0 (chỉ Thần Thoại) — NGUỒN GỐC từng ô rừng, khóa "c,r" (PLAN-v070
    * mục E): 'natural' = rừng tự nhiên (địa hình của bàn, có từ đầu ván);
-   * 'legend' = rừng do thần thú tạo (đợt Ngưu Lộc — v0.7.0 chưa có nguồn
+   * 'legend' = rừng do thần thoại tạo (đợt Ngưu Lộc — v0.7.0 chưa có nguồn
    * này nhưng state đã ghi nguồn gốc ngay từ đầu để đợt sau không phải vá).
    * Chế độ khác: rỗng.
    */
@@ -465,7 +471,7 @@ export interface GameState {
   rngState: number;
   /** v0.10.0: sự kiện Hỗn Mang của hành động tốn lượt gần nhất. */
   chaosEvents: readonly ChaosEvent[];
-  /** v0.10.5: sự kiện khả năng thần thú của hành động gần nhất (snapshot cũ có thể thiếu). */
+  /** v0.10.5: sự kiện khả năng thần thoại của hành động gần nhất (snapshot cũ có thể thiếu). */
   legendEvents?: readonly LegendEvent[];
   /** v0.12.0: chỉ đỏ Nguyệt Lão đang hoạt động (snapshot cũ có thể thiếu). */
   fateLinks?: readonly FateLink[];
@@ -477,6 +483,8 @@ export interface GameState {
   pendingRiddle?: PendingRiddle | null;
   /** v0.12.0: id câu đố đã dùng trong ván — không lặp câu. */
   usedRiddleIds?: readonly string[];
+  /** v0.13.0: vị trí hang hiện tại mỗi phe (Thổ Địa dời hang); thiếu = hang gốc bản đồ. */
+  dens?: Readonly<Record<Side, Pos>>;
 }
 
 export interface MoveAction {
@@ -540,6 +548,8 @@ export interface SummonAction {
   wishSpecies?: string;
   wishTarget?: Pos;
   wishPassenger?: Pos;
+  /** Chỉ Thổ Địa (v0.13.0): ô hang mới. */
+  denTarget?: Pos;
 }
 
 /**
@@ -618,7 +628,7 @@ export interface ConvertAction {
 /**
  * BỎ QUA LƯỢT (v0.3): chỉ hợp lệ khi phe đang tới lượt có 0 hành động hợp lệ
  * (legalActions rỗng). Vẫn chạy đầy đủ xử lý cuối lượt như một hành động thật
- * (trừ tồn tại thần thú, đếm ngược ô cháy, vùng diệt Thương Long…) và tăng
+ * (trừ tồn tại thần thoại, đếm ngược ô cháy, vùng diệt Thương Long…) và tăng
  * bộ đếm pass liên tiếp; KHÔNG xuất hiện trong legalActions.
  */
 export interface PassAction {
@@ -629,7 +639,7 @@ export interface PassAction {
  * CHUI HANG (v0.10.9): quân đang chờ tại miệng vào `from` chui sang miệng
  * đích `to` của cặp hang Địa Long — tốn trọn lượt của quân đó. Chỉ hợp lệ
  * khi quân đang trong burrowWaiting, không bị đứng im, hai miệng không bị
- * nước dâng phủ và miệng đích không bị chặn cứng (quân nhà / thần thú /
+ * nước dâng phủ và miệng đích không bị chặn cứng (quân nhà / thần thoại /
  * bảo vệ tuyệt đối / quân địch cấp hiệu dụng cao hơn quân chờ). Quân địch
  * chặn cấp bằng/thấp hơn bị ăn luôn khi chui sang.
  */
@@ -653,7 +663,10 @@ export interface BurrowAction {
  */
 export interface RiddleAction {
   type: 'riddle';
+  /** @deprecated v0.13.0 nhập tay. */
   choice?: number;
+  /** v0.13.0: câu trả lời nhập tay; rỗng/thiếu ở pha answer = hết giờ/bỏ cuộc (sai). */
+  answer?: string;
   sacrificeAt?: Pos;
 }
 
@@ -675,7 +688,7 @@ export function otherSide(side: Side): Side {
 /**
  * CHỈ MỤC DẪN XUẤT của một state (v0.11.0 — tăng tốc sinh nước cho bot tìm
  * sâu): bản đồ ô→quân, id→quân, các tập ô nước dâng/rừng, tập id kiệt
- * sức/trói và vị trí các thần thú phát hào quang. State là immutable nên
+ * sức/trói và vị trí các thần thoại phát hào quang. State là immutable nên
  * chỉ mục cache theo chính object state bằng WeakMap là an toàn: state mới
  * (kể cả bản xem trên draft của apply.ts) luôn là object mới, không bao giờ
  * đọc phải chỉ mục cũ. Không đổi bất kỳ luật nào — chỉ thay quét tuyến
@@ -688,7 +701,7 @@ export interface StateIndex {
   createdForest: Set<string>;
   exhausted: Set<string>;
   rooted: Set<string>;
-  /** Thần thú phát hào quang theo loài (Rùa/Ma Mút/Ngưu Lộc). */
+  /** Thần thoại phát hào quang theo loài (Rùa/Ma Mút/Ngưu Lộc). */
   auraSources: Record<'rua-co-dai' | 'ma-mut-bang' | 'nguu-loc', PieceState[]>;
 }
 
@@ -752,6 +765,32 @@ export function isCreatedForest(state: GameState, c: number, r: number): boolean
 /** Ô (c, r) có là rừng BẤT KỲ loại nào (tự nhiên hoặc rừng tạo) không. */
 export function isAnyForest(state: GameState, c: number, r: number): boolean {
   return isNaturalForest(state, c, r) || isCreatedForest(state, c, r);
+}
+
+
+/** v0.13.0 — Ô hang hiện tại của một phe (Thổ Địa có thể đã dời). */
+export function denCellOf(state: { mode: GameMode; dens?: Readonly<Record<Side, Pos>> }, side: Side): Pos {
+  return state.dens?.[side] ?? denCell(side, state.mode);
+}
+
+/** v0.13.0 — Phe chủ hang tại ô (c,r) theo vị trí hang hiện tại, null nếu không phải hang. */
+export function denOwnerOf(state: { mode: GameMode; dens?: Readonly<Record<Side, Pos>> }, c: number, r: number): Side | null {
+  for (const side of ['m', 'o'] as Side[]) {
+    const d = denCellOf(state, side);
+    if (d.c === c && d.r === r) return side;
+  }
+  return null;
+}
+
+/**
+ * v0.13.0 — Địa hình hiệu lực theo state: ô hang mới là 'hang', ô hang gốc
+ * đã bị dời đi trở thành đất thường. Mọi luật đọc địa hình qua hàm này.
+ */
+export function terrainAtState(state: { mode: GameMode; dens?: Readonly<Record<Side, Pos>> }, c: number, r: number): string {
+  if (!state.dens) return terrainAt(c, r, state.mode);
+  if (denOwnerOf(state, c, r)) return 'hang';
+  const t = terrainAt(c, r, state.mode);
+  return t === 'hang' ? 'dat_trong' : t;
 }
 
 /** Thế khai cuộc từ startPosition trong rules.json (theo chế độ); Xanh (m) đi trước theo firstPlayer. */

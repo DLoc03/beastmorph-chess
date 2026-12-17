@@ -63,61 +63,61 @@ function mythic(pieces: PieceState[], patch: Partial<GameState> = {}): GameState
 const has = (cells: { c: number; r: number }[], c: number, r: number): boolean =>
   cells.some((p) => p.c === c && p.r === r);
 
-describe('Thần Thoại — hình học bàn 11×13 (PLAN mục B)', () => {
+describe('Thần Thoại — hình học bàn 13×13 (v0.13.0)', () => {
   it('kích thước + tọa độ địa hình khóa cứng theo PLAN', () => {
     const prof = boardProfile('than-thoai');
-    expect(prof.cols).toBe(11);
+    expect(prof.cols).toBe(13);
     expect(prof.rows).toBe(13);
     const t = (c: number, r: number) => terrainAt(c, r, 'than-thoai');
-    expect(t(5, 0)).toBe('hang');
-    expect(t(5, 12)).toBe('hang');
-    expect(denCell('o', 'than-thoai')).toEqual({ c: 5, r: 0 });
-    expect(denCell('m', 'than-thoai')).toEqual({ c: 5, r: 12 });
+    expect(t(6, 0)).toBe('hang');
+    expect(t(6, 12)).toBe('hang');
+    expect(denCell('o', 'than-thoai')).toEqual({ c: 6, r: 0 });
+    expect(denCell('m', 'than-thoai')).toEqual({ c: 6, r: 12 });
     for (const [c, r] of [
-      [4, 0],
-      [6, 0],
-      [5, 1],
-      [4, 12],
-      [6, 12],
-      [5, 11],
+      [5, 0],
+      [7, 0],
+      [6, 1],
+      [5, 12],
+      [7, 12],
+      [6, 11],
     ])
       expect(t(c, r)).toBe('bay');
     for (const [c, r] of [
       [1, 1],
-      [9, 1],
+      [11, 1],
       [1, 11],
-      [9, 11],
+      [11, 11],
     ])
       expect(t(c, r)).toBe('te_dan');
     // Sông: 2 nhánh × 3 hàng (5–7)
     for (const [c, r] of [
       [1, 5],
       [2, 7],
-      [8, 6],
-      [9, 5],
+      [10, 6],
+      [11, 5],
     ])
       expect(t(c, r)).toBe('song');
     expect(t(1, 4)).toBe('dat_trong');
-    expect(t(5, 6)).toBe('dat_trong');
-    // Rừng tự nhiên: cụm A (3,5)(4,5)(3,6)(4,6) + cụm B (6,6)(7,6)(6,7)(7,7)
+    expect(t(6, 6)).toBe('dat_trong');
+    // Rừng tự nhiên: cụm A (4,5)(5,5)(4,6)(5,6) + cụm B (7,6)(8,6)(7,7)(8,7)
     for (const [c, r] of [
-      [3, 5],
       [4, 5],
-      [3, 6],
+      [5, 5],
       [4, 6],
-      [6, 6],
+      [5, 6],
       [7, 6],
-      [6, 7],
+      [8, 6],
       [7, 7],
+      [8, 7],
     ])
       expect(t(c, r)).toBe('rung');
   });
 
   it('bản đồ đối xứng quay 180° (địa hình + phe sở hữu bẫy/hang/tế đàn)', () => {
     for (let r = 0; r < 13; r++) {
-      for (let c = 0; c < 11; c++) {
+      for (let c = 0; c < 13; c++) {
         expect(terrainAt(c, r, 'than-thoai')).toBe(
-          terrainAt(10 - c, 12 - r, 'than-thoai'),
+          terrainAt(12 - c, 12 - r, 'than-thoai'),
         );
       }
     }
@@ -147,14 +147,14 @@ describe('Thần Thoại — hình học bàn 11×13 (PLAN mục B)', () => {
       for (const [slug, c, r] of table) expect(at(side, c, r)).toBe(slug);
     };
     expectFormation('o', [
-      ['su-tu', 2, 0], ['ho', 8, 0], ['cho', 3, 1], ['meo', 7, 1],
-      ['chuot', 2, 2], ['bao', 4, 2], ['soi', 6, 2], ['voi', 8, 2],
-      ['chuot', 3, 3], ['soi', 5, 3], ['cho', 7, 3], ['meo', 9, 3],
+      ['su-tu', 2, 0], ['ho', 10, 0], ['cho', 3, 1], ['meo', 9, 1],
+      ['chuot', 2, 2], ['bao', 5, 2], ['soi', 7, 2], ['voi', 10, 2],
+      ['chuot', 3, 3], ['soi', 6, 3], ['cho', 9, 3], ['meo', 11, 3],
     ]);
     expectFormation('m', [
-      ['meo', 1, 9], ['cho', 3, 9], ['soi', 5, 9], ['chuot', 7, 9],
-      ['voi', 2, 10], ['soi', 4, 10], ['bao', 6, 10], ['chuot', 8, 10],
-      ['meo', 3, 11], ['cho', 7, 11], ['ho', 2, 12], ['su-tu', 8, 12],
+      ['meo', 1, 9], ['cho', 3, 9], ['soi', 6, 9], ['chuot', 9, 9],
+      ['voi', 2, 10], ['soi', 5, 10], ['bao', 7, 10], ['chuot', 10, 10],
+      ['meo', 3, 11], ['cho', 9, 11], ['ho', 2, 12], ['su-tu', 10, 12],
     ]);
     expect(s.escalated).toBe(false);
     expect(Object.keys(s.forestOrigins)).toHaveLength(8);
@@ -166,12 +166,12 @@ describe('Thần Thoại — hình học bàn 11×13 (PLAN mục B)', () => {
 
 describe('Thần Thoại — luật rừng tự nhiên (PLAN mục E1)', () => {
   it('+1 cấp hiệu dụng hai chiều; Chuột trong rừng vẫn ăn Voi, Voi không ăn lại', () => {
-    const dog = P('cho', 'm', 3, 5); // trong rừng — cấp gốc 4 → 5
-    const wolf = P('soi', 'o', 3, 4);
-    const catInForest = P('meo', 'o', 6, 6); // cấp gốc 2 → 3
-    const ratInForest = P('chuot', 'm', 4, 6); // cấp gốc 1 → 2
-    const elephant = P('voi', 'o', 4, 7);
-    const greenWolf = P('soi', 'm', 6, 4); // mục tiêu khác phe cho Mèo trong rừng
+    const dog = P('cho', 'm', 4, 5); // trong rừng — cấp gốc 4 → 5
+    const wolf = P('soi', 'o', 4, 4);
+    const catInForest = P('meo', 'o', 7, 6); // cấp gốc 2 → 3
+    const ratInForest = P('chuot', 'm', 5, 6); // cấp gốc 1 → 2
+    const elephant = P('voi', 'o', 5, 7);
+    const greenWolf = P('soi', 'm', 7, 4); // mục tiêu khác phe cho Mèo trong rừng
     const s = mythic([dog, wolf, catInForest, ratInForest, elephant, greenWolf]);
     expect(effectiveRank(s, dog)).toBe(5);
     expect(effectiveRank(s, catInForest)).toBe(3);
@@ -187,17 +187,17 @@ describe('Thần Thoại — luật rừng tự nhiên (PLAN mục E1)', () => {
 
   it('Chuột trong rừng ăn Voi; Voi không ăn Chuột trong rừng (luật loài theo slug)', () => {
     const rat = P('chuot', 'm', 4, 6);
-    const elephant = P('voi', 'o', 4, 7);
+    const elephant = P('voi', 'o', 5, 7);
     const s = mythic([rat, elephant]);
     expect(canCapture(s, rat, elephant)).toBe(true);
     expect(canCapture(s, elephant, rat)).toBe(false);
   });
 
   it('quân thường vẫn ĐI VÀO và ĂN trong rừng như đất thường', () => {
-    const dog = P('cho', 'm', 3, 4);
-    const wolfInForest = P('soi', 'o', 3, 5); // hiệu dụng 3+1=4, Chó 4 ăn được
+    const dog = P('cho', 'm', 4, 4);
+    const wolfInForest = P('soi', 'o', 4, 5); // hiệu dụng 3+1=4, Chó 4 ăn được
     const s = mythic([dog, wolfInForest]);
-    expect(has(movesForPiece(s, dog), 3, 5)).toBe(true);
+    expect(has(movesForPiece(s, dog), 4, 5)).toBe(true);
   });
 
   it('biến hình KHÔNG vào ô rừng, KHÔNG ăn quân trong rừng, KHÔNG trượt qua rừng', () => {

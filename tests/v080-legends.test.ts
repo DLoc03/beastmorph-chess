@@ -94,15 +94,13 @@ describe('v0.8.0 — roster + giá + tầng', () => {
     expect(summonsOf(t, 'chim-lac-viet').length).toBeGreaterThan(0);
   });
 
-  it('triệu hồi trừ đúng giá + đặt đúng thời gian sống (18🔮/7 v0.11.1 và 22🔮/4)', () => {
+  it('triệu hồi trừ đúng giá + đặt đúng thời gian sống (20🔮/7 v0.13.0 và 22🔮/4)', () => {
     const s = bm([P('voi', 'm', 0, 10), P('voi', 'o', 0, 0)], {
       spirit: { m: 30, o: 0 },
     });
-    const nguu = summonsOf(s, 'nguu-loc').find(
-      (a) => a.at.c === 1 && a.at.r === 9 && a.forestCenter?.c === 4 && a.forestCenter?.r === 7,
-    )!;
+    const nguu = summonsOf(s, 'nguu-loc').find((a) => a.at.c === 1 && a.at.r === 9)!;
     const afterNguu = applyAction(s, nguu);
-    expect(afterNguu.spirit.m).toBe(12);
+    expect(afterNguu.spirit.m).toBe(10);
     const deer = afterNguu.pieces.find((p) => p.slug === 'nguu-loc')!;
     expect(deer.lifetimeLeft).toBe(7);
 
@@ -117,71 +115,29 @@ describe('Ngưu Lộc — tạo rừng khi triệu hồi', () => {
   const base = () =>
     bm([P('voi', 'm', 0, 10), P('voi', 'o', 0, 0)], { spirit: { m: 30, o: 0 } });
 
-  it('rừng 5×5 quanh tâm đã chọn (v0.11.1), gắn với chủ rừng + phe', () => {
+  it('rừng TOÀN BÀN (v0.13.0): mọi ô đất, sông/hang không thành rừng, bẫy phủ được', () => {
     const s = base();
-    const a = summonsOf(s, 'nguu-loc').find(
-      (x) => x.at.c === 1 && x.at.r === 9 && x.forestCenter?.c === 4 && x.forestCenter?.r === 7,
-    )!;
+    const a = summonsOf(s, 'nguu-loc').find((x) => x.at.c === 1 && x.at.r === 9)!;
     const after = applyAction(s, a);
     expect(after.legendForests).toHaveLength(1);
     expect(after.legendForests[0]!.side).toBe('m');
-    expect(after.legendForests[0]!.cells).toHaveLength(21); // 25 - 4 ô sông
-    for (let c = 3; c <= 5; c++)
-      for (let r = 6; r <= 8; r++) expect(isCreatedForest(after, c, r)).toBe(true);
-    expect(isCreatedForest(after, 2, 7)).toBe(true);
-    expect(isCreatedForest(after, 6, 9)).toBe(true);
-    expect(isCreatedForest(after, 2, 5)).toBe(false); // sông
-    expect(after.forestOrigins['4,7']).toBe('legend');
+    expect(after.legendForests[0]!.cells.length).toBeGreaterThan(70);
+    expect(isCreatedForest(after, 0, 0)).toBe(true);
+    expect(isCreatedForest(after, 8, 10)).toBe(true);
+    expect(isCreatedForest(after, 1, 5)).toBe(false); // sông
+    expect(isCreatedForest(after, 4, 10)).toBe(false); // hang Xanh
+    expect(isCreatedForest(after, 4, 0)).toBe(false); // hang Đỏ
+    expect(isCreatedForest(after, 3, 10)).toBe(true); // bẫy phủ được
+    expect(after.forestOrigins['0,0']).toBe('legend');
   });
 
-  it('ô chồng sông không thành rừng; ô hang không thành rừng; phủ ô bẫy được', () => {
+  it('v0.13.0: không cần tâm rừng; loài khác kèm tâm rừng vẫn bị chặn', () => {
     const s = base();
-    // Tâm (2,5): khối 0..4 × 3..7 — ô sông (cột 1–2, hàng 4–6) bị loại.
-    const river = summonsOf(s, 'nguu-loc').find(
-      (x) => x.at.c === 1 && x.at.r === 9 && x.forestCenter?.c === 2 && x.forestCenter?.r === 5,
-    )!;
-    const afterRiver = applyAction(s, river);
-    expect([...afterRiver.legendForests[0]!.cells].sort()).toEqual([
-      '0,3', '0,4', '0,5', '0,6', '0,7', '1,3', '1,7', '2,3', '2,7',
-      '3,3', '3,4', '3,5', '3,6', '3,7', '4,3', '4,4', '4,5', '4,6', '4,7',
-    ]);
-
-    // Tâm (4,9): khối 2..6 × 7..10 — hang Xanh (4,10) bị loại, ô bẫy được phủ.
-    const trap = summonsOf(s, 'nguu-loc').find(
-      (x) => x.at.c === 1 && x.at.r === 9 && x.forestCenter?.c === 4 && x.forestCenter?.r === 9,
-    )!;
-    const afterTrap = applyAction(s, trap);
-    expect(isCreatedForest(afterTrap, 4, 10)).toBe(false); // hang
-    expect(isCreatedForest(afterTrap, 3, 10)).toBe(true); // bẫy
-    expect(isCreatedForest(afterTrap, 5, 10)).toBe(true); // bẫy
-    expect(isCreatedForest(afterTrap, 4, 9)).toBe(true); // bẫy
-    expect(afterTrap.legendForests[0]!.cells).toHaveLength(19);
-  });
-
-  it('v0.10.5: tâm rừng xa Ngưu Lộc vẫn hợp lệ; thiếu tâm vẫn ném lỗi', () => {
-    const s = base();
-    // Từ tế đàn (1,9), tâm (4,4) cách Chebyshev 5 — trước v0.10.5 bị cấm.
-    expect(
-      summonsOf(s, 'nguu-loc').some(
-        (x) => x.at.c === 1 && x.at.r === 9 && x.forestCenter?.c === 4 && x.forestCenter?.r === 4,
-      ),
-    ).toBe(true);
-    const after = applyAction(s, {
-      type: 'summon',
-      species: 'nguu-loc',
-      at: { c: 1, r: 9 },
-      forestCenter: { c: 4, r: 4 },
-    });
-    expect(after.legendForests[0]?.cells.length).toBeGreaterThan(0);
-    expect(() =>
-      applyAction(s, { type: 'summon', species: 'nguu-loc', at: { c: 1, r: 9 } }),
-    ).toThrow();
-    // Loài khác kèm tâm rừng cũng bị chặn.
+    const after = applyAction(s, { type: 'summon', species: 'nguu-loc', at: { c: 1, r: 9 } });
+    expect(after.legendForests[0]?.cells.length).toBeGreaterThan(70);
     expect(() =>
       applyAction(s, {
-        type: 'summon',
-        species: 'rua-co-dai',
-        at: { c: 1, r: 9 },
+        type: 'summon', species: 'rua-co-dai', at: { c: 1, r: 9 },
         forestCenter: { c: 4, r: 7 },
       }),
     ).toThrow();
@@ -228,13 +184,13 @@ describe('Ngưu Lộc — +1 cấp, không cộng dồn, bẫy thắng rừng', 
   it('rừng tự nhiên + rừng tạo chồng nhau vẫn chỉ +1 (Thần Thoại)', () => {
     const deer = L('nguu-loc', 'm', 1, 11, 7);
     deer.id = 'deer-1';
-    const cat = P('meo', 'm', 3, 5); // ô rừng tự nhiên cụm A
+    const cat = P('meo', 'm', 4, 5); // ô rừng tự nhiên cụm A
     const base = mythic([deer, cat, P('voi', 'o', 0, 0)], {
-      legendForests: [{ legendId: 'deer-1', side: 'm', cells: ['3,5'] }],
+      legendForests: [{ legendId: 'deer-1', side: 'm', cells: ['4,5'] }],
       summonedSpecies: { m: ['nguu-loc'], o: [] },
     });
-    expect(isNaturalForest(base, 3, 5)).toBe(true);
-    expect(isCreatedForest(base, 3, 5)).toBe(true);
+    expect(isNaturalForest(base, 4, 5)).toBe(true);
+    expect(isCreatedForest(base, 4, 5)).toBe(true);
     expect(effectiveRank(base, cat)).toBe(3); // 2 + 1, không phải 2 + 2
   });
 
@@ -364,9 +320,9 @@ describe('Ngưu Lộc — rừng theo mạng + lửa đốt rừng tạo', () =>
     // Lớp tạo trong vùng lửa (3..5 × 3..5) mất: (4,4)(5,4)(4,5)(5,5).
     expect(isCreatedForest(after, 5, 5)).toBe(false);
     expect(isCreatedForest(after, 4, 5)).toBe(false);
-    // Nhưng rừng TỰ NHIÊN ở (4,5) và (3,5) còn nguyên địa hình.
+    // Nhưng rừng TỰ NHIÊN ở (4,5) và (5,6) còn nguyên địa hình.
     expect(isNaturalForest(after, 4, 5)).toBe(true);
-    expect(isNaturalForest(after, 3, 5)).toBe(true);
+    expect(isNaturalForest(after, 5, 6)).toBe(true);
     expect(after.forestOrigins['4,5']).toBe('natural');
     // Lớp tạo ngoài vùng lửa còn: (4,4) ô của chính Rồng không cháy +
     // (6,4)(6,5)(4,6)(5,6)(6,6).

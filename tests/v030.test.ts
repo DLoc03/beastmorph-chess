@@ -428,11 +428,11 @@ describe('D — lửa Rồng kéo dài: ô cháy 2 ply (v0.3)', () => {
       skill: 'phun-lua',
       mode: 'vung-quanh',
     });
-    expect(s2.burning).toHaveLength(8);
+    expect(s2.burning).toHaveLength(9);
     expect(s2.burning.every((b) => b.turnsLeft === 2)).toBe(true);
     // Đỏ đi 1 nước ở xa → ô cháy còn 1 ply
     const s3 = applyAction(s2, { type: 'move', from: { c: 0, r: 0 }, to: { c: 0, r: 1 } });
-    expect(s3.burning).toHaveLength(8);
+    expect(s3.burning).toHaveLength(9);
     expect(s3.burning.every((b) => b.turnsLeft === 1)).toBe(true);
     // Xanh cho Rồng bay tới ô KHÔNG cháy (4,2) → lửa tắt hẳn
     const s4 = applyAction(s3, { type: 'move', from: { c: 4, r: 5 }, to: { c: 4, r: 2 } });

@@ -3,23 +3,23 @@
 // Thắng/thua chung cuộc KHÔNG chấm ở đây — search.ts xử lý bằng điểm cực trị.
 //
 // v0.10.8 — ĐẠI TU hàm lượng giá (độ sâu/ngân sách/ngẫu nhiên của bot KHÔNG đổi):
-// hàm cũ chấm thần thú theo giá 🔮×18 + lượt×25 (Rồng 575 < Voi 800 nên bot
-// không bao giờ tích gọi thần thú đắt), linh khí tuyến tính 4đ/🔮, "quyền chọn
+// hàm cũ chấm thần thoại theo giá 🔮×18 + lượt×25 (Rồng 575 < Voi 800 nên bot
+// không bao giờ tích gọi thần thoại đắt), linh khí tuyến tính 4đ/🔮, "quyền chọn
 // triệu hồi" là tổng mọi loài chưa gọi và BIẾN MẤT toàn bộ khi gọi 1 con (vách
 // quyền chọn tối đa ~418đ), bảo vệ tuyệt đối/biến hình/rừng gần như vô hình,
 // đe dọa hang tuyến tính 8–11đ/bước. Hàm mới chấm theo kinh tế thật của ván:
 //
-//   1. Thần thú định giá THEO LOÀI (thân + giá trị mỗi lượt sống còn lại +
+//   1. Thần thoại định giá THEO LOÀI (thân + giá trị mỗi lượt sống còn lại +
 //      quyền chọn kỹ năng chưa dùng: lửa Rồng, đóng băng Ma Mút, dâng nước
 //      Thương Long, đuôi Hồ Ly...). Rồng/Đế Giang > Voi (800) rõ rệt. Đế
 //      Giang cộng KỲ VỌNG hai mặt của 6 cặp hiệu ứng gương (không nhìn trộm
 //      RNG — search.ts cũng lấy trung bình 12 kết quả mặt×hiệu ứng).
 //   2. Linh khí + quyền chọn triệu hồi gộp thành MỘT "tiềm năng triệu hồi":
 //      loài chưa gọi giá trị nhất mà phe đang trên đường tích tới, chiết khấu
-//      theo tỉ lệ 🔮 đã có / giá loài (🔮 càng gần mốc thần thú lớn càng giá
+//      theo tỉ lệ 🔮 đã có / giá loài (🔮 càng gần mốc thần thoại lớn càng giá
 //      trị biên cao). Gọi một con chỉ làm tiềm năng chuyển sang loài kế tiếp
-//      (chiết khấu theo thời gian chờ ô thần thú trống), không còn vách biến
-//      mất toàn bộ. Chênh lệch tiềm năng khi đủ giá và giá trị thần thú trên
+//      (chiết khấu theo thời gian chờ ô thần thoại trống), không còn vách biến
+//      mất toàn bộ. Chênh lệch tiềm năng khi đủ giá và giá trị thần thoại trên
 //      bàn là "phí triệu hồi ngay" tự nhiên thúc bot gọi đúng lúc — bot biết
 //      tích 🔮 gọi Rồng/Chim Lạc/Đế Giang thay vì tiêu lẻ loài rẻ.
 //   3. ⚡ chấm theo đường cong ngưỡng biến hình (nhảy giá trị tại mốc hình
@@ -32,7 +32,7 @@
 //      (phòng thủ nặng hơn tấn công), cộng giá trị quân canh hang khi hang
 //      đang bị đe dọa; thưởng tiến gần hang địch tương xứng.
 //   6. Cuối ván (gần giới hạn lượt): chất liệu nặng dần (điểm tính theo tổng
-//      cấp), 🔮 chưa tiêu và thần thú mất giá dần.
+//      cấp), 🔮 chưa tiêu và thần thoại mất giá dần.
 //
 // Hàm này chạy ở MỌI lá tìm kiếm nên phải rẻ: bảng loài/đường cong 🔮/lưới
 // địa hình tra sẵn theo chế độ, tránh cấp phát Map/Set khi không cần.
@@ -42,6 +42,7 @@ import {
   SPIRIT_MAX,
   boardProfile,
   denCell,
+  denCellOf,
   isAncientLegend,
   isFullMode,
   isLegendDisabled,
@@ -64,7 +65,7 @@ import {
 const W_RANK = 100;
 
 /**
- * Định giá thần thú theo loài: `base` = giá trị thân + kỹ năng bị động/lặp,
+ * Định giá thần thoại theo loài: `base` = giá trị thân + kỹ năng bị động/lặp,
  * `perTurn` = giá trị mỗi lượt tồn tại còn lại. Giá trị "tươi" (đủ lượt sống,
  * kỹ năng một lần chưa dùng) ≈ base + perTurn×lifetime + quyền chọn kỹ năng.
  * Loài rẻ bất động (Rùa/Địa Long/Ngưu Lộc) dưới Voi là cố ý: sức mạnh của
@@ -76,23 +77,24 @@ const LEGEND_VALUE: Record<string, { base: number; perTurn: number }> = {
   'dia-long': { base: 700, perTurn: 40 }, // v0.12.3: 21🔮 (trên T-Rex)/sống 7, đi 3 ô xuyên quân + sống sót cơ động vượt trội ≈ 980 + đào hang (+ cặp hang chấm riêng)
   'ma-mut-bang': { base: 560, perTurn: 34 }, // v0.11.1 thiết kế lại sống 6: ≈ 764 (băng cả hai sông + vùng băng lan)
   'thuong-long': { base: 540, perTurn: 38 }, // v0.11.3 đoạn bờ 3 ô + kéo mồi + bơi lãnh hải: ≈ 844 + tiềm năng dâng
-  'nguu-loc': { base: 470, perTurn: 32 }, // v0.11.1 rừng 5×5 giá 18: ≈ 694 (+ rừng chấm riêng)
+  'nguu-loc': { base: 620, perTurn: 36 }, // v0.13.0 rừng TOÀN BÀN giá 20, mất biến hình hai phe
   'phuong-hoang': { base: 590, perTurn: 40 }, // v0.11.1 bay 8 hướng: ≈ 790 (+ quân hồi sinh/bảo hộ chấm riêng)
   'ho-ly': { base: 520, perTurn: 38 }, // v0.11.0: hoán đổi chỉ đồng minh + bị biến hình ăn → ≈ 892
   't-rex': { base: 700, perTurn: 52 }, // v0.11.1 sống 7: ≈ 1064 (ăn chuỗi)
   'chim-lac-viet': { base: 840, perTurn: 40 }, // ≈ 1000 (dịch chuyển đồng minh tới bất kỳ ô nào)
-  rong: { base: 790, perTurn: 52 }, // v0.11.1 bay chéo + trục cháy: ≈ 1050 + lửa chưa dùng → ≈ 1270
+  rong: { base: 850, perTurn: 52 }, // v0.13.0 giá 28, ô cháy toàn quy mô
   // Thân ≈ 1324 + vùng nuốt chửng, nhưng kỳ vọng Hỗn Mang âm (mặt úp Sinh tử
   // 1/12 mỗi lần phân giải) kéo giá trị thật xuống ~1080 — vẫn trên Voi.
   'de-giang': { base: 1040, perTurn: 52 },
   // v0.12.0: Kỳ Lân/Djinn tức thời (sống 1, tan ngay) — base là giá trị
   // điều ước/giải hiệu ứng kỳ vọng; Nhân Sư + quyền ra câu đố chấm riêng.
   'ky-lan': { base: 520, perTurn: 0 },
-  'nhan-su': { base: 560, perTurn: 38 },
+  'nhan-su': { base: 600, perTurn: 38 }, // v0.13.0 nhập tay, giá 21
   djinn: { base: 980, perTurn: 0 },
   'than-suong': { base: 700, perTurn: 55 },
   'nguyet-lao': { base: 500, perTurn: 36 }, // v0.12.1: không ăn quân
-  pesta: { base: 430, perTurn: 34 }, // v0.12.3: gieo 1 lần, không ăn quân, vùng trần 1, vật chủ 2 lượt, độc chỉ quân thường
+  pesta: { base: 430, perTurn: 34 },
+  'tho-dia': { base: 680, perTurn: 0 }, // v0.13.0 dời hang cứu thế một lần, giá 21 // v0.12.3: gieo 1 lần, không ăn quân, vùng trần 1, vật chủ 2 lượt, độc chỉ quân thường
 };
 
 /** Giá trị quyền chọn kỹ năng MỘT LẦN chưa dùng (dùng rồi thì hệ quả tự chấm). */
@@ -103,7 +105,7 @@ const SKILL_OPTION = {
   tail: 48, // mỗi đuôi thế mạng còn lại của Hồ Ly
   swallowAura: 80, // vùng nuốt chửng kề Đế Giang (địch không dám áp sát)
   chaosExpectationTypical: -260, // kỳ vọng Hỗn Mang điển hình (âm) trong giá tươi Đế Giang
-  riddle: 120, // quyền ra câu đố Nhân Sư (kỳ vọng đối thủ đáp sai ~50%)
+  riddle: 170, // v0.13.0 nhập tay phân tầng: đối thủ đáp sai nhiều hơn
   fog: 180, // sương mù Thần Sương còn che được đối thủ
 };
 
@@ -139,11 +141,11 @@ const PROTECTED_NORMAL_PER_RANK = 16;
 const PROTECTED_LEGEND = 110;
 const EXHAUSTED_PENALTY = 38; // quân vừa biến hình, lượt tới của chủ không đi được
 const AURA_FROZEN_PENALTY = 95; // v0.11.1 vùng băng: không đi được + quân thường -1 cấp
-const ROOTED_PENALTY = 130; // thần thú bị trói vì bẫy địch
-const ENEMY_TRAP_LEGEND_PENALTY = 55; // thần thú đang đứng bẫy địch (sắp bị trói)
+const ROOTED_PENALTY = 130; // thần thoại bị trói vì bẫy địch
+const ENEMY_TRAP_LEGEND_PENALTY = 55; // thần thoại đang đứng bẫy địch (sắp bị trói)
 const HANGING_SHARE = 0.5; // quân treo bị ăn ngay lượt tới: chiết khấu bấy nhiêu giá trị
 
-/** Loài thần thú ăn được quân kề (8 hướng) — trừ Chim Lạc (không ăn), Rùa/Ngưu Lộc (bất động). */
+/** Loài thần thoại ăn được quân kề (8 hướng) — trừ Chim Lạc (không ăn), Rùa/Ngưu Lộc (bất động). */
 const ADJACENT_CAPTURERS = new Set([
   't-rex',
   'rong',
@@ -158,7 +160,7 @@ const ADJACENT_CAPTURERS = new Set([
   'pesta',
 ]);
 
-/** Giá trị "tươi" của một loài thần thú (đủ lượt sống + kỹ năng một lần chưa dùng). */
+/** Giá trị "tươi" của một loài thần thoại (đủ lượt sống + kỹ năng một lần chưa dùng). */
 function freshLegendValue(slug: string): number {
   const def = legendDef(slug);
   const v = LEGEND_VALUE[slug];
@@ -175,7 +177,7 @@ function freshLegendValue(slug: string): number {
   return total;
 }
 
-/** Bảng loài thần thú tra sẵn (giá 🔮 + giá trị tươi) cho tiềm năng triệu hồi. */
+/** Bảng loài thần thoại tra sẵn (giá 🔮 + giá trị tươi) cho tiềm năng triệu hồi. */
 const SPECIES_TABLE: { slug: string; cost: number; fresh: number; bit: number }[] =
   // v0.11.4: loài tạm ngưng (Thương Long) không tính vào tiềm năng triệu
   // hồi — bot không tích 🔮 chờ gọi một loài không còn gọi được.
@@ -196,7 +198,7 @@ const SPECIES_BIT: Record<string, number> = Object.fromEntries(
  * evaluate không gọi Math.pow ở mỗi lá tìm kiếm. Đường cong (🔮/giá)^0.8
  * nhân hệ số "khởi động" ở đoạn đầu: vài 🔮 đầu tiên chưa gần mốc nào nên
  * giá trị biên phải thấp (nếu không, khoản +3🔮 phản ứng khi đối thủ triệu
- * hồi bị chấm quá tay và bot sợ gọi thần thú).
+ * hồi bị chấm quá tay và bot sợ gọi thần thoại).
  */
 const SPIRIT_PROGRESS: number[][] = (() => {
   const table: number[][] = [];
@@ -282,7 +284,7 @@ interface EvalCtx {
   materialFactor: number;
   legendFactor: number;
   spiritFactor: [number, number];
-  /** Mặt nạ loài đã triệu hồi + số thần thú trên bàn theo phe [m, o] (tiềm năng 🔮). */
+  /** Mặt nạ loài đã triệu hồi + số thần thoại trên bàn theo phe [m, o] (tiềm năng 🔮). */
   summonedMask: [number, number];
   legendCount: [number, number];
   minLegendLifetime: [number, number];
@@ -297,7 +299,8 @@ const chebyshev = (a: PieceState, b: PieceState): number =>
   Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
 
 function buildCtx(state: GameState): EvalCtx {
-  const grid = terrainGrid(state.mode);
+  const baseGrid = terrainGrid(state.mode);
+  const grid = state.dens ? { ...baseGrid, dens: { m: denCellOf(state,'m'), o: denCellOf(state,'o') } } : baseGrid;
   const pieceGrid: (PieceState | undefined)[] = new Array(grid.cols * grid.rows);
   const ruaList: PieceState[] = [];
   const mammothList: PieceState[] = [];
@@ -391,7 +394,7 @@ function buildCtx(state: GameState): EvalCtx {
   };
 }
 
-/** Bị vùng băng Ma Mút đóng băng (v0.11.1: cả hai phe, trừ thần thú bay/Đế Giang/bảo vệ tuyệt đối). */
+/** Bị vùng băng Ma Mút đóng băng (v0.11.1: cả hai phe, trừ thần thoại bay/Đế Giang/bảo vệ tuyệt đối). */
 function isFrozen(ctx: EvalCtx, p: PieceState, protectedNow: boolean): boolean {
   if (protectedNow || ctx.mammothList.length === 0) return false;
   if (
@@ -530,7 +533,7 @@ function chaosFlipExpectation(ctx: EvalCtx, owner: Side, bodyValue: number): num
   return (khoTroi + nangLuong + nuotKeManh + sinhTu + nemKeManh + hoiSinh) / 12;
 }
 
-/** Giá trị một thần thú đang trên bàn (chưa nhân dấu phe). */
+/** Giá trị một thần thoại đang trên bàn (chưa nhân dấu phe). */
 function legendBoardValue(ctx: EvalCtx, p: PieceState, protectedNow: boolean): number {
   const def = legendDef(p.slug);
   const v = LEGEND_VALUE[p.slug];
@@ -622,17 +625,16 @@ function forestRankBonusOf(ctx: EvalCtx, p: PieceState): number {
   if (trap && trap !== p.side) return 0; // bẫy thắng rừng
   // v0.11.1: Ma Mút sống → ô rừng mất +1; kề Ngưu Lộc vẫn +1.
   if (ctx.mammothList.length === 0) {
-    if (ctx.createdForest[sideIdx(p.side)]?.has(idx)) return 1;
+    if ((ctx.createdForest[sideIdx(p.side)]?.size ?? 0) > 0) return 1; // v0.13.0 rừng toàn bàn
     if (ctx.grid.naturalForest[idx]) return 1;
   }
-  if (ctx.nguuList.some((n) => n.side === p.side && chebyshev(n, p) <= 1)) return 1;
   return 0;
 }
 
 /**
  * Quân này có bị phe đang tới lượt ăn ngay nước tới không (xấp xỉ rẻ):
  * quân thường địch kề ngang/dọc ăn được theo cấp hiệu dụng (kể cả Chuột–Voi
- * và ngoại lệ Hồ Ly), hoặc thần thú địch kề 8 hướng thuộc loài ăn được.
+ * và ngoại lệ Hồ Ly), hoặc thần thoại địch kề 8 hướng thuộc loài ăn được.
  * Quân được bảo vệ tuyệt đối không bao giờ bị ăn.
  */
 function isHanging(ctx: EvalCtx, p: PieceState, protectedNow: boolean): boolean {
