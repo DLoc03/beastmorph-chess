@@ -37,7 +37,11 @@ function richState(mode: 'beastmorph' | 'than-thoai'): GameState {
   for (let i = 0; i < 50 && !s.winner; i++) {
     const plan = chooseBotTurn(s, 'vua', { rng, maxThinkMs: 40, randomness: 0 });
     if (!plan) break;
-    s = applyPlan(s, plan);
+    const next = applyPlan(s, plan);
+    // Máy CI chậm: nước mô phỏng có thể kết thúc ván trước 50 lượt —
+    // giữ thế chưa kết thúc gần nhất để test ngân sách còn ý nghĩa.
+    if (next.winner) break;
+    s = next;
   }
   return { ...s, energy: { m: 12, o: 12 }, spirit: { m: 30, o: 30 } };
 }
