@@ -2185,7 +2185,7 @@ function turtleSummonPush(state: GameState, d: Draft, turtle: PieceState): void 
           : []),
       ],
       highlights: [
-        hl(turtle.c, turtle.r, 'source', 'Rùa Cổ Đại vừa xuất hiện'),
+        hl(turtle.c, turtle.r, 'source', 'Huyền Vũ vừa xuất hiện'),
         ...pushed.map((x) =>
           hl(x.after.c, x.after.r, 'harm', 'Ô quân địch bị đẩy tới'),
         ),

@@ -2,6 +2,14 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.13.1] — 2026-12-17
+
+Vá lưới hiển thị Thần Thoại: CSS grid còn khóa 11 cột trong khi bàn
+đã nới 13 cột ở v0.13.0, khiến ô xuống hàng lệch đội hình và highlight
+di chuyển trông sai vị trí. Nay lưới khớp 13 cột; đội hình, địa hình
+và đường di chuyển đối xứng đúng thiết kế. Sót tên Rùa cổ đại trong
+hướng dẫn nhanh đổi thành Huyền Vũ.
+
 ## [0.13.0] — 2026-12-17
 
 **Gói thay máu (Nguyen chốt):** chế độ **Thần Thoại nới bàn 11→13 cột
