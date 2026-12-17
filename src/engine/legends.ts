@@ -1074,13 +1074,15 @@ export function suicideLegendCells(state: GameState, piece: PieceState): Pos[] {
 }
 
 /**
- * Vật chủ Pesta gieo bệnh được: quân địch bất kỳ (thường + thần thú),
- * không bảo vệ tuyệt đối, không trong hang, chưa là vật chủ bệnh nào.
+ * Vật chủ Pesta gieo bệnh được (v0.12.3): CHỈ quân THƯỜNG địch —
+ * độc Pesta không tác dụng thần thú. Không bảo vệ tuyệt đối, không
+ * trong hang, chưa là vật chủ bệnh nào.
  */
 export function plagueTargets(state: GameState, legend: PieceState): PieceState[] {
   const hosts = new Set((state.plagues ?? []).map((pl) => pl.hostId));
   return state.pieces.filter(
     (p) =>
+      p.kind === 'normal' &&
       p.side !== legend.side &&
       !hosts.has(p.id) &&
       terrainAt(p.c, p.r, state.mode) !== 'hang' &&

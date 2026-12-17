@@ -73,7 +73,7 @@ const W_RANK = 100;
  */
 const LEGEND_VALUE: Record<string, { base: number; perTurn: number }> = {
   'rua-co-dai': { base: 420, perTurn: 30 }, // v0.11.1 hào quang 5×5: tươi ≈ 660 (+ hào quang chấm ở quân được bảo vệ)
-  'dia-long': { base: 490, perTurn: 34 }, // v0.10.9: 18🔮/sống 7, đi 3 ô xuyên quân ≈ 728 + đào hang (+ cặp hang chấm riêng)
+  'dia-long': { base: 700, perTurn: 40 }, // v0.12.3: 21🔮 (trên T-Rex)/sống 7, đi 3 ô xuyên quân + sống sót cơ động vượt trội ≈ 980 + đào hang (+ cặp hang chấm riêng)
   'ma-mut-bang': { base: 560, perTurn: 34 }, // v0.11.1 thiết kế lại sống 6: ≈ 764 (băng cả hai sông + vùng băng lan)
   'thuong-long': { base: 540, perTurn: 38 }, // v0.11.3 đoạn bờ 3 ô + kéo mồi + bơi lãnh hải: ≈ 844 + tiềm năng dâng
   'nguu-loc': { base: 470, perTurn: 32 }, // v0.11.1 rừng 5×5 giá 18: ≈ 694 (+ rừng chấm riêng)
@@ -92,7 +92,7 @@ const LEGEND_VALUE: Record<string, { base: number; perTurn: number }> = {
   djinn: { base: 980, perTurn: 0 },
   'than-suong': { base: 700, perTurn: 55 },
   'nguyet-lao': { base: 500, perTurn: 36 }, // v0.12.1: không ăn quân
-  pesta: { base: 520, perTurn: 40 }, // v0.12.1: gieo bệnh 1 lần, không ăn quân
+  pesta: { base: 430, perTurn: 34 }, // v0.12.3: gieo 1 lần, không ăn quân, vùng trần 1, vật chủ 2 lượt, độc chỉ quân thường
 };
 
 /** Giá trị quyền chọn kỹ năng MỘT LẦN chưa dùng (dùng rồi thì hệ quả tự chấm). */
@@ -591,8 +591,8 @@ function legendBoardValue(ctx: EvalCtx, p: PieceState, protectedNow: boolean): n
       if (used('buoc-chi-do') === 0) total += 90;
       break;
     case 'pesta':
-      // v0.12.1: quyền chọn gieo bệnh chỉ còn khi chưa gieo lần nào.
-      if (used('gieo-benh') === 0) total += 90;
+      // v0.12.3: quyền chọn gieo bệnh (vùng 3×3, chỉ quân thường) khi chưa gieo.
+      if (used('gieo-benh') === 0) total += 70;
       break;
     default:
       break;
@@ -849,11 +849,11 @@ export function evaluate(state: GameState, side: Side): number {
     for (const plague of state.plagues ?? []) {
       const host = state.pieces.find((p) => p.id === plague.hostId);
       if (!host) continue;
-      const hostValue =
-        host.kind === 'legend' ? 260 : (pieceDef(host.slug)?.rank ?? 0) * 45;
+      // v0.12.3: vật chủ luôn là quân thường; vùng trần bán kính 1.
+      const hostValue = (pieceDef(host.slug)?.rank ?? 0) * 45;
       score +=
         (plague.side === side ? 1 : -1) *
-        (hostValue + plague.radius * 35 + Math.max(0, 3 - plague.turnsLeft) * 20);
+        (hostValue + plague.radius * 35 + Math.max(0, 2 - plague.turnsLeft) * 20);
     }
     if (state.pendingRiddle) {
       score += (state.pendingRiddle.askerSide === side ? 1 : -1) * 70;

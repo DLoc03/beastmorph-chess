@@ -320,14 +320,14 @@ export interface FateLink {
   enemyId: string;
 }
 
-/** v0.12.0 — BỆNH Pesta: vùng nhiễm Chebyshev tâm vật chủ. */
+/** v0.12.0 — BỆNH Pesta: vùng nhiễm Chebyshev tâm vật chủ (v0.12.3: trần bán kính 1, độc chỉ quân thường). */
 export interface PlagueState {
   id: string;
   legendId: string;
   side: Side;
   hostId: string;
   radius: number;
-  /** Số lượt của chủ Pesta còn lại trước khi vật chủ chết (3 → 0). */
+  /** Số lượt của chủ Pesta còn lại trước khi vật chủ chết (2 → 0, v0.12.3). */
   turnsLeft: number;
   seededPly: number;
 }

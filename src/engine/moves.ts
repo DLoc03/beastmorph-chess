@@ -163,13 +163,15 @@ export function hasNguuLocBonus(state: GameState, piece: PieceState): boolean {
 }
 
 /**
- * Quân này có đang NHIỄM BỆNH Pesta không (v0.12.0): là vật chủ, hoặc
- * đang đứng trong vùng nhiễm mà còn sống. Chính Pesta chủ bệnh không
+ * Quân này có đang NHIỄM BỆNH Pesta không (v0.12.0; v0.12.3 độc chỉ
+ * tác dụng quân thường — thần thú không nhiễm, không giảm cấp): là
+ * vật chủ, hoặc đang đứng trong vùng nhiễm mà còn sống. Pesta không
  * nhiễm; quân bảo vệ tuyệt đối có từ trước miễn nhiễm nên không tính
  * (vật chủ được bảo hộ SAU khi nhiễm vẫn nhiễm). Bệnh hết khi vật chủ
  * chết, Kỳ Lân chữa, hoặc Pesta rời bàn — cấp hồi ngay.
  */
 export function isPlagueInfected(state: GameState, piece: PieceState): boolean {
+  if (piece.kind !== 'normal') return false;
   for (const plague of state.plagues ?? []) {
     if (plague.hostId === piece.id) return true;
     if (plague.legendId === piece.id) continue;

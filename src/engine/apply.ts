@@ -1508,8 +1508,10 @@ function applyMosasaurZones(state: GameState, d: Draft): void {
 
 
 /**
- * VÙNG NHIỄM Pesta (v0.12.0) — quét ở transition sau mọi hành động:
- * quân bước vào vùng (tâm vật chủ, Chebyshev) chết ngay CẢ HAI PHE, trừ
+ * VÙNG NHIỄM Pesta (v0.12.0; v0.12.3 trần bán kính 1, vật chủ chết
+ * sau 2 lượt, độc CHỈ tác dụng quân thường — thần thú trong vùng an
+ * toàn) — quét ở transition sau mọi hành động:
+ * quân thường bước vào vùng (tâm vật chủ, Chebyshev) chết ngay CẢ HAI PHE, trừ
  * chính Pesta chủ bệnh, vật chủ (tới khi đếm ngược về 0) và bảo vệ
  * tuyệt đối CÓ TỪ TRƯỚC khi nhiễm (buff ngược của rừng Ngưu Lộc: vùng
  * nhiễm giết thay vì +1 cấp). Cuối mỗi lượt của CHỦ Pesta sau lượt gieo:
@@ -1528,6 +1530,7 @@ function applyPlagues(state: GameState, d: Draft): void {
     const killZone = (radius: number): PieceState[] => {
       const victims = d.pieces.filter(
         (p) =>
+          p.kind === 'normal' &&
           p.id !== plague.hostId &&
           p.id !== plague.legendId &&
           Math.max(Math.abs(p.c - host.c), Math.abs(p.r - host.r)) <= radius &&
@@ -1559,7 +1562,7 @@ function applyPlagues(state: GameState, d: Draft): void {
         legendId: plague.legendId,
         title: `VÙNG NHIỄM PESTA ${SIDE_NAME[plague.side].toUpperCase()} GIẾT QUÂN`,
         lines: [
-          `Vật chủ ${pieceRef(host)}, bán kính ${plague.radius}, còn ${plague.turnsLeft} lượt của chủ Pesta. Chết trong vùng nhiễm: ${entered.map(pieceRef).join(', ')}.`,
+          `Vật chủ ${pieceRef(host)}, bán kính ${plague.radius}, còn ${plague.turnsLeft} lượt của chủ Pesta. Quân thường chết trong vùng nhiễm (thần thú miễn độc): ${entered.map(pieceRef).join(', ')}.`,
         ],
         highlights: [
           hl(host.c, host.r, 'source', 'Vật chủ bệnh Pesta'),
@@ -1570,7 +1573,7 @@ function applyPlagues(state: GameState, d: Draft): void {
     if (!d.pieces.some((p) => p.id === host.id)) continue;
     if (d.actor !== plague.side || plague.seededPly >= state.ply) continue;
     const maxRadius =
-      legendDetailNumber('pesta', 'plague', 'maxRadius') ?? 2;
+      legendDetailNumber('pesta', 'plague', 'maxRadius') ?? 1;
     plague.radius = Math.min(maxRadius, plague.radius + 1);
     plague.turnsLeft -= 1;
     const spread = killZone(plague.radius);
@@ -1611,7 +1614,7 @@ function applyPlagues(state: GameState, d: Draft): void {
         legendId: plague.legendId,
         title: `BỆNH PESTA LAN RỘNG — BÁN KÍNH ${plague.radius}`,
         lines: [
-          `Vật chủ ${pieceRef(host)} còn ${plague.turnsLeft} lượt của chủ Pesta trước khi chết. Quân trong vùng nhiễm chết ngay cả hai phe trừ bảo vệ tuyệt đối.`,
+          `Vật chủ ${pieceRef(host)} còn ${plague.turnsLeft} lượt của chủ Pesta trước khi chết. Quân thường trong vùng nhiễm chết ngay cả hai phe trừ bảo vệ tuyệt đối; thần thú miễn độc.`,
           ...(spread.length > 0
             ? [`Chết trong vùng nhiễm: ${spread.map(pieceRef).join(', ')}.`]
             : []),
@@ -3360,11 +3363,11 @@ function applySkill(state: GameState, action: SkillAction): GameState {
       const host = action.target
         ? draftPieceAt(d, action.target.c, action.target.r)
         : undefined;
-      if (!host || host.side === dl.side) {
-        throw new Error('Vật chủ gieo bệnh không hợp lệ.');
+      if (!host || host.side === dl.side || host.kind !== 'normal') {
+        throw new Error('Vật chủ gieo bệnh không hợp lệ — độc Pesta chỉ tác dụng quân thường.');
       }
       const hostTurns =
-        legendDetailNumber('pesta', 'plague', 'hostTurns') ?? 3;
+        legendDetailNumber('pesta', 'plague', 'hostTurns') ?? 2;
       d.plagues.push({
         id: `${dl.id}:${state.ply}`,
         legendId: dl.id,
@@ -3381,7 +3384,7 @@ function applySkill(state: GameState, action: SkillAction): GameState {
         legendId: dl.id,
         title: `PESTA ${SIDE_NAME[dl.side].toUpperCase()} GIEO BỆNH`,
         lines: [
-          `${legendRef(dl)} gieo bệnh lên ${pieceRef(host)}: vùng nhiễm lan bán kính +1 mỗi lượt của chủ Pesta (tối đa 2), quân trong vùng chết ngay cả hai phe trừ bảo vệ tuyệt đối; vật chủ chết sau ${hostTurns} lượt của chủ Pesta.`,
+          `${legendRef(dl)} gieo bệnh lên ${pieceRef(host)}: vùng nhiễm lan bán kính +1 mỗi lượt của chủ Pesta (tối đa 1, vùng bao quanh 3×3), quân thường trong vùng chết ngay cả hai phe trừ bảo vệ tuyệt đối, thần thú miễn độc; vật chủ chết sau ${hostTurns} lượt của chủ Pesta.`,
         ],
         highlights: [
           hl(dl.c, dl.r, 'source', 'Pesta vừa gieo bệnh'),

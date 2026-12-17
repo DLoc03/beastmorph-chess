@@ -473,9 +473,9 @@ describe('Pesta — gieo bệnh', () => {
       skill(s, 'gieo-benh', (a) => a.type === 'skill' && a.target?.c === 4 && a.target?.r === 3),
     );
 
-  it('vùng nhiễm lan bán kính +1 mỗi lượt chủ Pesta, giết cả hai phe, vật chủ chết sau 3 lượt', () => {
+  it('vùng nhiễm lan bán kính +1 mỗi lượt chủ Pesta (trần 1 từ v0.12.3), giết quân thường cả hai phe, vật chủ chết sau 2 lượt', () => {
     let s = seed(base());
-    expect(s.plagues?.[0]).toMatchObject({ radius: 0, turnsLeft: 3 });
+    expect(s.plagues?.[0]).toMatchObject({ radius: 0, turnsLeft: 2 });
     // Đỏ đi, Xanh đi (lượt chủ Pesta sau lượt gieo): bán kính 1, Báo kề chết.
     s = applyAction(
       s,
@@ -485,7 +485,7 @@ describe('Pesta — gieo bệnh', () => {
       (a) => a.type === 'move' && a.from.c === 0,
     )!;
     s = applyAction(s, greenMove);
-    expect(s.plagues?.[0]).toMatchObject({ radius: 1, turnsLeft: 2 });
+    expect(s.plagues?.[0]).toMatchObject({ radius: 1, turnsLeft: 1 });
     expect(find(s, 'bao', 'o')).toBeUndefined();
     expect(find(s, 'ho', 'o')).toBeDefined();
   });
@@ -537,7 +537,7 @@ describe('Pesta — gieo bệnh', () => {
     const seeded = seed(base());
     const staged: GameState = {
       ...seeded,
-      plagues: seeded.plagues!.map((pl) => ({ ...pl, turnsLeft: 1, radius: 2 })),
+      plagues: seeded.plagues!.map((pl) => ({ ...pl, turnsLeft: 1, radius: 1 })),
       pieces: [...seeded.pieces, L('rua-co-dai', 'o', 4, 1, 6)],
       turn: 'm',
     };

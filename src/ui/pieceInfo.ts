@@ -81,7 +81,7 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
     'Bạn có dám triệu hồi một sinh vật mà đến bạn cũng không thể thao túng chứ?',
   ],
   'dia-long': [
-    'Di chuyển: tối đa 3 ô thẳng hoặc chéo (8 hướng), XUYÊN qua mọi quân cờ, ăn quân bằng đáp xuống ô đích như thần thú thường. Không băng qua ô sông/nước dâng (sông bất khả xâm phạm), không vào hang chính; các ô trung gian trên đường đi cũng phải là đất.',
+    'Giá 21🔮, sống 7 lượt. Di chuyển: tối đa 3 ô thẳng hoặc chéo (8 hướng), XUYÊN qua mọi quân cờ, ăn quân bằng đáp xuống ô đích như thần thú thường. Không băng qua ô sông/nước dâng (sông bất khả xâm phạm), không vào hang chính; các ô trung gian trên đường đi cũng phải là đất.',
     'ĐÀO HANG (kỹ năng, tốn lượt của Địa Long): mỗi lượt nó ĐƯỢC CHỌN đào cặp hang mới hoặc giữ cặp cũ để làm việc khác. Người chơi chọn CẢ miệng vào LẪN miệng đích — mỗi miệng ở BẤT KỲ ô đất nào trên bàn, trừ ô bẫy, hang chính, sông/nước dâng và ô Địa Long đang đứng (v0.11.0). Đào cặp mới thì cặp cũ sập; Địa Long chết hoặc hết hạn thì hang sập theo — quân đang chờ ở nguyên ô và mất trạng thái chờ.',
     'LUẬT CHUI HANG: quân thường và quân biến hình (kể cả đang kiệt sức) đi vào một miệng hang thì ĐỨNG CHỜ tại miệng đó, lượt kết thúc và quân chờ BỊ ĂN ĐƯỢC như thường. Lượt sau của chủ quân, quân chờ ĐƯỢC CHỌN chui sang miệng kia (hết lượt quân đó) hoặc đi bình thường từ miệng vào. Hai chiều đối xứng — miệng đích cũng là miệng vào cho chiều ngược. CẢ HAI PHE đều chui được, địch chui nhờ được — đường hầm là hạ tầng hai lưỡi! Thần thú không chui lọt — kể cả chính Địa Long qua hang của mình (v0.11.0); chỉ quân thường/biến hình hai phe.',
     'CHẶN MIỆNG ĐÍCH: quân địch đứng tại miệng đích cấp hiệu dụng CAO HƠN quân chờ thì không chui qua được; bằng hoặc thấp hơn thì chui sang và ĂN luôn quân chặn (so cấp hiệu dụng tại ô đích, rừng +1 tính; quân chờ vào hang bằng biến hình dùng cấp gốc của loài). Thần thú đứng chặn, quân địch được bảo vệ tuyệt đối chặn, hoặc quân đồng minh đứng miệng đích đều không chui qua được.',
@@ -116,8 +116,8 @@ export const LEGEND_SKILLS: Record<string, string[]> = {
   ],
   pesta: [
     'Giá 18🔮, sống 6 lượt, trượt tối đa 2 ô 8 hướng (bị quân chặn), đáp đất, KHÔNG ăn quân được.',
-    'GIEO BỆNH (kỹ năng, tốn lượt, ĐÚNG 1 LẦN duy nhất trong đời — sau khi gieo chỉ di chuyển): chọn 1 quân địch (thường/thần thú) không bảo vệ tuyệt đối, không trong hang, chưa là vật chủ. Vùng nhiễm là BUFF NGƯỢC của rừng Ngưu Lộc — vùng vuông tâm vật chủ, di chuyển theo vật chủ, bán kính 0 lúc gieo, mỗi lượt của chủ Pesta sau lượt gieo bán kính +1 (tối đa 2).',
-    'Quân trong vùng nhiễm chết ngay CẢ HAI PHE, trừ chính Pesta, vật chủ (tới khi đếm về 0) và quân được BẢO VỆ TUYỆT ĐỐI TỪ TRƯỚC khi nhiễm. Vật chủ chết sau 3 lượt của chủ Pesta — bảo hộ Rùa/Phượng đến SAU không cứu được quân đã nhiễm. Quân nhiễm cấp hiệu dụng 0 trong lúc nhiễm (huy hiệu cấp 0 trên quân). Vật chủ chết sớm, Kỳ Lân chữa hoặc Pesta rời bàn thì bệnh tan và quân nhiễm hồi cấp.',
+    'GIEO BỆNH (kỹ năng, tốn lượt, ĐÚNG 1 LẦN duy nhất trong đời — sau khi gieo chỉ di chuyển): chọn 1 quân THƯỜNG địch không bảo vệ tuyệt đối, không trong hang, chưa là vật chủ. Độc Pesta CHỈ tác dụng quân thường — thần thú không làm vật chủ được, đứng trong vùng nhiễm cũng không chết, không giảm cấp. Vùng nhiễm là BUFF NGƯỢC của rừng Ngưu Lộc — vùng vuông tâm vật chủ, di chuyển theo vật chủ, bán kính 0 lúc gieo, mỗi lượt của chủ Pesta sau lượt gieo bán kính +1 (tối đa 1, vùng bao quanh 3×3).',
+    'Quân THƯỜNG trong vùng nhiễm chết ngay CẢ HAI PHE, trừ vật chủ (tới khi đếm về 0) và quân được BẢO VỆ TUYỆT ĐỐI TỪ TRƯỚC khi nhiễm; thần thú miễn độc hoàn toàn. Vật chủ chết sau 2 lượt của chủ Pesta — bảo hộ Huyền Vũ/Phượng đến SAU không cứu được quân đã nhiễm. Quân nhiễm cấp hiệu dụng 0 trong lúc nhiễm (huy hiệu cấp 0 trên quân). Vật chủ chết sớm, Kỳ Lân chữa hoặc Pesta rời bàn thì bệnh tan và quân nhiễm hồi cấp.',
   ],
 };
 

@@ -1,6 +1,6 @@
 {
   "_ghi_chu": "Mọi con số cân bằng nằm ở đây. Engine KHÔNG được code cứng các số này. Khóa có hậu tố _CONFIRM là giá trị mặc định tạm, chờ anh Hùng xác nhận.",
-  "version": "0.12.2",
+  "version": "0.12.3",
   "board": {
     "cols": 9,
     "rows": 11,
@@ -308,7 +308,7 @@
     "dia-long": {
       "name": "Địa Long",
       "element": "dat",
-      "cost": 18,
+      "cost": 21,
       "lifetime": 7
     },
     "de-giang": {
@@ -362,6 +362,7 @@
   "_v1111_balance": "v0.11.1 (đợt cân bằng dàn thần thú cũ, Nguyen chốt 2026-12-15): MA MÚT BĂNG thiết kế lại 15🔮 sống 6 — xuất hiện đóng băng CẢ HAI nhánh sông + rừng mất +1 khi nó sống; vùng băng bán kính 1, mỗi lượt nó di chuyển +1 trần 4, quân trong vùng cả hai phe (trừ chính nó, thần thú bay Chim Lạc/Phượng/Rồng và Đế Giang) không đi được và quân thường -1 cấp hiệu dụng. THƯƠNG LONG sống 8, dâng nước chọn nhánh sông bất kỳ để mở rộng. T-REX sống 7. RÙA bảo hộ bán kính 2 (5×5). PHƯỢNG bay 3 ô 8 hướng qua sông. RỒNG bay 3 ô cả chéo, dải lửa thẳng để ô cháy ở trục trung tâm. NGƯU LỘC rừng 5×5 giá 18🔮.",
   "_v120_legends": "v0.12.0 (Nguyen chốt thông số 2026-12-16, cân bằng sau trải nghiệm): thêm 6 thần thú — Kỳ Lân 11🔮 giải hiệu ứng bất lợi rồi tan biến; Nhân Sư 19🔮 sống 6 đi 1 ô, ra câu đố dân gian; Thần Đèn Djinn 21🔮 ban 1 trong 3 điều ước rồi tan biến; Thần Sương 22🔮 sống 4 đi 2 ô, đối thủ chỉ thấy quân mình, chỉ Kỳ Lân giải sương; Nguyệt Lão 17🔮 sống 6 đi 1 ô, buộc chỉ đỏ 1 quân nhà + 1 quân địch; Pesta 18🔮 sống 6 đi 2 ô, gieo bệnh vùng nhiễm lan bán kính tối đa 2, vật chủ chết sau 3 lượt của chủ Pesta.",
     "_v121_patch": "v0.12.1 (Nguyen đính chính 2026-12-16): Pesta gieo bệnh CHỈ 1 LẦN duy nhất, sau đó chỉ di chuyển; Pesta và Nguyệt Lão KHÔNG có khả năng ăn quân; Nguyệt Lão buộc chỉ đỏ cũng chỉ 1 lần duy nhất; Rùa Cổ Đại đổi tên hiển thị thành HUYỀN VŨ (slug nội bộ rua-co-dai giữ nguyên); quân nhà bị buộc tự sát được bằng lao xuống sông hoặc lao đầu vào thần thú địch kề bên.",
+    "_v123_balance": "v0.12.3 (Nguyen cân bằng sau chơi thử 2026-12-17): ĐỊA LONG giá 18→21🔮 (cao hơn T-Rex 20🔮 một chút; sống sót + cơ động vượt trội dù không tự chui hang, khả năng giữ nguyên). PESTA giảm sức: vùng nhiễm trần bán kính 2→1 (vùng bao quanh 3×3), vật chủ chết sau 2 lượt của chủ Pesta thay vì 3, và độc CHỈ tác dụng quân thường — vật chủ chỉ chọn quân thường, thần thú trong vùng không chết, không giảm cấp.",
   "legendCommon": {
     "immuneToNormalPieces": true,
     "canEnterDen": false,
@@ -625,9 +626,9 @@
       },
       "plague": {
         "uses": 1,
-        "maxRadius": 2,
-        "hostTurns": 3,
-        "effect": "Gieo bệnh ĐÚNG 1 LẦN duy nhất trong đời (tốn lượt, Nguyen đính chính v0.12.1; sau khi gieo chỉ di chuyển, và Pesta KHÔNG ăn quân được) lên 1 quân địch không bảo vệ tuyệt đối, không trong hang, chưa là vật chủ. Vùng nhiễm là buff ngược của rừng Ngưu Lộc: Chebyshev tâm vật chủ (di chuyển theo vật chủ), bán kính 0 lúc gieo; cuối mỗi lượt của chủ Pesta sau lượt gieo bán kính +1 (trần 2) và đếm ngược — vật chủ chết khi đếm về 0 (sau 3 lượt của chủ Pesta). Quân trong vùng chết ngay CẢ HAI PHE trừ Pesta chủ bệnh, vật chủ (tới lúc đếm về 0) và quân được bảo vệ tuyệt đối TỪ TRƯỚC khi nhiễm; bảo hộ Rùa/Phượng đến SAU không cứu được quân đã nhiễm. Quân nhiễm (vật chủ và quân trong vùng còn sống) cấp hiệu dụng 0 trong lúc nhiễm. Vật chủ chết sớm, Kỳ Lân chữa hoặc Pesta rời bàn thì bệnh tan và quân nhiễm hồi cấp."
+        "maxRadius": 1,
+        "hostTurns": 2,
+        "effect": "Gieo bệnh ĐÚNG 1 LẦN duy nhất trong đời (tốn lượt, Nguyen đính chính v0.12.1; sau khi gieo chỉ di chuyển, và Pesta KHÔNG ăn quân được) lên 1 quân THƯỜNG địch không bảo vệ tuyệt đối, không trong hang, chưa là vật chủ (v0.12.3: độc Pesta CHỈ tác dụng quân thường — thần thú không làm vật chủ được, đứng trong vùng nhiễm cũng không chết, không giảm cấp). Vùng nhiễm là buff ngược của rừng Ngưu Lộc: Chebyshev tâm vật chủ (di chuyển theo vật chủ), bán kính 0 lúc gieo; cuối mỗi lượt của chủ Pesta sau lượt gieo bán kính +1 (trần 1, vùng bao quanh 3×3) và đếm ngược — vật chủ chết khi đếm về 0 (sau 2 lượt của chủ Pesta). Quân THƯỜNG trong vùng chết ngay CẢ HAI PHE trừ vật chủ (tới lúc đếm về 0) và quân được bảo vệ tuyệt đối TỪ TRƯỚC khi nhiễm; bảo hộ Rùa/Phượng đến SAU không cứu được quân đã nhiễm. Quân nhiễm (vật chủ và quân trong vùng còn sống) cấp hiệu dụng 0 trong lúc nhiễm. Vật chủ chết sớm, Kỳ Lân chữa hoặc Pesta rời bàn thì bệnh tan và quân nhiễm hồi cấp."
       }
     }
   },

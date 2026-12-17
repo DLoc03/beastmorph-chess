@@ -98,12 +98,12 @@ function waitingState(
 }
 
 describe('v0.10.9 — giá + thời gian sống', () => {
-  it('Địa Long 18🔮/sống 7; Ma Mút Băng 15🔮/sống 6 (v0.11.1) (đọc từ config)', () => {
-    expect(legendDef('dia-long')).toMatchObject({ cost: 18, lifetime: 7 });
+  it('Địa Long 21🔮/sống 7 (v0.12.3, trên T-Rex 20🔮); Ma Mút Băng 15🔮/sống 6 (đọc từ config)', () => {
+    expect(legendDef('dia-long')).toMatchObject({ cost: 21, lifetime: 7 });
     expect(legendDef('ma-mut-bang')).toMatchObject({ cost: 15, lifetime: 6 });
   });
 
-  it('triệu hồi Ma Mút trừ 15🔮, sống 6; Địa Long trừ 18🔮, sống 7', () => {
+  it('triệu hồi Ma Mút trừ 15🔮, sống 6; Địa Long trừ 21🔮, sống 7', () => {
     const s = bm([P('voi', 'm', 0, 10), P('voi', 'o', 0, 0)], {
       spirit: { m: 30, o: 0 },
     });
@@ -118,7 +118,7 @@ describe('v0.10.9 — giá + thời gian sống', () => {
       (a) => a.type === 'summon' && a.species === 'dia-long',
     )!;
     const afterW = applyAction(s, worm);
-    expect(afterW.spirit.m).toBe(12);
+    expect(afterW.spirit.m).toBe(9);
     expect(find(afterW, 'dia-long')!.lifetimeLeft).toBe(7);
   });
 });

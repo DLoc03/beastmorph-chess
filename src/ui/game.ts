@@ -1758,7 +1758,7 @@ export function createGame(view: BoardView): GameController {
             ? 'Đã gieo bệnh (chỉ 1 lần duy nhất) — bấm ô sáng để trượt tối đa 2 ô, Pesta không ăn quân được'
             : 'Bấm Gieo bệnh để chọn vật chủ địch (chỉ 1 lần duy nhất), hoặc bấm ô sáng để trượt tối đa 2 ô',
           detail:
-            'Vùng nhiễm lan bán kính +1 mỗi lượt của bạn (tối đa 2), quân trong vùng chết cả hai phe trừ bảo vệ tuyệt đối từ trước; vật chủ chết sau 3 lượt của bạn.',
+            'Vùng nhiễm lan bán kính +1 mỗi lượt của bạn (tối đa 1, vùng bao quanh 3×3), quân thường trong vùng chết cả hai phe trừ bảo vệ tuyệt đối từ trước, thần thú miễn độc; vật chủ chết sau 2 lượt của bạn.',
         };
       }
       case 'de-giang':
@@ -2052,7 +2052,7 @@ export function createGame(view: BoardView): GameController {
         } else if (skill === 'gieo-benh') {
           const b = document.createElement('button');
           b.dataset.skill = skill;
-          b.textContent = `${label} (${list.length} vật chủ địch)`;
+          b.textContent = `${label} (${list.length} vật chủ quân thường địch)`;
           b.addEventListener('click', () => startPlagueTargeting(p));
           skillbar.appendChild(b);
         } else if (skill === 'dao-hang') {
@@ -3108,15 +3108,15 @@ export function createGame(view: BoardView): GameController {
         a.at.r === legend.r,
     );
     if (actions.length === 0) {
-      showToast('Không có quân địch nào gieo bệnh được lúc này.');
+      showToast('Không có quân thường địch nào gieo bệnh được lúc này.');
       return;
     }
     targetingGuide = {
       step: 2,
       total: 2,
-      title: 'Chọn quân địch làm vật chủ bệnh',
+      title: 'Chọn quân thường địch làm vật chủ bệnh',
       detail:
-        'Bấm quân địch sáng vàng (không bảo vệ tuyệt đối từ trước, không trong hang). Chỉ gieo được 1 lần duy nhất. Vùng nhiễm lan bán kính +1 mỗi lượt của bạn tới tối đa 2; quân trong vùng chết cả hai phe; vật chủ chết sau 3 lượt của bạn.',
+        'Bấm quân THƯỜNG địch sáng vàng (không bảo vệ tuyệt đối từ trước, không trong hang; thần thú miễn độc). Chỉ gieo được 1 lần duy nhất. Vùng nhiễm lan bán kính +1 mỗi lượt của bạn tới tối đa 1 (3×3); quân thường trong vùng chết cả hai phe; vật chủ chết sau 2 lượt của bạn.',
     };
     startCellTargeting(actions);
   }

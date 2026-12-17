@@ -500,18 +500,14 @@ function orderScore(state: GameState, a: Action, at: Map<string, PieceState>): n
           for (const p of state.pieces) {
             if (p.id === host.id) continue;
             const d = Math.max(Math.abs(p.c - host.c), Math.abs(p.r - host.r));
-            if (d > 2) continue;
-            const worth =
-              p.kind === 'legend'
-                ? (legendDef(p.slug)?.cost ?? 0) * 5
-                : (pieceDef(p.slug)?.rank ?? 0) * 18;
-            cluster += (p.side !== state.turn ? worth : -worth) * (3 - d);
+            // v0.12.3: vùng trần bán kính 1, độc chỉ quân thường.
+            if (d > 1 || p.kind !== 'normal') continue;
+            const worth = (pieceDef(p.slug)?.rank ?? 0) * 18;
+            cluster += (p.side !== state.turn ? worth : -worth) * (2 - d);
           }
         }
         const hostWorth = host
-          ? host.kind === 'legend'
-            ? (legendDef(host.slug)?.cost ?? 0) * 8
-            : (pieceDef(host.slug)?.rank ?? 0) * 30
+          ? (pieceDef(host.slug)?.rank ?? 0) * 30
           : 0;
         return 220 + hostWorth + cluster;
       }

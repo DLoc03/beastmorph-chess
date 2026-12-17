@@ -2351,7 +2351,7 @@ export function buildBoard(board: HTMLElement, mode: UiMode = 'beastmorph'): Boa
           const ov = document.createElement('div');
           ov.className = `plagueov ${z.side}${dc === 0 && dr === 0 ? ' host' : ''}`;
           ov.title =
-            'Vùng nhiễm Pesta — quân trong vùng chết ngay cả hai phe, trừ Pesta chủ bệnh, vật chủ tới khi đếm về 0 và bảo vệ tuyệt đối có từ trước khi nhiễm';
+            'Vùng nhiễm Pesta — quân thường trong vùng chết ngay cả hai phe, trừ vật chủ tới khi đếm về 0 và bảo vệ tuyệt đối có từ trước khi nhiễm; thần thú miễn độc';
           if (dc === 0 && dr === 0) {
             const lbl = document.createElement('span');
             lbl.className = 'plaguelbl';

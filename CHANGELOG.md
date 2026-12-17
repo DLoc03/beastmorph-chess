@@ -2,6 +2,16 @@
 
 Ghi thay đổi theo phiên bản. Phiên bản hiện tại nằm ở file `VERSION`.
 
+## [0.12.3] — 2026-12-17
+
+**Cân bằng Địa Long + Pesta (Nguyen phán quyết sau chơi thử):**
+**Địa Long** giá 18→21🔮 — cao hơn T-Rex (20🔮) một chút, vì khả năng
+sống sót kèm cơ động vượt trội dù đã cấm tự chui hang; khả năng giữ
+nguyên. **Pesta** giảm sức: vùng nhiễm trần bán kính 2→1 (vùng bao
+quanh vật chủ 3×3), vật chủ chết sau 2 lượt của chủ Pesta thay vì 3,
+và độc **chỉ tác dụng quân thường** — vật chủ gieo bệnh chỉ chọn quân
+thường, thần thú đứng trong vùng nhiễm không chết, không giảm cấp.
+
 ## [0.12.2] — 2026-12-16
 
 **Cải thiện UX Đế Giang (Nguyen đề xuất):** tới lượt chủ Đế Giang, kỹ

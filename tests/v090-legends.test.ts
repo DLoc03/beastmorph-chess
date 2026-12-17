@@ -106,7 +106,7 @@ describe('v0.9.0 — roster + giá + tầng', () => {
     expect(fox.tailsLeft).toBe(3);
 
     const afterWorm = applyAction(s, summonsOf(s, 'dia-long')[0]!);
-    expect(afterWorm.spirit.m).toBe(12); // v0.10.9: giá 18🔮
+    expect(afterWorm.spirit.m).toBe(9); // v0.12.3: giá 21🔮
     expect(findPiece(afterWorm, 'dia-long')!.lifetimeLeft).toBe(7);
   });
 });
